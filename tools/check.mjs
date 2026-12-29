@@ -107,13 +107,14 @@ for (const place of places) {
       await page.locator("#sfx").click();
       if (await sound() !== "false") problems.push("the sound button does not turn sound off");
       // A tap can land on a tree or the sky, so try a few spots: one must open a building's card with its source.
-      const card = () => /State and Town records/.test(document.querySelector("#info")?.innerText || "") && /Built|Use/.test(document.querySelector("#info").innerText);
+      const card = () => !document.querySelector("#info").hidden && /State and Town records[^]*Footprint/.test(document.querySelector("#info").innerText);
       let found = false;
       for (const [u, v] of [[0.7, 0.42], [0.95, 0.42], [0.8, 0.3], [0.05, 0.55], [0.6, 0.4], [0.25, 0.45]]) {
         await page.evaluate(([x, y]) => belmontWalk.pick(x, y), [width * u, height * v]);
         if ((found = await page.evaluate(card))) break;
       }
       if (!found) problems.push("no building card opened");
+      if (!await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) problems.push("the card has no State facts");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));

@@ -15,7 +15,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="claude:search" content="A walkable 3D view of Belmont, Massachusetts, at street level: Belmont Center, Cushing Square, Waverley Square and every other street. Walk, bike, search an address or jump to a place, and tap a building to read its public record. Drawn from MassGIS, OpenStreetMap and USGS terrain, with an illustrated mode and a records-only Geometry mode.">
 <meta name="description" content="Walk any street in Belmont, Massachusetts in 3D, drawn from dated public records.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23176d78'/%3E%3Cpath d='M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z' fill='%23fdf3df'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4a35'/%3E%3Cpath d='M8 5h9.5a5.5 5.5 0 0 1 3.6 9.7A6.2 6.2 0 0 1 18.5 27H8zM13 9.3v3.9h3.6a1.95 1.95 0 0 0 0-3.9zM13 17.3v5.2h4.4a2.6 2.6 0 0 0 0-5.2z' fill='%23fff6e2' fill-rule='evenodd'/%3E%3Ccircle cx='25.5' cy='8' r='3.5' fill='%23f6c65b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="walk.css">
 <script defer src="app.js"></script>
 </head>
@@ -68,7 +68,7 @@
         <details id="legend" class="legend">
           <summary>Legend and sources</summary>
           <ul id="legend-list"></ul>
-          <p class="small">Buildings are drawn from MassGIS outlines. Most were traced from an aerial picture of 2011, so newer houses may be missing. Their heights come from Overture Maps, and many of those are estimates made by a computer from pictures. Tree crowns are read from a satellite canopy height map, so each is approximate. A street or path that is not drawn is not mapped, which says nothing about the ground.</p>
+          <p class="small">Buildings are drawn from MassGIS outlines. Most were traced from an aerial picture of 2011, and MassGIS adds newer buildings from later pictures, the last in April 2025. Most heights were measured by laser from the air in 2021. Others come from Overture Maps, and many of those are estimates made by a computer from pictures. Some buildings have no height on record. Each card says which. Tree crowns are read from a satellite canopy height map, so each is approximate. A street or path that is not drawn is not mapped, which says nothing about the ground.</p>
           <p class="small">An independent project made with the open-source method of <a href="https://openmedford.org/medford/how-it-was-made/" target="_blank" rel="noopener">Open Medford</a> and Open Cambridge (MIT licence). Not a Town of Belmont or MassGIS site, and not endorsed by either. Parcel lines are for planning, not legal or surveyed boundaries.</p>
           <p id="sources" class="small"></p>
         </details>

@@ -1,6 +1,6 @@
 """Download the sources: python3 build/fetch.py <raw> [name ...]
 
-Names: massgis, osm, dem, canopy, overture, mbta. With none given, all of them run (about 110 MB).
+Names: massgis, osm, dem, canopy, overture, mbta, facts, roads. With none given, all of them run (about 120 MB).
 osm uses the extract in build/saved unless you name it, which asks a public server for a new one.
 A file that is already there is kept, so delete it to refresh it.
 """
@@ -100,7 +100,51 @@ def mbta():
     save("https://cdn.mbta.com/MBTA_GTFS.zip", RAW / "mbta.zip")
 
 
-JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip")}
+def layer(url, where, fields, **more):
+    """Every feature of a map service layer, in EPSG:2249, with only the fields asked for."""
+    out = []
+    while True:
+        q = dict(where=where, outFields=fields, outSR=2249, f="json", geometryPrecision=1, resultOffset=len(out), orderByFields="OBJECTID", **more)
+        for k in range(8):  # FEMA's server drops many calls
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url + "/query?" + urllib.parse.urlencode(q), None, AGENT), timeout=90) as r:
+                    doc = json.load(r)
+                break
+            except (OSError, ValueError) as e:
+                err = e
+                time.sleep(3)
+        else:
+            raise err
+        if "features" not in doc:
+            raise RuntimeError(f"{url}: {doc}")
+        out += doc["features"]
+        if not doc.get("exceededTransferLimit"):
+            return out
+
+
+def facts():
+    """For the building cards. Owners and managers of open space are never asked for."""
+    hosted, state = "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/", "https://arcgisserver.digital.mass.gov/arcgisserver/rest/services/AGOL/"
+    here = dict(geometry=f"{WEST},{SOUTH},{EAST},{NORTH}", geometryType="esriGeometryEnvelope", inSR=4326, spatialRel="esriSpatialRelIntersects")
+    doc = dict(
+        historic=layer(hosted + "MHC_Inventory_GDB/FeatureServer/0", "MHCN LIKE 'BLM.%'", "MHCN,DEMOLISHED,TYPE,DESIGNATIO,HISTORIC_N,CONSTRUCTI,ARCHITECTU,MAKER,USE_TYPE"),
+        districts=layer(hosted + "MHC_Inventory_GDB/FeatureServer/1", "MHCN LIKE 'BLM.%' AND (DESIGNATIO LIKE '%NRDIS%' OR DESIGNATIO LIKE '%LHD%')", "MHCN,DESIGNATIO,HISTORIC_N"),
+        precincts=layer(state + "WardsPrecincts2022/FeatureServer/0", f"TOWN_ID={TOWN}", "PRECINCT"),
+        openspace=layer(state + "openspace/FeatureServer/0", f"TOWN_ID={TOWN} AND OWNER_TYPE<>'P' AND PUB_ACCESS IN ('Y','L')", "SITE_NAME,PUB_ACCESS"),
+        flood=layer("https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28", "SFHA_TF='T' OR ZONE_SUBTY LIKE '0.2 PCT%'", "FLD_ZONE,ZONE_SUBTY,SFHA_TF", maxAllowableOffset=3, **here))
+    (RAW / "facts.json").write_text(json.dumps(doc, separators=(",", ":")))
+    print({k: len(v) for k, v in doc.items()})
+
+
+def roads():
+    """The State's road inventory, for the width of the pavement."""
+    here = dict(geometry=f"{WEST},{SOUTH},{EAST},{NORTH}", geometryType="esriGeometryEnvelope", inSR=4326, spatialRel="esriSpatialRelIntersects")
+    out = layer("https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/RoadInventory/MapServer/0", "Surface_Wd > 0", "St_Name,Facility,Num_Lanes,Opp_Lanes,Surface_Wd,Shldr_Lt_W,Shldr_Rt_W,Shldr_UL_W,Med_Width,Lt_Sidewlk,Rt_Sidewlk,ROW_Width,Oneway,Operation", **here)
+    (RAW / "roads.json").write_text(json.dumps(out, separators=(",", ":")))
+    print("roads", len(out))
+
+
+JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or JOBS:

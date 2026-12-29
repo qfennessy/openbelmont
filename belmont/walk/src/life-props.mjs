@@ -564,8 +564,7 @@ function stopMaterial(THREE) {
   c.font = "bold 62px Arial, Helvetica, sans-serif";
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = "bold 34px Arial, Helvetica, sans-serif";
-  c.fillText("CAT", 64, 54);
+  c.fillText("T", 64, 56);
   c.fillStyle = "#1c1c1c";
   c.font = "bold 40px Arial, Helvetica, sans-serif";
   c.fillText("BUS", 64, 124);

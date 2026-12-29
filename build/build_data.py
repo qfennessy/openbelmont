@@ -159,10 +159,10 @@ ground = lambda x, y: sample(dem, t0, x, y)  # noqa: E731
 
 # ---------- structures: MassGIS outlines, with names and storeys from OpenStreetMap ----------
 B = []   # dict(poly, id, name, height, address)
-for a, g in read("structures/structures_poly_26", ["STRUCT_ID"]):
+for a, g in read("structures/structures_poly_26", ["STRUCT_ID", "SOURCEDATE"]):
     g = MultiPolygon([p for p in polys(g) if p.area > 30])
     if not g.is_empty and AREA.contains(g.representative_point()):
-        B.append(dict(g=g, id=f"MassGIS STRUCT_ID {a['STRUCT_ID']}", kind="MassGIS building outline, traced from an aerial picture", h=None, hs=None, name="", addr="", tags={}))
+        B.append(dict(g=g, id=f"MassGIS STRUCT_ID {a['STRUCT_ID']}", kind=f"MassGIS building outline, from a picture of {str(a['SOURCEDATE'])[:4]}", h=None, hs=None, name="", addr="", tags={}))
 st = shapely.STRtree([b["g"] for b in B])
 n_state = len(B)
 for e in EL:
@@ -300,7 +300,7 @@ dump("walk/fronts.json", dict(snapshot=DATE, fronts=FRONTS, styles=styles, uses=
 print("classes", collections.Counter(FRONTS[prow[s[1]][6]] for s in struct))
 HS = ["", "OpenStreetMap height", "Overture Maps height"]
 dump("walk/heights.json", dict(basis="OpenStreetMap, else Overture Maps. Many are estimates.", sources=HS, rows=[[i + 1, round(b["h"], 1), HS.index(b["hs"])] for i, b in enumerate(B) if b["h"]]))
-dump("walk/levels.json", dict(sources=[], rows=[]))  # roof levels, once a laser survey is read
+dump("walk/levels.json", dict(sources=[], rows=[]))  # roof_levels.py measures the roofs
 
 # ---------- walk tiles, 4 by 4 to a file ----------
 tiles = collections.defaultdict(lambda: dict(b=[], p=[]))
@@ -396,7 +396,8 @@ for e in EL:
         l = LineString(a)
         if not NEAR.intersects(l) or hw in ("corridor", "elevator", "bus_stop", "rest_area"):
             continue
-        if t.get("tunnel") in ("yes", "building_passage") or t.get("indoor") == "yes":
+        # Concord Avenue and its two sidewalks run under the railway in the open, so they are drawn (build/bridges.py).
+        if (t.get("tunnel") in ("yes", "building_passage") and e["id"] not in (39806975, 817256033, 1371924583)) or t.get("indoor") == "yes":
             continue
         if not NEAR.contains(l):
             c = l.intersection(NEAR)
@@ -626,7 +627,7 @@ for key, name, lon, lat, *_ in PLACES:
     schema=1, title="Belmont Walk", snapshot=DATE, crs="EPSG:2249", origin=ORIGIN, unit="0.1 US survey foot", tile_ft=TILE,
     counts=dict(buildings=len(B), parcels=len(P), tiles=len(entries), trees=len(out)), start=dict(place="belmont-center", heading_deg=20, eye_ft=5.5), places=pl,
     osm=dict(attribution="© OpenStreetMap contributors", license="ODbL 1.0", extract_timestamp=STAMP, copyright_url="https://www.openstreetmap.org/copyright", layers=orefs),
-    city=dict(notice=NOTICE, credit=CREDIT, heights=dict(path="data/walk/heights.json", levels="data/walk/levels.json", basis="OpenStreetMap, else Overture Maps"), trees=dict(path="data/city/trees.json"), layers=refs),
+    city=dict(notice=NOTICE, credit=CREDIT, heights=dict(path="data/walk/heights.json", levels="data/walk/levels.json", basis="USGS lidar, else OpenStreetMap or Overture Maps"), trees=dict(path="data/city/trees.json"), layers=refs),
     layers=[dict(key="terrain", path="data/layers/terrain.json"), dict(key="service-shapes", path="data/layers/service-shapes.json"), dict(key="bus-routes", path="data/layers/bus-routes.json")],
     tiles=entries), indent=1, ensure_ascii=False))
 

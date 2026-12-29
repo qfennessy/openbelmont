@@ -12,21 +12,24 @@ const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opend
 const STATE = "MassGIS", OSM = "OpenStreetMap contributors", OSM_PAGE = "https://www.openstreetmap.org/copyright";
 const PARCELS = "https://www.mass.gov/info-details/massgis-data-property-tax-parcels", TERMS = "Public domain, by the note inside the file. Not to be resold for more than the cost of copying.";
 const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and sounds are illustration, not records.",
-  "Most building outlines were traced from a picture taken in 2011, so newer buildings may be missing.",
-  "Building heights are from Overture Maps, and many are estimates made by a computer from pictures.",
+  "Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing.",
+  "Most building heights were measured by laser from the air in 2021. Others are from Overture Maps, and many of those are estimates made by a computer from pictures. Some have none.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the Town assessor's for 2024. Buildings that were torn down are missing."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 const DATA = [
-  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", STATE, PARCELS, null, "Parcels: " + TERMS + " Buildings: use limits \"None\".", "Outlines in tenths of a foot from the origin"],
-  ["walk/heights.json", "Building heights", "Overture Maps, " + OSM, "https://overturemaps.org", ODBL, "ODbL 1.0", "rows: building, height in feet above its ground, source"],
+  ["walk/tiles/", "Building and parcel outlines, in tiles of 1,000 ft", STATE, PARCELS, null, "Parcels: " + TERMS + " Buildings: public domain.", "Outlines in tenths of a foot from the origin"],
+  ["walk/heights.json", "Building heights", "USGS lidar of 2021, else Overture Maps and " + OSM, "https://www.usgs.gov/3d-elevation-program", ODBL, "Measured rows are public domain. The others are ODbL 1.0", "rows: building, height in feet above its ground, source, then for a measured row the height it replaced and its source"],
+  ["walk/levels.json", "Roof levels of large buildings", "USGS lidar of 2021", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "Roof heights in feet above sea level (NAVD88). Outlines in tenths of a foot from the origin"],
+  ["walk/bridges.json", "Where the railway meets a street: bridges, cuttings and the level crossing", "USGS lidar of 2021, and " + OSM, "https://www.usgs.gov/3d-elevation-program", ODBL, "Measurements are public domain. Outlines, crossing and clearance are ODbL 1.0", "Feet from the origin. Heights in feet above sea level (NAVD88)"],
+  ["walk/card-facts.json", "Historic inventory by building; precinct, open space, district and flood map by parcel", "Massachusetts Historical Commission and " + STATE + ", and FEMA", "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory", null, "Public domain", "No positions. Buildings by row in the tiles, parcels by LOC_ID. Flood figures are percent of the parcel. parcel_of joins some buildings to their parcel"],
   ["walk/fronts.json", "Assessor facts used to draw buildings: use, style, storeys and year built", STATE + " and the Town of Belmont Assessors", PARCELS, null, TERMS + " Building names are from OpenStreetMap, ODbL 1.0.", "No positions. structures joins a building in the tiles to its parcel"],
   ["walk/addresses.json", "Street addresses with a point for each", STATE + " and the Town of Belmont Assessors", PARCELS, null, TERMS, "Address, east and north in tenths of a foot from the origin, parcel"],
   ["walk/canopy.json", "Tree crowns estimated from satellite images", "Meta and World Resources Institute, Canopy Height Maps v2, imagery © 2016 Vantor", "https://registry.opendata.aws/dataforgood-fb-forests/", CC, "CC BY 4.0",
     "rows: east, north, tree height above the ground, crown width, OpenStreetMap tree ID or 0, distance to the nearest building (60 ft at most). Lengths are in tenths of a foot"],
   ["city/trees.json", "Trees mapped one by one", OSM, OSM_PAGE, ODBL, "ODbL 1.0", "east and north in tenths of a foot from the origin"],
-  ["osm/streets.json", "Streets", OSM, OSM_PAGE, ODBL, "ODbL 1.0", "Lines in tenths of a foot from the origin"],
+  ["osm/streets.json", "Streets", OSM, OSM_PAGE, ODBL, "ODbL 1.0", "Lines in tenths of a foot from the origin. pavement_ft, in feet, is from the MassDOT Road Inventory (public domain)"],
   ["osm/sidewalks.json", "Mapped sidewalks", OSM, OSM_PAGE, ODBL, "ODbL 1.0", "Lines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "MBTA bus routes and stops", "MassDOT and MBTA", "https://www.mbta.com/developers/gtfs", null, "MassDOT Developers License Agreement. Read it before you reuse them.", "Positions in feet from the origin, not tenths"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first"],
@@ -106,7 +109,7 @@ ${body}
     const row = (k, v) => v && rows.push(`<tr><th scope="row">${esc(k)}</th><td>${v}</td></tr>`);
     row("Buildings drawn", f.count && n(f.count));
     row("Oldest year built, from the Town assessor", f.oldest);
-    row("Tallest building, estimated", f.tallest && f.tallest + " ft");
+    row("Tallest building", f.tallest && f.tallest + " ft");
     row("Bus stops", f.stops && `${f.stops}, on ${f.lines.length === 1 ? "route" : "routes"} ${esc(names(f.lines))}`);
     row("Named on OpenStreetMap", esc(names(f.named)));
     row("Latitude and longitude", `${f.lat}, ${f.lon}`);

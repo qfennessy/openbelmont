@@ -5,3 +5,5 @@ pyproj
 pyshp
 rasterio
 pyarrow
+laspy
+lazrs

@@ -23,6 +23,7 @@ import {loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
+import {bridgeAt, bridgeMesh, cutAt, cutMeshes, deckAt, deckMesh, levelCrossing, railBed} from "./bridge.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
 import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
 
@@ -108,6 +109,8 @@ let lit = false, fgTries = 0, fgMade = 0, hiddenNow = 0, laneSeen = 0;
 export function createLife(ctx) {
   const {THREE, data} = ctx;
   const ground = (x, y) => data.terrain.surface(x, y);
+  // The railway lies on the ground, or on a bridge and its bank where a road runs under it.
+  const railGround = (x, y) => railBed(data, ground)(x, y);
   // A car's turn and lean on the road: heading h (radians from north) with its nose and side tipped to
   // the ground under its ends and sides, so a car on a hill sits on all four wheels. Writes into q.
   const slopeF = new THREE.Vector3(), slopeR = new THREE.Vector3(), slopeU = new THREE.Vector3(), slopeB = new THREE.Matrix4();
@@ -220,7 +223,7 @@ export function createLife(ctx) {
       return Math.abs(dx * r.ux + dy * r.uy) < r.half + 10 && Math.abs(-dx * r.uy + dy * r.ux) < r.wide;
     });
     const clear = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 4})) && !inCrossing(x, y);
-    const walks = layers["city:sidewalks"] ? polygonIndex(layers["city:sidewalks"]) : null;
+    const walks = layers["city:sidewalks"]?.length ? polygonIndex(layers["city:sidewalks"]) : null; // an empty layer is no layer
     const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
     const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
     const stops = features("mbta:stops").map(f => f.stop);
@@ -302,13 +305,14 @@ export function createLife(ctx) {
       // A stop point near a corner can put the pole in the cross street: slide it along the kerb, away
       // from the corner, to the nearest spot off every carriageway (on the City sidewalk where mapped).
       const ok = (x, y) => !onRoad(g, x, y, -1) && (!walks || walks.hit(x, y, 0.5));
-      if (k.rank >= 0 && !ok(k.x, k.y)) {
-        for (let d = 4; d <= 48; d += 4) {
-          const spot = [d, -d].map(s => [k.x + k.v * s, k.y - k.u * s]).find(([x, y]) => ok(x, y));
-          if (spot) {
-            [k.x, k.y] = spot;
-            break;
-          }
+      // The drawn corner is rounded, so a pole near one can also stand on the curve: keep it back if there is room.
+      const corners = g.nodes.filter(n => n.edges.length > 2 && Math.hypot(n.x - k.x, n.y - k.y) < 100);
+      const back = (x, y) => ok(x, y) && corners.every(n => Math.hypot(n.x - x, n.y - y) > 42);
+      for (const good of k.rank >= 0 ? [back, ok] : []) {
+        const spot = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48].flatMap(d => [d, -d]).map(s => [k.x + k.v * s, k.y - k.u * s]).find(([x, y]) => good(x, y));
+        if (spot) {
+          [k.x, k.y] = spot;
+          break;
         }
       }
       return {...st, ...k};
@@ -403,6 +407,8 @@ export function createLife(ctx) {
   // wall, the lamp arm comes out of the facade and the wires end in mid-air. Buildings build before street
   // life in each tile, so the records there are loaded; a lamp with no records near is kept.
   function standing(l) {
+    if (bridgeAt(data.bridges, l.x, l.y, 6)) return false; // no lamp stands through a bridge or its bank
+    if (cutAt(data.cuts, l.x, l.y) && !deckAt(data.cuts, l.x, l.y)) return false; // nor over a cutting
     if (l.inside === undefined) {
       const b = ctx.get("buildings"), recs = b && b.near ? b.near(l.x, l.y, 12) : [];
       if (!recs.length) return true;
@@ -496,8 +502,14 @@ export function createLife(ctx) {
     const fittings = fittingMeshes(THREE, plan.fittingsByTile.get(t.key) || [], ground, phone);
     if (fittings) group.add(fittings);
     hider.register("tile " + t.key, fittings);
-    const track = trackMeshes(THREE, trackRuns(t.i, t.j), ground, phone);
+    const track = trackMeshes(THREE, trackRuns(t.i, t.j), railGround, phone);
     if (track) group.add(track);
+    for (const b of data.bridges) if (tileKey(...tileOf((b.opening[0] + b.opening[1]) / 2, (b.sides[0] + b.sides[1]) / 2)) === t.key) group.add(bridgeMesh(THREE, b, ground));
+    for (const c of data.cuts) {
+      for (const m of cutMeshes(THREE, c, data.section, t.i, t.j, ground)) group.add(m);
+      for (const d of c.over) if (tileKey(...tileOf(...d.sides[0][0])) === t.key) group.add(deckMesh(THREE, d, ground));
+    }
+    for (const c of data.levelCrossings) if (tileKey(...tileOf(...c.at)) === t.key) group.add(levelCrossing(THREE, c, crossingLine(c), ground));
     return group.children.length ? group : null;
   }
   ctx.on("untile", key => {
@@ -682,7 +694,8 @@ export function createLife(ctx) {
     const recs = b.near(c.x, c.y, 30);
     if (!recs.length) return undefined;
     const sx = Math.sin(c.h), sy = Math.cos(c.h);
-    for (const [a, w] of [[0, 0], [7.5, 0], [-7.5, 0], [6.5, 3], [6.5, -3], [-6.5, 3], [-6.5, -3]]) {
+    // Out to 6 ft either side: a shopfront stands a little in front of its outline, and people walk past it.
+    for (const [a, w] of [[0, 0], [8.5, 0], [-8.5, 0], [8, 3], [8, -3], [-8, 3], [-8, -3], [8, 6], [8, -6], [0, 6], [0, -6], [-8, 6], [-8, -6]]) {
       const x = c.x + sx * a + sy * w, y = c.y + sy * a - sx * w;
       for (const r of recs) {
         if (!r.rings || !r.bbox || x < r.bbox[0] - 1 || x > r.bbox[2] + 1 || y < r.bbox[1] - 1 || y > r.bbox[3] + 1) continue;
@@ -1059,6 +1072,12 @@ export function createLife(ctx) {
     }
     if (a.meshes) for (const m of a.meshes) near.remove(m);
     list.splice(i, 1);
+  }
+
+  /** Direction of the track at a level crossing. */
+  function crossingLine(c) {
+    const l = plan.railLines[0], q = l && along(l, projectOn(l, c.at).s, {});
+    return q ? [q.dx, q.dy] : [1, 0];
   }
 
   function signalStop(car, ahead) {
@@ -1544,7 +1563,7 @@ export function createLife(ctx) {
     const d = Math.hypot(dx, dy) || 1, tx = dx / d, ty = dy / d;
     const mx = sb < 0 ? b.x - (tx * (sf - sb)) / 2 : (a.x + b.x) / 2, my = sb < 0 ? b.y - (ty * (sf - sb)) / 2 : (a.y + b.y) / 2;
     const x = mx + ty * offset, y = my - tx * offset;
-    mesh.position.set(x, ground(x, y) + lift, -y);
+    mesh.position.set(x, railGround(x, y) + lift, -y);
     mesh.rotation.y = -Math.atan2(tx, ty) + Math.PI;
   }
 
@@ -1682,7 +1701,7 @@ export function createLife(ctx) {
     if (!busShape) busShape = busGeometry();
     const mesh = new THREE.Mesh(busShape, vertexLambert(THREE));
     mesh.userData = live ? {live, keep: true} : {illustration: LIFE_ILLUSTRATIONS.transit, keep: true};
-    mesh.name = live ? "Bus (live position)" : "CAT bus (illustration)";
+    mesh.name = live ? "Bus (live position)" : "MBTA bus (illustration)";
     // Both answer a tap: a live bus's card offers Ride along (ride-panel.mjs); an illustrated one's says
     // it cannot be ridden and how to see the live ones (userData.transit).
     if (!live) mesh.userData.transit = "bus";
@@ -2022,7 +2041,7 @@ export function createLife(ctx) {
   let worstFrame = 0, lastFrame = 0;
   function step(dt) {
     if (!stations && ctx.ready() && data.stations.length) {
-      stations = stationSigns(THREE, data.stations, data.terrain.surface);
+      stations = stationSigns(THREE, data.stations, railGround);
       ctx.world.add(stations);
     }
     if (!illustrated() || !ctx.ready() || !ensure()) return;

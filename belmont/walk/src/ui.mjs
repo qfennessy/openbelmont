@@ -527,7 +527,7 @@ export function createUI(ctx) {
     const city = state.city && data.manifest.city;
     const sw = (c, text, line) => `<span><i class="${line ? "line" : ""}" style="background:${c}"></i>${text}</span>`;
     key.innerHTML = `<b>Records only</b>` +
-      sw(st.building.wall, "building, estimated height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
+      sw(st.building.wall, "building, measured or estimated height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
       sw("#a9aba4", "detected tree crown") +
       sw(color("osm:streets"), "street centreline", 1) +
       sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1);
@@ -538,7 +538,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights: Overture Maps (ODbL), many of them estimates", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof levels: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "Street widths: MassDOT Road Inventory", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
       // --- end green.mjs ---
@@ -675,6 +675,26 @@ export function createUI(ctx) {
       });
     return a;
   }
+  // The State's historic inventory for a building, and the precinct, flood map, district and open space of its parcel,
+  // read when the first card opens (build/card_facts.py).
+  let factsDoc = null;
+  function cardFacts() {
+    return factsDoc ||= fetch("data/walk/card-facts.json").then(r => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+      .catch(err => (console.warn("The card facts could not load: " + err.message), factsDoc = null));
+  }
+  function factsHTML(records = [], p = {}) {
+    const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+    const list = a => !a || !a.length ? "" : a.length === 1 ? esc(a[0]) : `<ul>${a.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
+    const flood = p.flood100 ? `${p.flood100}% of the parcel is in the 1% annual chance flood area` :
+      p.flood500 ? `${p.flood500}% of the parcel is in the 0.2% annual chance flood area` : "";
+    const around = row("Historic district", list(p.district)) + row("Open space", list(p.open)) + row("Voting precinct", esc(p.precinct || "")) + row("Flood map", flood);
+    return records.map(r => `<details class="fold"><summary>Historic inventory${records.length > 1 ? ": " + esc(r.name || r.id) : ""}</summary><dl>` +
+      row("Name", esc(r.name || "")) + row("Listed", list(r.listed)) + row("Built", esc(r.built || "")) + row("Style", list(r.style)) +
+      row("Architect or builder", list(r.maker)) + row("Record", esc(r.id)) +
+      `</dl><p class="small">Massachusetts Historical Commission. A building in the inventory is not always protected. The record may cover more than this building, and its year can differ from the assessor's.</p></details>`).join("") +
+      (around ? `<details class="fold"><summary>Around this building</summary><dl>${around}</dl>` +
+        `<p class="small">State and federal records for the parcel, not only this building. Not an official flood determination.</p></details>` : "");
+  }
   function showBuilding(rec) {
     const m = data.manifest;
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
@@ -718,7 +738,7 @@ export function createUI(ctx) {
       row("Built", f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
-      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl>
+      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="cardFacts"></div>
       <details class="fold"><summary>Record details</summary><dl>
       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
@@ -728,6 +748,10 @@ export function createUI(ctx) {
       ${assessor}${illustrated}</dl>
       <p class="small">Use, style, storeys and year come from the Town assessor's 2024 record of the parcel the building stands on;
       the footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
+    cardFacts().then(d => {
+      const box = $("#cardFacts");
+      if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d.buildings[rec.row], d.parcels[d.parcel_of[rec.row] || loc]);
+    });
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).
     if (!rec.address && loc && search) search.addressOf(loc).then(name => {
       const t = $("#infoTitle");

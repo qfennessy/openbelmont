@@ -13,7 +13,7 @@ export function buildLanding(root, dist) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
   const n = v => v.toLocaleString("en-US");
   const day = s => new Date(s).toLocaleDateString("en-US", {year: "numeric", month: "long", day: "numeric", timeZone: "UTC"});
-  const m = json("walk/manifest.json"), routes = json("layers/bus-routes.json");
+  const m = json("walk/manifest.json"), heights = json("walk/heights.json"), routes = json("layers/bus-routes.json");
   const layer = (set, key) => m[set].layers.find(l => l.key === key).count;
   const extra = siteFiles({root, dist, site: SITE, json, esc, n, day});
   const values = {
@@ -21,8 +21,10 @@ export function buildLanding(root, dist) {
     PLACE_KEYS: JSON.stringify(m.places.map(p => p.key)),
     PLACES: m.places.map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a><a class="about" href="places/${esc(p.key)}/" aria-label="Facts about ${esc(p.name)}">Facts</a></li>`).join("\n      "),
     SNAPSHOT: day(m.snapshot), OSM_DATE: day(m.osm.extract_timestamp),
-    BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees), HEIGHTS: n(json("walk/heights.json").rows.length),
+    BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees), HEIGHTS: n(heights.rows.length),
+    MEASURED: n(heights.rows.filter(r => /lidar/.test(heights.sources[r[2]])).length), HISTORIC: n(Object.keys(json("walk/card-facts.json").buildings).length),
     ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length),
+    WIDTHS: n(json("osm/streets.json").features.filter(f => f.tags.pavement_ft).length),
     SIDEWALKS: n(layer("osm", "sidewalks")), STREETS: n(layer("osm", "streets")),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),
   };

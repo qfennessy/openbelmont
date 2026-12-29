@@ -110,23 +110,23 @@
   "layers": [
    {
     "path": "data/osm/streets.json",
-    "bytes": 418911,
+    "bytes": 421314,
     "key": "streets",
-    "count": 1637,
+    "count": 1638,
     "label": "Streets"
    },
    {
     "path": "data/osm/sidewalks.json",
-    "bytes": 227064,
+    "bytes": 227208,
     "key": "sidewalks",
-    "count": 1044,
+    "count": 1045,
     "label": "Mapped sidewalks"
    },
    {
     "path": "data/osm/paths.json",
-    "bytes": 101309,
+    "bytes": 101431,
     "key": "paths",
-    "count": 536,
+    "count": 537,
     "label": "Paths"
    },
    {
@@ -186,7 +186,7 @@
   "heights": {
    "path": "data/walk/heights.json",
    "levels": "data/walk/levels.json",
-   "basis": "OpenStreetMap, else Overture Maps"
+   "basis": "USGS lidar, else OpenStreetMap or Overture Maps"
   },
   "trees": {
    "path": "data/city/trees.json"

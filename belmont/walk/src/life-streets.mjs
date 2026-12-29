@@ -21,7 +21,7 @@ export const LIFE_ILLUSTRATIONS = {
   vehicles: "parked and moving vehicles and their lights",
   people: "people on the sidewalks",
   stops: "bus stop poles at City-mapped stop points",
-  transit: "buses on City-mapped CAT routes, signed with the route of the shape (not live positions, not the timetable)",
+  transit: "buses on mapped MBTA routes, signed with the route of the shape (not live positions, not the timetable)",
   fittings: "hydrants, litter bins and bus stop benches",
   track: "rail track along the City-mapped rail lines",
   kerbside: "kerbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts on shop, office and civic frontage",

@@ -10,12 +10,13 @@ export const SOURCES = {
   USGS: "USGS 3DEP terrain",
 };
 
-// OpenStreetMap street classes, widest first. Widths are illustration: OpenStreetMap rarely maps them.
+// OpenStreetMap street classes, widest first, for a street with no width on record (build/road_widths.py).
 const ROAD_FT = {motorway: 44, trunk: 40, primary: 40, secondary: 34, tertiary: 30, unclassified: 24,
   residential: 24, living_street: 20, service: 12, track: 10, busway: 12};
 
-/** Illustrated street width in feet: the mapped `width` tag (metres) when it is a number, else a class default. */
+/** Street width in feet: the State's pavement width, else the mapped `width` tag (metres), else a class default. */
 export function roadWidth(tags) {
+  if (tags.pavement_ft) return tags.pavement_ft;
   const w = parseFloat(tags.width);
   if (Number.isFinite(w) && w > 2 && w < 40) return w * 3.2808;
   const k = String(tags.highway || "").replace(/_link$/, "");

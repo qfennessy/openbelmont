@@ -25,6 +25,7 @@
 // Interface: createGreen(ctx) -> {frame(), mode(), streets(), settled(), stats(), record(i), inspect(hit)}
 import {generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {tilesNear} from "./geo.mjs";
+import {cutAt} from "./bridge.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
 import {finishNow} from "../../../viewer/slices.mjs";
 import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
@@ -49,8 +50,9 @@ export function createGreen(ctx) {
   const budget = () => (ctx.phone() ? BUDGET.phone : BUDGET.desktop);
 
   function index() {
-    table = treeTable(data.trees || []);
-    lidar = canopy ? joinCanopy(table, canopy, (canopyDoc && canopyDoc.city_clear) || []) : 0;
+    const open = t => !cutAt(data.cuts, t.x, t.y); // no tree stands over a railway cutting
+    table = treeTable((data.trees || []).filter(open));
+    lidar = canopy ? joinCanopy(table, canopy.filter(open), (canopyDoc && canopyDoc.city_clear) || []) : 0;
     grid = gridOf(table);
     const lawns = (data.streets && data.streets.lawns) || [];
     boxes = lawns.map(p => {

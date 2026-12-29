@@ -1,0 +1,86 @@
+# Building the next town
+
+Created: 2026-12-29. Last edited: 2026-12-29.
+
+Notes from making Open Belmont out of Open Charlottesville, to make the next one easier. Add to them when something costs time.
+
+## The short version
+
+The viewer is not the work. Finding the sources, reading their terms and joining the records is the work. Two changes would save the most:
+
+1. **Move the town out of the code and into one file.** Today a new town means a copy of the whole repository, edited in about 20 places.
+2. **Keep one shared viewer.** Three repositories now hold copies of the same modules, and each fix must be copied by hand.
+
+## Put the town in one file
+
+These are spread through the code today. One `town.json` could hold them all:
+
+| What | Where it is now |
+|---|---|
+| Name, state, "town" or "city" | `ui.mjs`, `citymap.mjs`, both `index.html` files, `files.mjs`, `bundle.mjs` |
+| Coordinate system and origin | `build_data.py`, `roof_levels.py`, `card_facts.py`, and again as map projection numbers in `vehicles.mjs` |
+| Box to download, and the wider box for the ground | `fetch.py`, and the tree part of `build_data.py` |
+| State's number for the town, and file names with it (`M026`, `structures_poly_26`) | `fetch.py`, `build_data.py` |
+| Satellite tree tile, laser survey name | `fetch.py`, `roof_levels.py` |
+| Places, and where a visitor stands | `places.py` |
+| Assessor use codes to building kinds | `klass()` in `build_data.py`. Every Massachusetts town uses the same codes |
+| Credits | `SOURCES.md`, `ui.mjs`, the landing page and `files.mjs`: four copies of one list |
+
+How far the two viewers differ, in changed lines: `citymap` 116, `ui` 114, `app` 43, `minimap` 25, `views` 23, `vehicles` 22, `data` 16, `style` 16, and under 10 in four others. Much of that is town names and the grid. The folders `viewer/`, `tour/`, `trees/`, `journey/`, `walk/` and `audio/` are the same in both.
+
+The credits should be written once, as data, with the source, link, terms and date. The page, the card and `SOURCES.md` can all be made from it.
+
+## Where to look, in order
+
+Nationwide, so the same for every town:
+
+| Need | Source | Notes |
+|---|---|---|
+| Measured roofs | [USGS lidar on Amazon](https://registry.opendata.aws/usgs-lidar/) | Check this first. List the names with `https://usgs-lidar-public.s3.amazonaws.com/?list-type=2&delimiter=/&prefix=MA_` |
+| Ground | USGS 3DEP `exportImage` | One call, and it can answer in the town's own grid |
+| Streets, paths, shops | OpenStreetMap | Save the extract in the repository. The public servers often refuse |
+| Spare heights | Overture Maps | Many are computer guesses |
+| Tree crowns | Meta and WRI canopy height | Named by map tile |
+| Flood areas | FEMA National Flood Hazard Layer | Its server drops about half the calls, so retry. Ask for simpler shapes, or 266 areas weigh 25 MB |
+| Old maps | Library of Congress, Sanborn collection | Search by town. Public domain |
+| Buses and trains | The transit agency's GTFS file | |
+
+For any Massachusetts town, MassGIS has the rest, and says it is public domain:
+
+- Outlines and parcels: `download.massgis.digital.mass.gov/shapefiles/`, by the town's number.
+- Historic inventory, precincts, open space: map services, listed at [one address](https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services) and [another](https://arcgisserver.digital.mass.gov/arcgisserver/rest/services/AGOL).
+
+For the town's own layers, search arcgis.com for the town's name, find the account that owns the results, then list everything it owns. This found Belmont's sidewalks and roads, which a web search did not.
+
+## What went wrong, so check it early
+
+- **The first pass said the Town had no sidewalk outlines with terms.** It has outlines, but no terms. List the town's account before writing that something does not exist.
+- **The survey had a different name from the one in our notes.** `MA_CentralEastern_2021_B21` is not on Amazon. `MA_CentralEastern_1_2021` is.
+- **Outlines have dates.** We called them "2011". 461 are newer, up to April 2025. Read the date field and show it on the card. Don't measure an outline that is newer than the laser survey.
+- **An outline with bare ground in the survey is not a torn-down building.** It can be one that was not built yet: Belmont had five, and the assessor dates one to 2021.
+- **Other maps' extra buildings are mostly not real.** Overture had 187 that MassGIS did not. The laser showed a clear roof on 24. We added none.
+- **Trees look like roofs.** A few houses came out over 50 ft tall. Compare each height with the storeys on record: Belmont's two-storey homes measure 23 ft in the middle of the range.
+- **Roads under a railway need their own step.** The ground grid has a post every 50 ft, so the track dipped to the street, and the build left out the road because the map calls it a tunnel. List every place where a road and a railway cross, then add them to `build/bridges.py`: the road underneath (`BRIDGES`), the road above (`CUTS`) or both at one level (`LEVEL`). The survey has a class for bridge decks (17), so the deck and the track can both be measured.
+- **Street widths in OpenStreetMap can be wrong in Massachusetts.** An old State import gave the width of the whole public strip, with sidewalks and grass. Streets came out up to twice too wide, and parked cars stood in shop windows. Use the MassDOT Road Inventory (`build/road_widths.py`), then count the parked cars that touch a building.
+- **An empty layer is not a missing layer.** The code asked only whether the sidewalk layer was there. Belmont's is there and empty, so people, benches and hydrants were not drawn, and bus stop poles stood in the road.
+- **Search for the last town's names in the signs.** The bus stops still said "CAT", the bus company of Charlottesville.
+- **Records name people.** The historic inventory names homes after residents, conservation land after donors, and a Town layer has an owner field. Ask the server only for the fields you need.
+- **One parcel can hold many buildings.** McLean Hospital does. Join the inventory to buildings, not parcels.
+- **Terms sit in three places:** the map service, its page on arcgis.com, and the file's own notes. Read all three. "Public to download" is not a licence.
+- **The browser check passed on a hidden card.** A check should ask whether the thing can be seen, not only whether its words are there.
+
+## An order that works
+
+1. Copy the repository. Set the name, grid, box and places.
+2. List every source, its date and its terms, before writing any code. Ask the owner about the ones with no terms, all at once.
+3. Download everything at the same time. The files don't depend on each other.
+4. Run the build scripts, then `tools/floors.mjs`, then the browser check at desktop size, phone size and Geometry mode, all at once.
+5. Compare heights with storeys, and look at every picture.
+6. Write the credits last, from the list made in step 2.
+
+## Make these next
+
+1. `town.json`, read by the build scripts and the viewer.
+2. One package for the shared viewer, used by every town.
+3. A `find_sources.py` that takes a town name and state, runs the searches above and prints what exists, with dates and terms.
+4. A faster `build_data.py`. It takes 2.5 minutes on one processor core, mostly on work that could be split.

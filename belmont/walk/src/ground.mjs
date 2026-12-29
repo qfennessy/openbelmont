@@ -17,6 +17,7 @@ import {drapeTile} from "./drape.mjs";
 import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
 import {tileKey, tilesNear} from "./geo.mjs";
+import {cutRings} from "./bridge.mjs";
 import {cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
 
 const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in viewer/walk-visibility.mjs
@@ -137,6 +138,24 @@ export function createGround(ctx) {
     canvas.width = canvas.height = res;
     const paintStyle = t.level === 3 ? {...st, passes: []} : illustrated ? farStyle(st) : st;
     const drawn = paintTile(canvas.getContext("2d"), res, t.i, t.j, t.items, t.data.p, paintStyle);
+    // The strip over a railway cutting is left out of the ground, so the cutting (bridge.mjs) shows below the streets.
+    let open = false;
+    if (illustrated) {
+      const g = canvas.getContext("2d"), k = res / 1000;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = "destination-out";
+      g.beginPath();
+      for (const [r] of cutRings(data.cuts)) {
+        const p = [];
+        for (let m = 0; m < 8; m += 2) p.push([(r[m] / 10 - t.i * 1000) * k, res - (r[m + 1] / 10 - t.j * 1000) * k]);
+        if (p.every(q => q[0] < 0) || p.every(q => q[0] > res) || p.every(q => q[1] < 0) || p.every(q => q[1] > res)) continue;
+        open = true;
+        p.forEach((q, m) => (m ? g.lineTo(...q) : g.moveTo(...q)));
+        g.closePath();
+      }
+      g.fill();
+      g.globalCompositeOperation = "source-over";
+    }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
@@ -144,6 +163,7 @@ export function createGround(ctx) {
     const group = new THREE.Group();
     const height = illustrated ? (x, y) => data.terrain.height(x, y) - SINK : data.terrain.height;
     const ground = groundMesh(THREE, t.i, t.j, height, data.terrain.step, tex, st);
+    if (open) ground.material.alphaTest = 0.5;
     ground.userData.painted = drawn;
     ground.userData.parcels = t.data.p;
     ground.receiveShadow = true;
@@ -259,7 +279,7 @@ export function createGround(ctx) {
     const roads = s.fitRoads ? s.fitRoads(x, y, r) : s.roads;
     const pads = nearOf(s.paintPads || []);
     yield;
-    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris]);
+    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris, ...cutRings(data.cuts)]);
     // A slightly lower continuous lawn closes the gaps between the mapped pieces and the yards. It is
     // laid in 100 ft squares cut back from the carriageway and the water: the terrain drape samples
     // the lawn and the road at different points, and over a crowned or sloping street the lawn would

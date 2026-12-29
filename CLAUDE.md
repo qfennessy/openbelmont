@@ -1,6 +1,6 @@
 # Open Belmont
 
-A walkable 3D Belmont, Massachusetts, from open data. A copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. Not published yet.
+A walkable 3D Belmont, Massachusetts, from open data. A copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. Published at https://openbelmontma.org, on Vercel.
 
 ## Commands
 
@@ -20,20 +20,21 @@ Run the check at desktop and phone size after a viewer change. Rebuilding `data/
 - `belmont/landing/`: the landing page. `build.mjs` fills in its counts, and `files.mjs` makes the place pages and the files for search engines. Set `SITE_URL` when building for the public.
 - `belmont/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards and credits, `style.mjs` lists what each mode draws.
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: shared modules (MIT). Fixes made in Open Charlottesville can be copied here, and the other way round.
-- `build/`: `places.py` (the menu), `fetch.py`, `build_data.py`, `views.py`.
-- `city:*` layers hold parking lots and cemeteries from OpenStreetMap. The empty ones wait for Town data. `data/walk/levels.json` waits for roof levels from a laser survey.
+- `build/`: `places.py` (the menu), `fetch.py`, `build_data.py`, `road_widths.py` (pavement widths), `roof_levels.py` (measured heights), `bridges.py` (railway bridges, cuttings and the level crossing, drawn by `bridge.mjs`), `card_facts.py` (historic inventory, precinct, open space, flood), `views.py`. Run them in that order.
+- `NEXT-TOWN.md`: notes on building the next town faster. Add to it when something costs time.
+- `city:*` layers hold parking lots and cemeteries from OpenStreetMap. The empty ones wait for Town data.
 
 ## Rules
 
 - Keep records and illustration apart. Geometry mode draws records only. Never invent a height or a fact.
-- Never read or publish owner names, sale prices, values, contact details or crime. `ASKED` in `build_data.py` lists the only assessor fields that are read.
+- Never read or publish owner names, sale prices, values, contact details or crime. `ASKED` in `build_data.py` lists the only assessor fields that are read. The historic inventory names homes after people, so `card_facts.py` leaves those names out.
 - Every new source goes in `SOURCES.md`, the credits (`ui.mjs`) and the landing page's table, with its terms. Don't add a layer without stated terms until the owner decides.
 - The page loads nothing from other sites. Keep it that way.
 - Coordinates are EPSG:2249 US survey feet minus (743000, 2969000), stored as integers in tenths of a foot.
 
 ## Next
 
-1. Measured heights and roof levels from the USGS laser survey of 2021 (`MA_CentralEastern_2021_B21`), with `build/roof_levels.py` from Open Charlottesville.
-2. Ask the Town for sidewalk, driveway and road outlines, and what terms apply.
+1. The Town's sidewalk, road and crosswalk outlines ("Found, not used" in `SOURCES.md`). They state no terms, so the owner decides first. The viewer already draws `city:sidewalks`.
+2. A map of 1922 from the Library of Congress, with `build/old_map.py` from Open Charlottesville. Read the labels first.
 3. A better drawing of Town Hall, the library and the stations.
-4. A public address, then `SITE_URL`.
+4. Commuter trains on the Fitchburg Line. None is drawn yet, so the arms at Brighton Street stand up.

@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci --prefix viewer",
-  "buildCommand": "node belmont/walk/bundle.mjs",
+  "buildCommand": "SITE_URL=https://openbelmontma.org node belmont/walk/bundle.mjs",
   "outputDirectory": "dist",
   "trailingSlash": true
 }

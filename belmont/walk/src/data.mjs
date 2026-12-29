@@ -50,7 +50,7 @@ export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, levels: null, trees: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, bridges: [], cuts: [], levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(),
   };
 
@@ -89,6 +89,7 @@ export function createData(ctx) {
       bucket(lines, items, "mbta:bus");
       bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
     }));
+    tasks.push(getJSON("data/walk/bridges.json").then(d => Object.assign(data, {bridges: d.bridges, cuts: d.cuts, levelCrossings: d.level, section: d.section})));
     if (city && m.city) {
       tasks.push(...m.city.layers.map(async ref => {
         const features = (await getJSON(ref.path)).features;
