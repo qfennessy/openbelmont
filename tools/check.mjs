@@ -1,0 +1,181 @@
+// Browser check: node tools/check.mjs [place ...] [--size 390x844] [--mode geometry] [--out shots]
+// Checks the landing page: it must not load the walk's code or data, scroll sideways or break old walk links.
+// Checks the place pages and the files for search engines and agents.
+// Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
+// fails on a page error, a missing file, or a request to another site.
+// Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
+// about 20 seconds a place; a real graphics card is far quicker.
+import {mkdir} from "node:fs/promises";
+import {join} from "node:path";
+import {chromium} from "playwright-core";
+import {serve} from "./serve.mjs";
+
+const args = process.argv.slice(2), options = {size: "1280x720", mode: "illustrated", out: "shots"}, places = [];
+for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (options[args[i].slice(2)] = args[++i]) : places.push(args[i]);
+if (!places.length) places.push("belmont-center", "cushing-square");
+const [width, height] = options.size.split("x").map(Number);
+
+const FAR = [790, -5000]; // near Cushing Square, across town from Belmont Center
+const {server, origin} = await serve();
+const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
+await mkdir(options.out, {recursive: true});
+let failed = 0;
+async function open() {
+  const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600}), problems = [];
+  page.on("pageerror", e => problems.push("page error: " + e.message));
+  page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
+  page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
+  return {page, problems};
+}
+async function report(name, page, problems) {
+  failed += problems.length;
+  console.log(problems.length ? "FAIL" : "ok  ", name, [...new Set(problems)].join("; "));
+  await page.close();
+}
+
+{
+  const {page, problems} = await open(), asked = [];
+  page.on("request", r => asked.push(new URL(r.url()).pathname));
+  await page.goto(origin + "/");
+  for (const img of await page.locator("img").all()) await img.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000}).catch(() => problems.push("a picture did not load"));
+  if (asked.some(p => p.startsWith("/walk/"))) problems.push("the landing page loaded part of the walk");
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push("the landing page scrolls sideways");
+  await page.evaluate(() => scrollTo({top: 0, behavior: "instant"}));
+  await page.screenshot({path: join(options.out, `landing-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
+  // The walk is not needed to check where a link goes, so it is not loaded.
+  await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
+  const keys = await page.evaluate(() => [...document.querySelectorAll(".places a:not(.about)")].map(a => a.hash));
+  for (const old of ["#-300.0,900.0,20", "#to=-300,900", "?mode=geometry#belmont-center", ...keys]) {
+    await page.goto("about:blank");
+    await page.goto(origin + "/" + old);
+    await page.waitForURL(origin + "/walk/" + old, {timeout: 5000}).catch(() => problems.push("old link not sent on: " + old));
+  }
+  for (const own of ["#places", "#records"]) {
+    await page.goto("about:blank");
+    await page.goto(origin + "/" + own);
+    if (page.url() !== origin + "/" + own || !(await page.locator(own).count())) problems.push("section link broken: " + own);
+  }
+  await report("landing page", page, problems);
+}
+
+{
+  // The pages and files for search engines and agents: each answers with the right type, and pages read well with no JavaScript.
+  const {problems} = await open(), get = async path => {
+    const r = await fetch(origin + path);
+    return {ok: r.ok, type: r.headers.get("content-type"), text: await r.text()};
+  };
+  for (const [path, type] of [["/robots.txt", "text/plain"], ["/llms.txt", "text/plain"], ["/.well-known/security.txt", "text/plain"], ["/sitemap.xml", "application/xml"], ["/data/index.json", "application/json"],
+    ["/manifest.webmanifest", "application/manifest+json"], ["/favicon.ico", "image/x-icon"], ["/apple-touch-icon.png", "image/png"], ["/icon-192.png", "image/png"], ["/icon-512.png", "image/png"], ["/404.html", "text/html"]]) {
+    const r = await get(path);
+    if (!r.ok || r.type !== type || !r.text) problems.push(path + " is missing or has the wrong type");
+  }
+  const listed = [...(await get("/sitemap.xml")).text.matchAll(/<loc>(https?:\/\/[^/]+)(.*?)<\/loc>/g)], site = listed[0][1], plain = await browser.newContext({javaScriptEnabled: false, viewport: {width, height}}), page = await plain.newPage();
+  if (listed.length < 12) problems.push("the site map lists only " + listed.length + " pages");
+  for (const [, , path] of listed) {
+    const {ok, text} = await get(path);
+    if (!ok || !text.includes(`<link rel="canonical" href="${site}${path}">`)) problems.push(path + " does not answer, or does not name itself as its main address");
+    for (const [, json] of text.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) if (JSON.parse(json)["@context"] !== "https://schema.org") problems.push(path + " has bad structured data");
+    if (/\{\{|undefined|NaN/.test(text.replace(/<script>.*?<\/script>/gs, ""))) problems.push(path + " has a gap in its text");
+    if (!path.startsWith("/places/")) continue;
+    await page.goto(origin + path);
+    if (!/Buildings drawn/.test(await page.locator("main").innerText())) problems.push(path + " has no facts");
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push(path + " scrolls sideways");
+  }
+  await page.goto(origin + "/places/belmont-center/");
+  await page.screenshot({path: join(options.out, `place-page-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
+  for (const f of JSON.parse((await get("/data/index.json")).text).files) if (!f.units || !(await get(f.url.replace(site, ""))).ok) problems.push("no data file or no units for " + f.url);
+  await plain.close();
+  failed += problems.length;
+  console.log(problems.length ? "FAIL" : "ok  ", "pages and files for search engines", [...new Set(problems)].join("; "));
+}
+
+for (const place of places) {
+  const {page, problems} = await open();
+  try {
+    await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
+    await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000, polling: 500});
+    await page.waitForTimeout(1000);
+    await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    if (place === "belmont-center") {
+      // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
+      const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
+      if (await sound() !== "false") problems.push("sound is on at a first visit");
+      await page.locator("#sfx").click();
+      if (await sound() !== "true" || !await page.evaluate(() => JSON.parse(localStorage.getItem("open-cambridge.sfx.v1")).on)) problems.push("the sound button does not turn sound on");
+      await page.locator("#sfx").click();
+      if (await sound() !== "false") problems.push("the sound button does not turn sound off");
+      // A tap can land on a tree or the sky, so try a few spots: one must open a building's card with its source.
+      const card = () => /State and Town records/.test(document.querySelector("#info")?.innerText || "") && /Built|Use/.test(document.querySelector("#info").innerText);
+      let found = false;
+      for (const [u, v] of [[0.7, 0.42], [0.95, 0.42], [0.8, 0.3], [0.05, 0.55], [0.6, 0.4], [0.25, 0.45]]) {
+        await page.evaluate(([x, y]) => belmontWalk.pick(x, y), [width * u, height * v]);
+        if ((found = await page.evaluate(card))) break;
+      }
+      if (!found) problems.push("no building card opened");
+      await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
+      const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
+      const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
+      await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000});
+      await page.waitForTimeout(400);
+      await page.screenshot({path: join(options.out, `map-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.mouse.click(wide.x + 4, wide.y + wide.height - 40);
+      if (await page.locator("#cityGo").isVisible()) problems.push("the city map offers to go where there is no street");
+      const [px, py] = await page.evaluate(at => belmontWalk.modules.ui.cityMap().view().toScreen(...at), FAR);
+      await page.mouse.click(wide.x + px, wide.y + py);
+      const name = await page.locator("#cityPick").innerText();
+      await page.locator("#cityGo").click();
+      const to = await where();
+      if (Math.hypot(to[0] - FAR[0], to[1] - FAR[1]) > 1000 || Math.hypot(to[0] - from[0], to[1] - from[1]) < 5000) problems.push(`the city map went to ${to.map(Math.round)} for ${name}`);
+      if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
+    }
+    if (place === "cushing-square") {
+      // The years panel: 1920 leaves out newer buildings here and on the maps, a tap goes through them, and the close button brings them back.
+      const state = () => page.evaluate(() => {
+        const at = belmontWalk.modules.movement.position(), HERE = [at.x, at.y];
+        const {modules, ctx} = belmontWalk, all = modules.buildings.near(...HERE, 700), {time} = modules;
+        return {gone: all.filter(r => time.gone(r.row)).length, wrong: all.filter(r => time.gone(r.row) && !(time.built(r.row) > time.year())).length, here: all.length,
+          said: document.querySelector("#yearNow").textContent + " " + document.querySelector("#yearCount").textContent, life: ctx.world.getObjectByName("street life")?.visible, link: ctx.link()};
+      });
+      const details = () => page.waitForFunction(() => belmontWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000}).then(h => h.jsonValue());
+      const drawn = options.mode === "geometry" ? 0 : await details();
+      const before = await state();
+      await page.locator("#yearsButton").click();
+      await page.locator("#yearRange").fill("1920");
+      await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000});
+      await page.waitForTimeout(1500);
+      const old = await state();
+      if (before.gone || !old.gone || old.gone === old.here || old.wrong || old.life || !/^1920 [\d,]+ buildings/.test(old.said) || !/year=1920/.test(old.link)) problems.push("the year 1920 is wrong: " + JSON.stringify(old));
+      if (!/torn down are missing/.test(await page.locator("#years").innerText())) problems.push("the years panel does not say what is missing");
+      await page.screenshot({path: join(options.out, `year-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+      const tapped = await page.evaluate(() => {
+        const {modules, pick, ctx} = belmontWalk, seen = [];
+        for (let u = 0.1; u < 1; u += 0.2) for (let v = 0.3; v < 0.6; v += 0.1) {
+          pick(innerWidth * u, innerHeight * v);
+          if (ctx.W.selected?.row !== undefined) seen.push(ctx.W.selected.row);
+        }
+        return seen.filter(r => modules.time.gone(r)).length;
+      });
+      if (tapped) problems.push(tapped + " taps opened a building that is not there in 1920");
+      await page.locator("#yearRange").focus();
+      await page.keyboard.press("ArrowRight");
+      if (!/^1921 /.test((await state()).said)) problems.push("the arrow keys do not move the year");
+      await page.locator("#yearsClose").click();
+      const after = await state();
+      if (after.gone || /year=/.test(after.link) || await page.locator("#years").isVisible()) problems.push("closing the years does not go back to today");
+      if (drawn) {
+        await page.waitForTimeout(500);
+        const again = await details();
+        if (again !== drawn) problems.push(`${again} pieces of near detail came back of ${drawn}`);
+      }
+    }
+  } catch (e) {
+    problems.push(e.message.split("\n")[0]);
+  }
+  await report(place, page, problems);
+}
+await browser.close();
+server.close();
+process.exit(failed ? 1 : 0);

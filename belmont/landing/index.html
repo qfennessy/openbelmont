@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+// Send a link with a place or a position on to the walk.
+(function () {
+  var places = {{PLACE_KEYS}};
+  function forward() {
+    var hash = location.hash;
+    if (/^#(to=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
+      location.replace("walk/" + location.search + hash);
+  }
+  addEventListener("hashchange", forward);
+  forward();
+})();
+</script>
+<title>Open Belmont: walk any street in 3D</title>
+<meta name="description" content="Walk or bike any street in Belmont, Massachusetts, in 3D. Tap a building to read its public record. Free, and drawn from public data.">
+<link rel="canonical" href="{{SITE}}/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Walk any street in Belmont">
+<meta property="og:description" content="A 3D Belmont drawn from public records. Tap a building to read its public record.">
+<meta property="og:url" content="{{SITE}}/">
+<meta property="og:image" content="{{SITE}}/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Illustrated 3D view of a street in Belmont Center">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23176d78'/%3E%3Cpath d='M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z' fill='%23fdf3df'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="landing.css">
+{{STRUCTURED}}
+</head>
+<body>
+<a class="skip" href="#main">Skip to the main content</a>
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#176d78"/><path d="M5 26V15h22v11zM9 14a7 7 0 0 1 14 0z" fill="#fdf3df"/></svg>Open Belmont</a>
+  <nav aria-label="Main">
+    <a href="walk/">Walk</a>
+    <a href="#places">Places</a>
+    <a href="#records">Sources</a>
+    <a href="#about">About</a>
+    <a href="https://github.com/qfennessy/openbelmont">GitHub</a>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero">
+    <figure>
+      <img src="img/hero.jpg" alt="A street in Belmont Center, drawn in 3D" width="1600" height="1000" fetchpriority="high">
+      <figcaption>The walk in Belmont Center. Facades, windows, people and tree shapes are illustration.</figcaption>
+    </figure>
+    <div class="pitch">
+      <h1>Walk any street in Belmont.</h1>
+      <p>Stroll or bike a 3D town drawn from public records. Tap a building to see what is on file for it.</p>
+      <a class="go" href="walk/#belmont-center">Start in Belmont Center</a>
+      <p class="hint">Free, in your browser, on a phone or a computer. No account. This is an early version.</p>
+    </div>
+  </section>
+
+  <section id="places" class="wrap">
+    <h2>Pick a place to start</h2>
+    <p class="lead">Each one puts you on the street or path there. From then on you can go anywhere in town.</p>
+    <ul class="places">
+      {{PLACES}}
+    </ul>
+    <p class="hint">Pictures are from the walk. Facades, tree shapes, cars and people are illustration.</p>
+  </section>
+
+  <section id="records" class="wrap">
+    <h2>Where it comes from</h2>
+    <p class="lead">This copy of the data was put together on {{SNAPSHOT}}. The town keeps changing, so newer buildings may be missing.</p>
+    <div class="scroll" role="region" aria-label="Data sources" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">What</th><th scope="col">How many</th><th scope="col">Source</th><th scope="col">Licence</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Building outlines</th><td>{{BUILDINGS}}</td><td><a href="https://www.mass.gov/info-details/massgis-data-building-structures-2-d">MassGIS Building Structures</a>, most traced from a 2011 picture</td><td>Use limits: “None”</td></tr>
+          <tr><th scope="row">Building heights</th><td>{{HEIGHTS}}</td><td><a href="https://overturemaps.org">Overture Maps</a>. Many are estimates.</td><td>ODbL</td></tr>
+          <tr><th scope="row">Parcels and addresses</th><td>{{PARCELS}} and {{ADDRESSES}}</td><td><a href="https://www.mass.gov/info-details/massgis-data-property-tax-parcels">MassGIS property tax parcels</a> with the Town assessor’s facts for 2024. Owner names are left out.</td><td>Public domain, not for resale</td></tr>
+          <tr><th scope="row">Streets and mapped sidewalks</th><td>{{STREETS}} and {{SIDEWALKS}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a>, copied {{OSM_DATE}}, with parks, ponds, parking lots and names</td><td>ODbL</td></tr>
+          <tr><th scope="row">Tree crowns</th><td>{{CROWNS}}</td><td>Estimated from satellite images: <a href="https://registry.opendata.aws/dataforgood-fb-forests/">Meta and World Resources Institute, Canopy Height Maps v2</a>, imagery © 2016 Vantor</td><td>CC BY 4.0</td></tr>
+          <tr><th scope="row">Trees mapped one by one</th><td>{{OSM_TREES}}</td><td><a href="https://www.openstreetmap.org">OpenStreetMap</a></td><td>ODbL</td></tr>
+          <tr><th scope="row">Bus routes and stops</th><td>{{ROUTES}} routes, {{STOPS}} stops</td><td><a href="https://www.mbta.com/developers/gtfs">MassDOT and MBTA</a>, with the Fitchburg Line. A map, not live positions.</td><td>MassDOT Developers License Agreement</td></tr>
+          <tr><th scope="row">Shape of the ground</th><td>Whole town</td><td><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></td><td>Public domain</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Data was converted, simplified and clipped for the walk. Parcel lines are not for legal or survey use. The full list is in <a href="https://github.com/qfennessy/openbelmont/blob/main/SOURCES.md">SOURCES.md</a>. To use the data yourself, start with the <a href="data/index.json">list of data files</a>.</p>
+    <h3 class="sub">The code it is built on</h3>
+    <ul class="links">
+      <li><a href="https://opencharlottesville.org">Open Charlottesville</a><p>This walk is a copy of it with Belmont’s data. MIT.</p></li>
+      <li><a href="https://github.com/burhanazeem/open-cambridge">Open Cambridge</a><p>By burhanazeem. Much of this viewer began here. MIT.</p></li>
+      <li><a href="https://github.com/natea/OpenMedford">Open Medford</a><p>By natea. The walk through a whole city, which this one grew from. MIT.</p></li>
+      <li><a href="https://github.com/acoh64/Boston-Drive">Boston Drive</a><p>By acoh64. Building and street details, through Open Cambridge. MIT.</p></li>
+      <li><a href="https://github.com/mcfletch/blender-vehicles">Blender vehicles</a><p>By Mike C. Fletcher. The cars. CC0.</p></li>
+      <li><a href="https://threejs.org">three.js</a><p>Draws the 3D. MIT.</p></li>
+      <li><a href="https://github.com/mapbox/earcut">Earcut</a><p>By Mapbox. Fills in the map shapes. ISC.</p></li>
+      <li><a href="https://github.com/lucaong/minisearch">MiniSearch</a><p>By Luca Ongaro. Runs the search box. MIT.</p></li>
+    </ul>
+  </section>
+
+  <section class="wrap" aria-labelledby="real">
+    <h2 id="real">What is real and what is drawn</h2>
+    <div class="split">
+      <div>
+        <h3>From records</h3>
+        <p>Where buildings stand. Parcels, streets, parks, water and the lie of the land. Everything on a building’s card, except a height marked as an estimate.</p>
+      </div>
+      <div>
+        <h3>Illustration</h3>
+        <p>Facades, windows, doors, wall colours, tree shapes, cars, people and sounds. They make it feel like a street. They are not evidence of anything.</p>
+      </div>
+      <div>
+        <h3>Known gaps</h3>
+        <ul>
+          <li>Most building outlines are from 2011.</li>
+          <li>Many heights are estimates. A laser survey of 2021 can replace them.</li>
+          <li>Sidewalks and driveways are drawn only where OpenStreetMap has them.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="similar">
+    <h2 id="similar">Similar projects</h2>
+    <ul class="links">
+      <li><a href="https://opencharlottesville.org">Open Charlottesville</a><p>Charlottesville, Virginia.</p></li>
+      <li><a href="https://burhanazeem.github.io/open-cambridge/">Open Cambridge</a><p>Cambridge, Massachusetts.</p></li>
+      <li><a href="https://openmedford.org/medford/">Open Medford</a><p>Medford, Massachusetts.</p></li>
+      <li><a href="https://github.com/crschmidt/open-somerville">Open Somerville</a><p>Somerville, Massachusetts.</p></li>
+      <li><a href="https://vyahhi.github.io/open-arlington/">Open Arlington</a><p>Arlington, Massachusetts.</p></li>
+      <li><a href="https://citizenlee.github.io/openbrookline/">Open Brookline</a><p>Brookline, Massachusetts.</p></li>
+      <li><a href="https://github.com/goldcaddy77/open-town">Open Town</a><p>Cambridge, Massachusetts, past and present.</p></li>
+      <li><a href="https://acoh64.github.io/Boston-Drive/">Boston Drive</a><p>A game about driving in Boston, Cambridge and Somerville.</p></li>
+    </ul>
+  </section>
+
+  <section id="about" class="wrap">
+    <h2>Help build it</h2>
+    <p class="lead">Do you live in Belmont? Tell us what is wrong, what is missing, or which street deserves more care. A public record or a photo taken from the street helps.</p>
+    <p class="report"><a href="https://github.com/qfennessy/openbelmont/issues">Open an issue on GitHub</a></p>
+    <p class="hint">GitHub issues are public, so leave private details out.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><strong>An independent project.</strong> This is not a Town of Belmont or MassGIS site, and neither endorses it.</p>
+    <p>Built on <a href="https://github.com/burhanazeem/open-cambridge">Open Cambridge</a> by burhanazeem and <a href="https://openmedford.org/medford/">Open Medford</a> by natea, both open source (<a href="walk/LICENSE.txt">MIT licence</a>). Car models by Mike C. Fletcher (CC0). Sound clips are AI-generated.</p>
+    <p>Map data <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>. Buildings and parcels: MassGIS, Commonwealth of Massachusetts.</p>
+  </div>
+</footer>
+</body>
+</html>
