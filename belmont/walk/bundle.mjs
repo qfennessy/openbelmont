@@ -42,6 +42,9 @@ for (const f of readdirSync(resolve(root, "data/walk/tiles")))
       if (out.length >= 6) rows.push(b[0]), rings.push(out);
     }
 writeFileSync(resolve(walk, "data/walk/outlines.json"), JSON.stringify({unit: "feet, each point as a step from the last; rows: the building of each ring", rows, rings}));
+// The style that the State's historic inventory gives a building, which steers how it is drawn (styles.mjs).
+writeFileSync(resolve(walk, "data/walk/listed.json"), JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(read("data/walk/card-facts.json")).buildings)
+  .map(([row, list]) => [row, {id: list[0].id, style: [...new Set(list.flatMap(r => r.style || []))]}]).filter(([, r]) => r.style.length))));
 buildLanding(root, dist);
 console.log("dist/walk/app.js " + result.outputFiles[0].text.length + " bytes");
 if (process.argv.includes("--inputs")) console.log(Object.keys(result.metafile.inputs).join("\n"));

@@ -22,7 +22,8 @@
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
-import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, COMMERCIAL} from "./fronts.mjs";
+import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, streetWalls, matchSigns, tradeSegment, COMMERCIAL} from "./fronts.mjs";
+import {styleNote} from "./styles.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -31,6 +32,8 @@ import {art} from "../../../viewer/architecture.js";
 const FRONTS = "data/walk/fronts.json";
 // Business names recorded in OpenStreetMap (medford_walk/signs.py), lettered on the nearest sign board.
 const SIGNS = "data/walk/signs.json";
+// The styles in the State's historic inventory, by building (bundle.mjs makes it from card-facts.json).
+const LISTED = "data/walk/listed.json";
 
 export function createBuildings(ctx) {
   const {THREE, data} = ctx;
@@ -64,7 +67,7 @@ export function createBuildings(ctx) {
     return res.json();
   };
   const frontsReady = Promise.all([
-    fetch(FRONTS).then(gunzip).then(doc => (fronts = frontsTable(doc)))
+    Promise.all([fetch(FRONTS).then(gunzip), fetch(LISTED).then(gunzip)]).then(([doc, listed]) => (fronts = frontsTable(doc, listed)))
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
@@ -226,6 +229,7 @@ export function createBuildings(ctx) {
           continue;
         }
         p.front = frontWall(p, index);
+        centerFront(p);
         // Shopfronts go on whole street walls; a facet of a curved run keeps its painted windows.
         // A service station or car wash (assessor Style, fronts.mjs TRADES) gets one too.
         p.shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(wi => !p.walls[wi].facet && p.walls[wi].len >= 8) : [];
@@ -243,6 +247,7 @@ export function createBuildings(ctx) {
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
+        if (p.cls !== "outbuilding" && styleNote(p.look)) p.record.illustration += " " + styleNote(p.look);
         // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
           p.tradeSeg = tradeSegment(p);
@@ -326,8 +331,8 @@ export function createBuildings(ctx) {
     // of one pale stucco. Masonry is tinted brick or tan; null until the fronts file is in.
     wallTone(row, area) {
       if (!fronts) return null;
-      const info = fronts.get(row), look = lookOf(row, classOf(info, area), info);
-      return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#b89a74" : look.wall;
+      const info = fronts.get(row), look = lookOf(row, classOf(info, area), info, area);
+      return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#b89a74" : look.finish === "stone" ? "#8b857a" : look.wall;
     },
     near(x, y, r = 60) {
       const out = [];

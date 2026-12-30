@@ -1,6 +1,6 @@
 # Sources
 
-Created: 2026-12-29. Last edited: 2026-12-29.
+Created: 2026-12-29. Last edited: 2026-12-30.
 
 | What | Source | Terms |
 |---|---|---|
@@ -14,6 +14,8 @@ Created: 2026-12-29. Last edited: 2026-12-29.
 | Railway cuttings at Waverley and Clark Street, and the bridges over them (Trapelo Road, Lexington Street, Clark Street footbridge) | The same survey, 2021. Bridge outlines and the Brighton Street level crossing: OpenStreetMap. The thickness of the decks, the walls, the railings and the crossing signs are illustration | Public domain. Outlines and crossing: ODbL 1.0 |
 | Building heights where the laser shows no clear roof, or the outline is newer | [Overture Maps](https://overturemaps.org), release 2026-12-16.0. Many are estimates made by a computer from pictures | ODbL 1.0 |
 | Historic inventory on 777 buildings, and historic districts | Massachusetts Historical Commission, [MHC Historic Inventory](https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory), through MassGIS, copied 2026-12-29. The names of homes are left out, because many are the names of people who lived there | Public domain (MassGIS). Not a substitute for the Commission's own review |
+| How each house style is drawn: walls, paint, panes, shutters, porches | Illustration, not a record. The style of a building comes from the historic inventory above, or else from the assessor's style, year and number of homes. The usual mix within a style was read from 201 forms of the Town's [historic survey](https://www.belmont-ma.gov/DocumentCenter/View/4765). No text, photograph or fact about one address was copied from the forms | The survey states no terms. Read for reference only |
+| Colors of Town Hall and the old Belmont Center station | Drawn by hand after photographs on Wikimedia Commons: [Town Hall](https://commons.wikimedia.org/wiki/File:Belmont_Town_Hall_-_Belmont,_MA_-_DSC07842.jpg) by Daderot, 2017, and the [old station](https://commons.wikimedia.org/wiki/File:Belmont_Lions_Club,_Belmont_MA.jpg) by John Phelan, 2012. No photograph is in the project. The fieldstone and red slate of First Church come from its [inventory form](https://www.belmont-ma.gov/DocumentCenter/View/4919/404-Concord-Avenue-PDF) | Public domain; CC BY-SA 3.0 |
 | Voting precincts (2022) and public open space | MassGIS, [Wards and Precincts](https://www.mass.gov/info-details/massgis-data-2022-wards-subprecincts) and [Protected and Recreational OpenSpace](https://www.mass.gov/info-details/massgis-data-protected-and-recreational-openspace). Owner names were not downloaded, and private land was left out | Public domain |
 | Flood areas | FEMA, [National Flood Hazard Layer](https://www.fema.gov/flood-maps/national-flood-hazard-layer), copied 2026-12-29 | Public domain |
 | Tree crowns | Meta and World Resources Institute, [Canopy Height Maps v2](https://registry.opendata.aws/dataforgood-fb-forests/), imagery © 2016 Vantor | CC BY 4.0 |
@@ -32,6 +34,7 @@ Checked 2026-12-29. These wait for the owner's decision.
 | What | Source | Why it waits |
 |---|---|---|
 | Sidewalk outlines (57 acres), roads from curb to curb (320 acres), 525 crosswalks | [Town of Belmont GIS](https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services), made in 2021 | Public to download, but the layers state no terms. The Town's site says its data is "for informational purposes only" |
+| Photographs of every property, taken for the assessors | The Town's [Real Estate Database](https://www.belmont-ma.gov/229/Real-Estate-Database). A State review of 2011 says the pictures exist but are not shown on the website | No terms stated. The database says its facts are for tax purposes only, and it shows owners, so don't copy it |
 | Building outlines as of 2023 (10,353) | The same, layer BUILDINGS | Its notes say "All Rights Reserved" |
 | Historic district zones, significant buildings, demolition delay list, school districts, 896 hydrants | The same | No terms stated. The significant buildings layer has an owner field, so never read that field |
 | Fire insurance maps of Belmont: 1905 (7 sheets), 1910 (10), 1915 (13), 1922 (25) | Library of Congress, [Sanborn Maps](https://www.loc.gov/item/sanborn03690_004/) | Public domain. Each sheet must be placed by hand, and the labels must be read for racist words first |

@@ -3,9 +3,23 @@
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
 import {eaves, topAt} from "./roofs.mjs";
-import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
+
+/** The part of a sloping face between two heights. */
+function between(ring, z0, z1) {
+  for (const [z, sign] of [[z0, 1], [z1, -1]]) {
+    const out = [];
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i], q = ring[(i + 1) % ring.length], a = (p[2] - z) * sign, b = (q[2] - z) * sign;
+      if (a >= 0) out.push(p);
+      if (a >= 0 !== b >= 0) out.push(p.map((v, k) => v + (q[k] - v) * a / (a - b)));
+    }
+    ring = out;
+  }
+  return ring;
+}
 
 function bucket() {
   return {pos: [], uv: [], col: [], wb: [], wi: [], fp: [], site: [], starts: [], tris: 0};
@@ -84,7 +98,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const tb = get("trim");
     const tops = segs.map(sg => (w.low ?? p.top) + sg.parapet);
     segs.forEach((sg, i) => {
-      const len = sg.u1 - sg.u0, masonry = sg.finish === "brick" || sg.finish === "tan";
+      const len = sg.u1 - sg.u0, masonry = isMasonry(sg.finish);
       cur.col = footing; // down to its own pavement
       if (sg.floor > p.base) wallQuad(get("plain:stucco"), w, sg.u0, sg.u1, p.base, p.base, sg.floor, sg.floor, (u, z) => [u / 8, (z - p.base) / 8]);
       const {line, shopTop} = sg, wallCol = new THREE.Color(sg.wall), stone = new THREE.Color(masonry ? "#d8cfbf" : sg.trim);
@@ -179,9 +193,32 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         from = null;
       }
     }
-    if (!best || best[1] - best[0] < 3.6) return;
+    if (!best || best[1] - best[0] < 3.6) return null;
     const mid = (best[0] + best[1]) / 2, count = best[1] - best[0] >= 8.5 ? 2 : 1, half = count * 2.1;
     smallWindows(w, L, mid - half, mid + half, zBody + 0.5, z, count);
+    return [mid - half, mid + half, z];
+  }
+  /** Dark boards over stucco on the upper storey and in the gable of an English Revival house. */
+  function halfTimber(p, w, levels, zG, zBody, attic) {
+    const tb = get("trim"), {n, slot, inset} = bays(w), from = levels > 1 ? zG : zBody, was = cur.col;
+    cur.col = cur.frame;
+    if (levels > 1) {
+      prism(tb, w, 0, w.len, zG - 0.35, zG + 0.35, 0.1, "ftb");
+      for (let i = 0; i <= n; i++) {
+        const u = Math.max(0.3, Math.min(w.len - 0.3, inset + slot * i));
+        prism(tb, w, u - 0.28, u + 0.28, zG + 0.35, zBody, 0.09, "fse");
+      }
+    }
+    if (w.tops && Math.max(...w.tops.map(t => t[1])) > zBody + 3) {
+      prism(tb, w, 0, w.len, zBody - 0.3, zBody + 0.3, 0.1, "ftb");
+      for (let u = 1.6; u < w.len - 1; u += 2.7) {
+        const top = Math.min(topAt(w.tops, u - 0.25), topAt(w.tops, u + 0.25)) - 0.2, over = attic && u > attic[0] - 0.4 && u < attic[1] + 0.4;
+        const z0 = over ? attic[2] : zBody + 0.3;
+        if (top > z0 + 0.6) prism(tb, w, u - 0.24, u + 0.24, z0, top, 0.09, "fse");
+      }
+    }
+    cur.col = was;
+    return from;
   }
 
   // The faces of a measured roof (roofs.mjs) with their eaves, a board along each edge, and the walls between faces:
@@ -199,6 +236,17 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       const at = new Map(rings[n].map(([x, y, z]) => [x + "," + y, z]));
       poly2(b, rings[n].map(r => [r[0], r[1]]), pt => at.get(pt[0] + "," + pt[1]),
         flat ? P => [P[0] / 12, P[1] / 12] : P => [(-P[0] * uy + P[1] * ux) / 10, (P[0] * ux + P[1] * uy) * long / 8]);
+      // Courses of another slate, a little over the face (styles.mjs LANDMARKS).
+      if (!flat && L.bands && s > 0.4) {
+        cur.col = new THREE.Color().setRGB(...L.bands.tint);
+        const top = shape.top, low = p.eave;
+        for (const [k0, k1] of L.bands.at) {
+          const strip = between(rings[n], low + (top - low) * k0, low + (top - low) * k1);
+          if (strip.length < 3) continue;
+          const zs = new Map(strip.map(([x, y, z]) => [x + "," + y, z + 0.06]));
+          poly2(b, strip.map(r => [r[0], r[1]]), pt => zs.get(pt[0] + "," + pt[1]), P => [(-P[0] * uy + P[1] * ux) / 10, (P[0] * ux + P[1] * uy) * long / 8]);
+        }
+      }
     });
     cur.col = trimCol;
     const fb = get("trim");
@@ -223,7 +271,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
   for (const p of plans) {
     k++;
     const L = p.look;
-    const masonry = L.finish === "brick" || L.finish === "tan";
+    const masonry = isMasonry(L.finish);
     c.set(L.wall);
     t.set(L.trim);
     cur = {wall: c.clone(), col: c.clone(), frame: t.clone(), base: p.base, eaveRel: p.eave - p.base,
@@ -269,6 +317,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
             else wallQuad(get(windows), w, u0, u1, z0, z0, z1, z1, (u, z) => [bu(u), (z - z0) / h]);
           }
         });
+        let attic = null;
         if (shop) shopRow(p, w, wi, zBody, footing);
         else {
           if (big) {
@@ -285,12 +334,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
           // Above the window storeys: the parapet strip of a flat roof or the gable of a pitched one.
           if (w.tops) {
             wallOver(w, () => zBody, L);
-            if (wood || p.cls === "house") atticWindows(w, L, zBody);
+            attic = wood || p.cls === "house" ? atticWindows(w, L, zBody) : null;
           }
           else if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
             wallQuad(get("plain:" + L.finish), w, 0, w.len, zBody, zBody, top0, top1, (u, z) => [u / 8.1, (z - zG) / p.storey]);
         }
         [cur.cx, cur.cy] = site;
+        if (L.timber && !shop && !w.facet) halfTimber(p, w, levels, zG, zBody, attic);
         // Trim that reads from down the street: corner boards on wood, a stone belt over a tall block's
         // base and piers up its face.
         const tb = get("trim");

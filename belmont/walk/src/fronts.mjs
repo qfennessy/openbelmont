@@ -13,6 +13,7 @@
 
 import {cutTop, roofFaces, stepsIn, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
+import {BRICK_TINTS, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
 
 export const STOREY_FT = 10.5;
 export const BAY_FT = 8.1;
@@ -25,9 +26,12 @@ export function hash(n) {
 }
 
 /** The fronts file as a lookup: get(source_row) -> assessor fields of the structure's parcel, or null. */
-export function frontsTable(json) {
-  const byRow = new Map();
-  for (const [row, parcel, main, share] of json.structures) byRow.set(row, [parcel, main, share]);
+export function frontsTable(json, listed = {}) {
+  const byRow = new Map(), mainOf = new Map();
+  for (const [row, parcel, main, share] of json.structures) {
+    byRow.set(row, [parcel, main, share]);
+    if (main) mainOf.set(parcel, row);
+  }
   return {
     snapshot: json.snapshot,
     /** The year on record of a parcel's main building, or 0. A shed does not take the year of the house (time.mjs). */
@@ -41,7 +45,9 @@ export function frontsTable(json) {
       if (!s) return null;
       const [loc, use, style, stories, year, units, front, useDesc, address, walls, roof, name] = json.parcels[s[0]];
       return {loc, use, address: address || "", walls: walls || "", roof: roof || "", name: name || "", style: json.styles[style], stories, year, units, front: json.fronts[front],
-        useDesc: json.uses[useDesc], main: !!s[1], share: s[2]};
+        useDesc: json.uses[useDesc], main: !!s[1], share: s[2],
+        // The main building of the parcel, which a garage is painted to match, and what the State's inventory says of it.
+        house: mainOf.get(s[0]) ?? row, listed: listed[row] || null, houseListed: listed[mainOf.get(s[0])] || null};
     },
   };
 }
@@ -150,8 +156,12 @@ export function classOf(info, area) {
  * The look of a structure: wall finish (boards, shingle, brick, tan, stucco or block), paint, trim and
  * door colours, window shape and roof tint. All illustration; the assessor style and year only steer it.
  */
-export function lookOf(row, cls, info) {
+export function lookOf(row, cls, info, area = 0) {
   const seed = hash(row);
+  const mark = LANDMARKS[info?.listed?.id];
+  if (mark) return {...publicLook(seed, cls, info), ...mark, landmark: true};
+  if (HOMES.has(cls)) return homeOf(seed, cls, info, area);
+  if (PUBLIC.has(cls) && !info?.walls) return publicLook(seed, cls, info);
   const year = info?.year || 0;
   const style = periodStyle(info?.style);
   let finish;
@@ -185,6 +195,31 @@ export function lookOf(row, cls, info) {
     roofTint: cover ? cover[1][(seed >>> 6) % cover[1].length] : ROOFS[(seed >>> 6) % ROOFS.length],
     flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025,
   };
+}
+
+const HOMES = new Set(["house", "threedecker", "outbuilding", "other"]), PUBLIC = new Set(["shop", "office", "civic", "industrial", "apartment"]);
+
+/** A home in its family (styles.mjs). A garage or shed has the wall and paint of the house on its parcel. */
+function homeOf(seed, cls, info, area) {
+  const own = !info || info.main || cls !== "outbuilding", row = own ? seed : hash(info.house);
+  const found = familyOf(info, (own ? info?.listed : info.houseListed)?.style) || {key: "colonial", from: "", word: ""};
+  const home = homeLook(row, found.key, {year: info?.year, big: area > 1900, word: found.word, garage: cls === "outbuilding"});
+  const wood = home.finish === "boards" || home.finish === "shingle";
+  // A garage is wood, or brick beside a brick house, and has no shutters.
+  return {...home, seed, styleFrom: found.from, style: home.period, bayStyle: home.period, kind: wood ? "wood" : home.finish,
+    shape: found.key === "modern" ? "modern" : home.shutters && cls !== "outbuilding" ? "shuttered" : home.group === "pair" ? "paired" : "single",
+    shutters: home.shutters && cls !== "outbuilding", stone: home.finish === "brick" ? "#9a5546" : home.trim, flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025};
+}
+
+/** A shop, office, school, church or block of flats: Belmont's red brick with light stone (styles.mjs). */
+function publicLook(seed, cls, info) {
+  const year = info?.year || 0, finish = publicFinish(cls, info?.listed?.style, ((seed >>> 8) % 1000) / 1000), masonry = finish !== "stucco" && finish !== "block";
+  const modern = cls === "industrial" || year >= 1960 || /Modern|Contemporary|International|Art Deco/.test(info?.listed?.style?.join() || "");
+  return {seed, finish, year: modern ? year : Math.min(year || 1930, 1950), style: modern ? "MODERN" : "COLONIAL", bayStyle: modern ? "MODERN" : "COLONIAL",
+    wall: finish === "brick" ? BRICK_TINTS[(seed >>> 4) % BRICK_TINTS.length] : finish === "stone" ? "#e6e0d6" : masonry ? "#dfe0e4" : STUCCO[(seed >>> 4) % STUCCO.length],
+    kind: finish === "stone" ? "stone" : masonry ? "brick" : "stucco", shape: modern ? "modern" : "single", group: "one", panes: [[3, 2], [3, 2]], shutters: false,
+    trim: modern ? "#dcd8cf" : "#f3efe4", stone: STONE_TRIM[(seed >>> 6) % STONE_TRIM.length], accent: modern ? "#3b4044" : ACCENT[(seed >>> 3) % 4], door: ACCENT[(seed >>> 3) % ACCENT.length],
+    roofTint: SLATES[(seed >>> 6) % SLATES.length], flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025};
 }
 
 /** Roof form and pitch (rise over half span), from the class and assessor style. Illustration. */
@@ -254,7 +289,7 @@ export function plan(b, box, info, ground, index = null, measured = null) {
       hiGround = Math.max(hiGround, g);
       loGround = Math.min(loGround, g);
     }
-  const look = lookOf(b[0], cls, info);
+  const look = lookOf(b[0], cls, info, area);
   const low = shed || cls === "outbuilding" ? 0.35 : look.kind === "wood" ? 1.75 : COMMERCIAL.has(cls) || cls === "industrial" ? 0.35 : 0.9;
   // Where the first floor meets a slope. A wood house sits on a foundation above its highest ground.
   // A shop or office stands at the foot of its street wall, and each shopfront along that wall then
@@ -420,6 +455,9 @@ function roofWalls(rec, pts) {
   const eave = (all.find(w => (left -= w.len) <= 0) || all[all.length - 1]).low;
   return {walls, eave};
 }
+
+/** Brick of either color, or fieldstone. */
+export const isMasonry = finish => finish === "brick" || finish === "tan" || finish === "stone";
 
 const SILL_FT = 2.5; // the foot of a window over its floor: ground this high against a wall covers no glass
 const STEP_FT = 4;   // how far the shopfronts along one street wall may step up from its lowest one
@@ -632,13 +670,13 @@ export function bays(w) {
   // to hold a whole one (no slivers against a corner board or a step in the outline).
   const inset = w.len >= 12 ? 0.9 : 0.55, usable = w.len - 2 * inset;
   if (usable < 4.4) return {n: 0, slot: w.len, inset: 0};
-  const n = Math.max(1, Math.round(usable / BAY_FT));
+  const n = w.bayCount || Math.max(1, Math.round(usable / BAY_FT));
   return {n, slot: usable / n, inset};
 }
 
 // ---------- commercial frontage: a row of storefront buildings (illustration) ----------
 
-const SEG_BRICK = ["#ffffff", "#e9d3c6", "#d7b9a8", "#f6e5d6", "#cfae9b", "#fff2e6"];
+const SEG_BRICK = BRICK_TINTS;
 const SEG_PAINT = ["#e6dcc6", "#d2c6ae", "#c9d1c6", "#e8e0cf", "#b9c3c6", "#ddc9a9", "#cbbfae", "#efe7d6"];
 const SEG_ACCENT = ["#23392f", "#5b1f22", "#1f2f45", "#2c2b29", "#4a3a26", "#33473d", "#6b4a1f", "#3b2a3a", "#1d4746"];
 const SEG_TRIM = ["#e9e1cf", "#d8cfbf", "#c9c0b0", "#efe9dc"];
@@ -680,11 +718,11 @@ export function frontSegments(p, w, wi) {
     }
     const end = i === 0 || i === m - 1;
     const r = h % 100;
-    const finish = end && m > 1 ? L.finish : m === 1 ? L.finish : r < 45 ? "brick" : r < 62 ? "tan" : r < 90 ? "stucco" : "block";
-    const masonry = finish === "brick" || finish === "tan";
+    const finish = end && m > 1 ? L.finish : m === 1 ? L.finish : r < 88 ? "brick" : r < 95 ? "tan" : "stucco";
+    const masonry = isMasonry(finish);
     out.push({
       u0: cuts[i], u1: cuts[i + 1], floor, shopTop, mids, line, from, shut, finish, seed: h,
-      wall: finish === L.finish && end ? L.wall : masonry ? SEG_BRICK[(h >>> 5) % SEG_BRICK.length] : SEG_PAINT[(h >>> 5) % SEG_PAINT.length],
+      wall: finish === L.finish && end ? L.wall : finish === "tan" ? "#dfe0e4" : masonry ? SEG_BRICK[(h >>> 5) % SEG_BRICK.length] : SEG_PAINT[(h >>> 5) % SEG_PAINT.length],
       accent: SEG_ACCENT[(h >>> 9) % SEG_ACCENT.length],
       trim: SEG_TRIM[(h >>> 13) % SEG_TRIM.length],
       cornice: p.roof.form === "flat" ? (h >>> 17) % 3 : 1,
@@ -718,8 +756,22 @@ export function porchLevels(p) {
   if (!w || w.len < 15 || !(w.streetD >= 25) || bays(w).n < 2) return 0;
   const levels = w.levels ?? p.levels;
   if (p.cls === "threedecker") return Math.min(3, levels);
+  if (p.look.family) return Math.min(p.look.entry, levels);
   if (/TWO-FAMILY|CONVENTIONAL/.test(p.look.style) && levels >= 2) return p.look.seed % 3 ? 2 : 1;
   return p.look.seed % 4 === 0 ? 0 : 1;
+}
+
+/**
+ * A front with its door in the middle needs an odd number of bays: three or five windows across, as on Belmont's
+ * Colonial Revival houses. Set before anything is drawn, so the painted windows and the relief agree.
+ */
+export function centerFront(p) {
+  const w = p.walls[p.front];
+  if (!w || !p.look.center || w.facet || (p.cls !== "house" && p.cls !== "threedecker")) return;
+  const {n, slot} = bays(w), usable = n * slot;
+  if (n < 2 || n % 2) return;
+  if (usable / (n + 1) >= 5.3) w.bayCount = n + 1;
+  else if (n > 3) w.bayCount = n - 1;
 }
 
 /** Porch depth: up to 6.5 ft, less where the house stands close to its street. */
@@ -732,6 +784,7 @@ export function porchDepth(p) {
 export function doorBay(p, w) {
   const {n} = bays(w);
   if (n <= 1) return 0;
+  if (p.look.center && n % 2) return (n - 1) / 2;
   if (n === 3 && /COLONIAL|CAPE/.test(p.look.style)) return 1;
   return p.look.seed % 2 ? 0 : n - 1;
 }

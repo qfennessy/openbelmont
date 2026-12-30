@@ -12,10 +12,11 @@ import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
 import {HOME, SHOP, OFFICE, instanceRooms} from "../../../viewer/rooms.js";
-import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, SEG_INSET} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, isMasonry, SEG_INSET} from "./fronts.mjs";
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
+const BELTS = new Set(["queenanne", "victorian", "twofamily"]); // families with a board between the storeys (styles.mjs)
 // Sign boards: a dark painted board with a light letter colour, or the reverse.
 const BOARDS = [["#1f2a24", "#e8d9a8"], ["#2a1e1c", "#efe6d2"], ["#1c2433", "#e9e1cc"], ["#2b2b2b", "#d9b65c"],
   ["#3a2a1a", "#f0e2bc"], ["#efe6d2", "#2a2420"], ["#6b1f24", "#f3ead6"], ["#24403a", "#f1e7c9"]];
@@ -110,7 +111,7 @@ export function* reliefSteps(THREE, plans, opts) {
       const front = p.front === wi;
       const wood = L.kind === "wood";
       const W = w.levels ?? p.levels; // storeys on this wall: fewer under a low wing of a measured roof
-      const style = {kind: L.kind === "stucco" ? "stucco" : L.kind, style: L.bayStyle || L.style, year: L.year,
+      const style = {kind: L.kind, style: L.bayStyle || L.style, year: L.year, panes: L.panes, shutters: L.shutters, group: L.group, stone: L.stone,
         trim: L.trim, accent: L.accent, front, levels: W};
       if (shopWalls.has(wi)) return shopRow();
       // Water table and corner boards on wood; a stone base course on masonry.
@@ -137,7 +138,7 @@ export function* reliefSteps(THREE, plans, opts) {
       const door = front && (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ||
         p.cls === "civic" || (p.cls === "office" && !shopWalls.has(wi))) ? doorBay(p, w) : wi === side ? sideBay : -1;
       // A two-storey box bay window on some wood houses: the front bay farthest from the door.
-      const bayAt = front && wood && !porch && p.cls === "house" && W >= 2 && n >= 3 && L.seed % 3 === 1 ?
+      const bayAt = front && wood && !porch && p.cls === "house" && W >= 2 && n >= 3 && (L.family ? /queenanne|victorian|twofamily/.test(L.family) : L.seed % 3 === 1) ?
         (door <= n / 2 ? n - 1 : 0) : -1;
       // The wall's storeys: its own down to the ground, then the building's. The door is in the lowest one that
       // the ground outside it does not cover, or over the foundation on a wood house.
@@ -151,7 +152,11 @@ export function* reliefSteps(THREE, plans, opts) {
         cu = w.len / 2;
         room = null;
         // A pitched roof's eave and fascia finish the top storey; a flat roof gets the cornice from belt().
-        if (level < W - 1 || p.roof.form === "flat")
+        // Most of Belmont's houses have no board between their storeys. A garrison's upper storey stands out over the lower one.
+        if (L.jetty && level === 0 && W > 1) {
+          box(0, sh - 0.1, 0.35, w.len + 0.5, 0.75, 0.7, L.wall);
+          box(0, sh - 0.52, 0.32, w.len + 0.5, 0.12, 0.72, L.trim);
+        } else if (level < W - 1 ? !L.family || BELTS.has(L.family) : p.roof.form === "flat")
           belt({...style, width: w.len, height: sh, story: level, seed: L.seed + level}, box);
         if (porch && k === doorRow) {
           const db = doorBay(p, w), other = db === 0 ? 1 : db - 1;
@@ -198,7 +203,7 @@ export function* reliefSteps(THREE, plans, opts) {
         const segs = frontSegments(p, w, wi);
         segs.forEach((sg, si) => {
           const len = sg.u1 - sg.u0, mid = (sg.u0 + sg.u1) / 2;
-          const skind = sg.finish === "brick" || sg.finish === "tan" ? "brick" : "stucco";
+          const skind = isMasonry(sg.finish) ? "brick" : "stucco";
           const sign = named.get(wi + ":" + si);
           bz = sg.floor;
           const H = Math.min(15.6, Math.max(8, sg.shopTop - sg.floor - 0.4));
@@ -290,7 +295,7 @@ export function* reliefSteps(THREE, plans, opts) {
           }
           // Upper storeys: the segment's own windows, trim and accent, where shell.mjs paints them.
           const {n: un, slot: us} = segBays(sg);
-          const ustyle = {kind: skind, style: L.style, year: L.year, trim: sg.trim, accent: sg.accent, front: false,
+          const ustyle = {kind: skind, style: L.style, year: L.year, panes: L.panes, shutters: false, group: L.group, stone: sg.trim, trim: sg.trim, accent: sg.accent, front: false,
             levels: W};
           const upper = sg.mids.map((r, k) => ({z: r.z, sh: r.h, level: k + 20}));
           for (let level = sg.from; level < W; level++) upper.push({z: p.floor + levelZ(p, level), sh: storeyH(p, level), level});
@@ -440,7 +445,7 @@ export function* reliefSteps(THREE, plans, opts) {
       }
       function entry(p, w, box, pane, width, near, porch = 0) {
         const dw = 3.1, dh = Math.min(7.2, p.storey - 1.6);
-        const trim = L.trim, door = L.accent;
+        const trim = L.trim, door = L.door || L.accent;
         box(-(dw / 2 + 0.22), dh / 2 + 0.25, 0.1, 0.44, dh + 0.5, 0.2, trim);
         box(dw / 2 + 0.22, dh / 2 + 0.25, 0.1, 0.44, dh + 0.5, 0.2, trim);
         box(0, dh + 0.75, 0.14, dw + 1.1, 0.5, 0.28, trim);
@@ -473,7 +478,7 @@ export function* reliefSteps(THREE, plans, opts) {
           box(lx, dh * 0.8 + 0.34, 0.55, 0.6, 0.12, 0.6, RAIL);
         }
         if (porch) return;
-        const portico = wood && L.seed % 2 === 0;
+        const portico = L.family ? L.center && !L.plain && (w.levels ?? p.levels) >= 2 && L.seed % 4 !== 0 : wood && L.seed % 2 === 0;
         if (p.levels >= 4 && !wood) {
           // The entrance of a tall block: a flat metal canopy on two rods, over glazed double doors.
           const cw = Math.min(width + 1.5, 11);

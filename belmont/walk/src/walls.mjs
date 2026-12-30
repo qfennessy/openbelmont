@@ -27,12 +27,12 @@ function windowMask(THREE, wood, shape) {
     for (let v = lo; v < hi; v++)
       for (let u = l; u < r; u++) {
         const i = (v * size + u) * 4;
-        data[i] = data[i + 1] = data[i + 2] = 0;
+        data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
         data[i + channel] = 255;
       }
   }
   const panes = [];
-  const style = {modern: "modern", single: "greek", paired: "colonial", shop: "modern"}[shape];
+  const style = {modern: "modern", single: "greek", shuttered: "greek", paired: "colonial", shop: "modern"}[shape];
   if (shape === "shop") {
     // A ground-floor shopfront seen from afar: a tall glass band over a low base, under a fascia.
     // A storefront from afar: piers at each side, a bulkhead, display glass, a transom over a bar, the
@@ -45,10 +45,12 @@ function windowMask(THREE, wood, shape) {
     rect(0, 0, 10.35, width, 0.3);
     for (const sx of [-1, 1]) rect(0, sx * (width / 2 - 0.35), 5.25, 0.7, 10.5);
   } else {
-    detailBay({width, height, kind: wood ? "wood" : "brick", style, quality: 0, trim: "#ffffff", accent: "#ffffff"},
+    detailBay({width, height, kind: wood ? "wood" : "brick", style, shutters: false, group: shape === "paired" ? "pair" : "one", quality: 0, trim: "#ffffff", accent: "#ffffff"},
       (x, y, z, w, h, d, color) => rect(color === "#ffffff" ? 0 : 2, x, y, w, h),
       (x, y, z, w, h) => panes.push([x, y, w, h]));
     for (const p of panes) rect(1, ...p);
+    // Shutters go in the fourth channel: they are dark on every house from afar.
+    if (shape === "shuttered") for (const [x, y, w, h] of panes) for (const s of [-1, 1]) rect(3, x + s * (w / 2 + 1.05), y, 1.15, h);
     if (shape === "paired") for (const [, y, , h] of panes) rect(0, 0, y, 0.4, h);
   }
   const map = new THREE.DataTexture(data, size, size);
@@ -188,6 +190,66 @@ vec3 mfGlass(vec3 inside, vec3 n, vec3 eye, vec4 room, vec3 ray, vec2 at){
 }
 `;
 
+/** Belmont's brick: a deep red-brown with darker bricks among it and gray mortar, 8 ft to a tile. Made here, not a photograph. */
+function redBrick(THREE, sharp) {
+  const n = 576, c = Object.assign(document.createElement("canvas"), {width: n, height: n}), g = c.getContext("2d");
+  let s = 4211;
+  const rand = (a, b) => a + (b - a) * ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  g.fillStyle = "#b3a698";
+  g.fillRect(0, 0, n, n);
+  for (let y = 0; y < n; y += 16)
+    for (let x = y % 32 ? -24 : 0; x < n; x += 48) {
+      const dark = rand(0, 1) < 0.14 ? 0.74 : 1;
+      g.fillStyle = `rgb(${rand(156, 188) * dark},${rand(77, 98) * dark},${rand(63, 80) * dark})`;
+      g.fillRect(x, y, 46, 14.2);
+      g.fillStyle = "#2a141466";
+      g.fillRect(x, y, 46, 1.4);
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = sharp;
+  return t;
+}
+
+/** Fieldstone: rounded stones of many grays and browns in light mortar, 9 ft to a tile. Made here, not a photograph. */
+function fieldstone(THREE, sharp) {
+  const n = 384, cells = 12, d = new Uint8Array(n * n * 4), tone = [], at = [];
+  let s = 977;
+  const rand = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let k = 0; k < cells * cells; k++) {
+    at.push([(k % cells + 0.15 + rand() * 0.7) / cells * n, (Math.floor(k / cells) + 0.15 + rand() * 0.7) / cells * n]);
+    const v = 105 + rand() * 95, warm = rand() * 26 - 6;
+    tone.push([v + warm, v + warm * 0.35, v - warm]);
+  }
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      let a = 1e9, b = 1e9, who = 0;
+      const cx = Math.floor(x / n * cells), cy = Math.floor(y / n * cells);
+      for (let j = -2; j <= 2; j++)
+        for (let i = -2; i <= 2; i++) {
+          const k = ((cy + j + cells) % cells) * cells + (cx + i + cells) % cells;
+          let dx = Math.abs(at[k][0] - x), dy = Math.abs(at[k][1] - y);
+          dx = Math.min(dx, n - dx) * 0.8, dy = Math.min(dy, n - dy);
+          const e = Math.hypot(dx, dy);
+          if (e < a) [b, a, who] = [a, e, k];
+          else if (e < b) b = e;
+        }
+      const edge = b - a, f = edge < 2 ? null : Math.min(1, 0.72 + edge * 0.02), g = rand() * 14 - 7;
+      const c = f === null ? [150 + g, 143 + g, 132 + g] : tone[who].map(v => v * f + g);
+      d.set([...c.map(v => Math.max(0, Math.min(255, v))), 255], (y * n + x) * 4);
+    }
+  const t = new THREE.DataTexture(d, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = sharp;
+  t.needsUpdate = true;
+  return t;
+}
+
 export function createWallMaterials(THREE, renderer) {
   const base = finishes();
   const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -215,8 +277,8 @@ export function createWallMaterials(THREE, renderer) {
     t.needsUpdate = true;
     return t;
   })();
-  const maps = {boards: base.boards.mat.map, shingle: null, brick: base.brick.mat.map, tan: base.tan.mat.map,
-    stucco: white, block};
+  const maps = {boards: base.boards.mat.map, shingle: null, brick: redBrick(THREE, sharp), tan: base.tan.mat.map,
+    stucco: white, block, stone: fieldstone(THREE, sharp)};
   const near = {value: new THREE.Vector3(0, 0, -1)};
   const shared = m => ((m.userData.shared = true), m);
   const cache = new Map();
@@ -235,7 +297,7 @@ export function createWallMaterials(THREE, renderer) {
     const compile = mat.onBeforeCompile;
     // Shop glass reads as a lit interior from afar; house and office glass stays dark.
     const glassTint = shape === "shop" ? "vec3(.42,.34,.24)" : "vec3(.055,.08,.105)";
-    mat.customProgramCacheKey = () => "medford-front-windows-" + (shape === "shop" ? "shop" : "bay");
+    mat.customProgramCacheKey = () => "belmont-front-windows-" + (shape === "shop" ? "shop" : "bay");
     mat.defaultAttributeValues.framePaint = [1, 1, 1];
     mat.defaultAttributeValues.site = [0, 0];
     mat.onBeforeCompile = shader => {
@@ -248,7 +310,9 @@ export function createWallMaterials(THREE, renderer) {
       shader.fragmentShader = "uniform sampler2D ocWindowMask;\nvarying vec3 vFramePaint;\nvarying float vFar;\n" +
         shader.fragmentShader.replace("#include <color_fragment>", `
           #include <color_fragment>
-          vec3 windowParts = texture2D(ocWindowMask, vMapUv).rgb * vFar;
+          vec4 windowMask = texture2D(ocWindowMask, vMapUv) * vFar;
+          vec3 windowParts = windowMask.rgb;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.028,.042,.04), windowMask.a);
           diffuseColor.rgb = diffuseColor.rgb * max(0., 1.-dot(windowParts,vec3(1.)))
             + vFramePaint * (windowParts.r + windowParts.b*.65)
             + ${glassTint}*windowParts.g;

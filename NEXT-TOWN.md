@@ -1,6 +1,6 @@
 # Building the next town
 
-Created: 2026-12-29. Last edited: 2026-12-29.
+Created: 2026-12-29. Last edited: 2026-12-30.
 
 Notes from making Open Belmont out of Open Charlottesville, to make the next one easier. Add to them when something costs time.
 
@@ -70,6 +70,9 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Records name people.** The historic inventory names homes after residents, conservation land after donors, and a Town layer has an owner field. Ask the server only for the fields you need.
 - **One parcel can hold many buildings.** McLean Hospital does. Join the inventory to buildings, not parcels.
 - **Terms sit in three places:** the map service, its page on arcgis.com, and the file's own notes. Read all three. "Public to download" is not a licence.
+- **Give each house one style, and draw every part from it.** Windows, shutters and paint picked one by one look like patchwork. `belmont/walk/src/styles.mjs` holds the styles. Change its shares for the next town.
+- **Read a town's historic survey for the shares.** Count walls, panes, shutters and porches by style. A survey picks grand houses, so turn brick and stucco down for ordinary streets.
+- **Check that famous buildings are still there.** Belmont's library outline is from a picture of 2011, and a new library opened in 2026. Compare the menu's places with OpenStreetMap's newest edits.
 - **The browser check passed on a hidden card.** A check should ask whether the thing can be seen, not only whether its words are there.
 
 ## An order that works

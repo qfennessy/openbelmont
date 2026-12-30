@@ -8,6 +8,7 @@
 //
 // detailBay(p, box, pane) -> { boxes, panes, period }
 //   p = { width, height, kind, style, year, story, levels, seed, trim, accent, front, quality }
+//   optional, the same for every window of a house: panes [upper, lower], shutters true or false, group "one" or "pair", stone (lintel color)
 //   near (quality 1): <= 22 boxes + 2 panes; medium (quality 0): <= 6 boxes + 2 panes.
 // belt(p, box) -> { boxes }  cornice on the top story, otherwise a modest band; upper 0.8 ft, <= 8 boxes.
 
@@ -246,7 +247,7 @@ export function detailBay(p, box, pane) {
         ? 0.38
         : 0.36;
   const over = masonry ? 0.3 : 0.12; // cap / sill overhang beyond the casing
-  const shutters =
+  const shutters = p.shutters === false ? false : (near && p.shutters === true) ||
     near &&
     !masonry &&
     (per === "colonial" || per === "greek" || per === "federal") &&
@@ -261,11 +262,12 @@ export function detailBay(p, box, pane) {
     (0.96 + r() * 0.08);
   const roomForOne = W - 2 * (cas + over) - 0.12;
   const paired =
-    (per === "threedecker" || per === "apartment" || per === "colonial") &&
+    (p.group ? p.group === "pair" : per === "threedecker" || per === "apartment" || per === "colonial") &&
     roomForOne >= 2 * unit + 0.4 &&
     W >= 7.5;
   let ow = paired ? 2 * unit + 0.4 : unit; // opening width
-  const shutterW = shutters ? ow / 2 : 0;
+  // A house that asks for shutters gets narrower ones where the bay is tight.
+  const shutterW = shutters ? (p.shutters ? Math.min(ow / 2, Math.max(0.85, (roomForOne - 2.4) / 2)) : ow / 2) : 0;
   ow = Math.min(ow, roomForOne - 2 * shutterW > 2.0 ? roomForOne - 2 * shutterW : roomForOne);
   const useShutters = shutters && roomForOne - ow >= 2 * shutterW - 1e-9 && shutterW > 0.8;
   const headH =
@@ -302,7 +304,7 @@ export function detailBay(p, box, pane) {
 
   // ---- muntins
   const choice = MUNTINS[per] || MUNTINS.threedecker;
-  const [up, lo] = choice[(r() * choice.length) | 0];
+  const [up, lo] = p.panes || choice[(r() * choice.length) | 0];
   const lites = paired
     ? [
         [xL + st, -0.2],
@@ -406,19 +408,19 @@ export function detailBay(p, box, pane) {
     C.B(cL - 0.07, cL + 0.01, yB, yT + 0.01, EPS, 0.155, shade(trim, 0.97));
     C.B(cR - 0.01, cR + 0.07, yB, yT + 0.01, EPS, 0.155, shade(trim, 0.97));
     // shutters (louvered, accent colour)
-    if (useShutters) {
-      C.feature(2);
-      const sw = shutterW;
-      C.B(cL - 0.1 - sw, cL - 0.1, yB, yT, 0.02, 0.09, accent);
-      C.B(cR + 0.1, cR + 0.1 + sw, yB, yT, 0.02, 0.09, accent);
-    }
+    if (useShutters) shutterPair(cL - 0.1, cR + 0.1);
+  }
+  function shutterPair(l, rt) {
+    C.feature(p.shutters ? 0 : 2);
+    C.B(l - shutterW, l, yB, yT, 0.02, 0.09, accent);
+    C.B(rt, rt + shutterW, yB, yT, 0.02, 0.09, accent);
   }
 
   // ------------------------------------------------ trim for brick, stone, stucco
   function masonryTrim() {
-    const stone =
+    const stone = p.stone ? p.stone :
       kind === "stone" ? shade(STONES[(r() * 2) | 0], 1.04) : STONES[(r() * STONES.length) | 0];
-    const reveal =
+    const reveal = p.stone ? shade(p.stone, 0.72) :
       kind === "brick"
         ? shade(["#8a3d2d", "#7a3428", "#9b5038"][(r() * 3) | 0], 0.85)
         : kind === "stone"
@@ -435,6 +437,7 @@ export function detailBay(p, box, pane) {
     C.feature(3);
     C.B(xL + 0.005, xL + 0.07, yB, yT + 0.02, 0.03, 0.2, trim);
     C.B(xR - 0.07, xR - 0.005, yB, yT + 0.02, 0.03, 0.2, trim);
+    if (useShutters) shutterPair(xL - 0.12, xR + 0.12);
     const hTop = yT + headH;
     if (kind === "stucco") {
       C.feature(1);
@@ -499,7 +502,7 @@ export function detailBay(p, box, pane) {
     C.feature(0);
     C.B(xL + 0.1, xR - 0.1, mid - 0.07, mid + 0.07, 0.05, 0.16, frame); // meeting rail
     const lint = masonry
-      ? kind === "stucco"
+      ? p.stone ? p.stone : kind === "stucco"
         ? shade(trim, 0.95)
         : STONES[(r() * STONES.length) | 0]
       : trim;
