@@ -43,8 +43,9 @@ export function frontsTable(json, listed = {}) {
     get(row) {
       const s = byRow.get(row);
       if (!s) return null;
-      const [loc, use, style, stories, year, units, front, useDesc, address, walls, roof, name] = json.parcels[s[0]];
-      return {loc, use, address: address || "", walls: walls || "", roof: roof || "", name: name || "", style: json.styles[style], stories, year, units, front: json.fronts[front],
+      const [loc, use, style, stories, year, units, front, useDesc, address, walls, roof, name] = json.parcels[s[0]], as = json.fronts[front];
+      return {loc, use, address: address || "", walls: walls || "", roof: roof || "", name: name || "", style: json.styles[style], stories, year, units, 
+        front: as === "outbuilding" ? as : as === "other" && /\bBank\b/.test(name) ? "shop" : DRAWN_AS[String(use).slice(0, 3)] || as,
         useDesc: json.uses[useDesc], main: !!s[1], share: s[2],
         // The main building of the parcel, which a garage is painted to match, and what the State's inventory says of it.
         house: mainOf.get(s[0]) ?? row, listed: listed[row] || null, houseListed: listed[mainOf.get(s[0])] || null};
@@ -427,7 +428,7 @@ export function plan(b, box, info, ground, index = null, measured = null) {
   }
   return {row: b[0], cls, look, steps, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
-    trade: COMMERCIAL.has(cls) || cls === "industrial" ? tradeOf(info?.useDesc) : null, surface: ground};
+    trade: tradeOf(info), surface: ground};
 }
 
 /** The walls under a measured roof, whole between corners and steps, and the height of most of its eaves. */
@@ -694,11 +695,20 @@ export function frontSegments(p, w, wi) {
   const L = p.look;
   const seed0 = hash(p.row * 131 + wi * 7 + 3);
   const target = 25 + (seed0 % 16);
-  const m = w.len < 34 ? 1 : Math.max(1, Math.round(w.len / target));
+  let m = w.len < 34 ? 1 : Math.max(1, Math.round(w.len / target));
   // Uneven widths: each cut moves up to a fifth of a segment.
+  const doors = p.trade?.doors && wi === p.front ? p.trade.doors : null;
   const cuts = [0];
-  for (let i = 1; i < m; i++) cuts.push((i + (((hash(seed0 + i) % 1000) / 1000) - 0.5) * 0.4) * w.len / m);
+  if (doors) {
+    // A small office at one end, where there is room, then the doors, and plain windows along what is left.
+    const office = w.len >= doors[0] + 14 ? Math.min(16, w.len * 0.36) : 0, row = Math.min(w.len - office, doors[2] * doors[4] + 3);
+    const marks = office ? [office] : [];
+    if (w.len - office - row > 9) marks.push(office + row);
+    cuts.push(...(seed0 % 2 ? marks : marks.map(u => w.len - u).reverse()));
+  } else for (let i = 1; i < m; i++) cuts.push((i + (((hash(seed0 + i) % 1000) / 1000) - 0.5) * 0.4) * w.len / m);
   cuts.push(w.len);
+  m = cuts.length - 1;
+  const doorAt = !doors ? -1 : m === 1 ? 0 : m === 2 ? (w.len >= doors[0] + 14 ? (seed0 % 2 ? 1 : 0) : 0) : 1;
   const out = [];
   const zG = p.floor + p.ground;
   for (let i = 0; i < m; i++) {
@@ -716,6 +726,8 @@ export function frontSegments(p, w, wi) {
       shopTop = line - n * h;
       for (let k = 0; k < n; k++) mids.push({z: shopTop + k * h, h});
     }
+    const windows = doors && m === 3 && i === (seed0 % 2 ? 2 : 0);
+    if (windows && !shut) mids.splice(0, mids.length, {z: floor, h: line - floor}), shopTop = floor;
     const end = i === 0 || i === m - 1;
     const r = h % 100;
     const finish = end && m > 1 ? L.finish : m === 1 ? L.finish : r < 88 ? "brick" : r < 95 ? "tan" : "stucco";
@@ -731,6 +743,9 @@ export function frontSegments(p, w, wi) {
       crown: p.roof.form === "flat" && cuts[i + 1] - cuts[i] >= 18 ? [0, 1, 2, 0, 1][(h >>> 26) % 5] : 0,
       awning: (h >>> 21) % 5 < 2,
       shape: end ? L.shape : ["paired", "single", "modern", "paired"][(h >>> 23) % 4],
+      ...(p.trade?.awning === "none" ? {awning: false} : {}),
+      // One building, so one cornice; the longer part has the doors.
+      ...(doors ? {doors: i === doorAt ? doors : null, windows, finish: L.finish, wall: L.wall, cornice: 1, crown: 0, parapet: p.roof.form === "flat" ? 1 : 0, trim: SEG_TRIM[seed0 % SEG_TRIM.length], one: true} : {}),
     });
   }
   return out;
@@ -798,43 +813,63 @@ export function signRoom(tag) {
 }
 
 /**
- * Assessor Style values that name a trade or building type, and the storefront each steers (illustration).
- * show: the window display (relief.mjs shopDisplay, walls.mjs MEDFORD_GLASS): 0 shelves, 1 flowers or
- * produce, 2 a clothes rail, 3 a cafe curtain, 4 blinds, 5 posters, 6 bread shelves over a pastry case;
- * -1 an office room. word: the trade as the record writes it (only the abbreviations in ABBREV spelled
- * out), lettered on a board only where OpenStreetMap records no business name; "" leaves the board plain.
- * front: also give a storefront to an industrial record (a service station office, a car wash).
- * awning: "warm" always hangs a warm awning. Styles not listed here keep the seeded fronts.
+ * The kind of business in a building, from the state use code of its parcel: the Town assessors' record, the first
+ * three digits. It steers the drawing only.
+ *   word     what a board says where OpenStreetMap records no name; empty for a plain board
+ *   show     the display behind the glass (relief.mjs shopDisplay), or -1 for office rooms
+ *   front    a front is drawn although the building is not a shop or an office
+ *   doors    roll-up doors: [width, height, feet from one to the next, color, the most there are]
+ *   setback  no shopfront where the wall stands farther than this from the middle of the street
  */
+const OFFICES = {trade: "office", word: "", show: -1, awning: "none", setback: 50};
 export const TRADES = {
-  "Bank": {trade: "bank", word: "Bank", show: 4},
-  "Convenience Market": {trade: "convenience store", word: "", show: 1},
-  "Fast Food Restaurant": {trade: "restaurant", word: "", show: 3},
-  "Market": {trade: "market", word: "", show: 1},
-  "Service Repair Garage": {trade: "service garage", word: "", show: -1, front: true},
-  "Bakery": {trade: "bakery", word: "Bakery", show: 6, awning: "warm"},
-  "Restaurant": {trade: "restaurant", word: "", show: 3, awning: "warm"},
-  "Fast Food Rest": {trade: "restaurant", word: "", show: 3},
-  "Branch Bank": {trade: "bank", word: "Bank", show: 4},
-  "Pharmacy": {trade: "pharmacy", word: "Pharmacy", show: 5},
-  "Convenience Store": {trade: "convenience store", word: "Convenience Store", show: 1},
-  "Supermarket": {trade: "supermarket", word: "Supermarket", show: 1},
-  "Gas Mart": {trade: "convenience store", word: "", show: 5},
-  "Dry Cln/Laundr": {trade: "dry cleaner", word: "Dry Cleaning", show: 2},
-  "Dept/Disc Store": {trade: "department store", word: "", show: 2},
-  "Dispensary": {trade: "dispensary", word: "Dispensary", show: 4},
-  "Serv Sta 1-Bay": {trade: "service station", word: "Service Station", show: -1, front: true},
-  "Serv Sta 2-bay": {trade: "service station", word: "Service Station", show: -1, front: true},
-  "Serv Sta 3-Bay": {trade: "service station", word: "Service Station", show: -1, front: true},
-  "Car Wash": {trade: "car wash", word: "Car Wash", show: -1, front: true},
+  300: {trade: "hotel", word: "", show: -1},
+  330: {trade: "car showroom", word: "", show: -1, front: true, awning: "none"},
+  332: {trade: "car repair shop", word: "Auto Repair", show: -1, front: true, awning: "none", doors: [10, 10, 13, "#dcdad2", 6]},
+  334: {trade: "gas station", word: "Service Station", show: -1, front: true, awning: "none", doors: [10, 10, 13, "#e6e4dd", 3]},
+  335: {trade: "car wash", word: "Car Wash", show: -1, front: true, awning: "none", doors: [11, 10, 14, "#9fb3bd", 3]},
+  340: OFFICES,
+  341: {trade: "bank", word: "Bank", show: 4, awning: "none"},
+  342: {...OFFICES, trade: "doctors' office", show: 4},
+  343: OFFICES,
+  362: {trade: "cinema", word: "", show: 5, front: true, awning: "none", marquee: true},
+  400: {trade: "factory", word: "", show: -1, front: true, awning: "none", doors: [10, 11, 26, "#a7abab", 4]},
+  401: {trade: "warehouse", word: "", show: -1, front: true, awning: "none", doors: [10, 11, 26, "#a7abab", 4]},
 };
-/** Assessor abbreviations spelled out in a board word; the test checks every word against these. */
-export const ABBREV = {"Serv Sta": "Service Station", "Dry Cln": "Dry Cleaning"};
+const FIRE = {trade: "fire station", word: "", show: -1, front: true, awning: "none", doors: [12, 12, 15, "#8e2420", 4]};
+// Buildings on "civic" land that look like something else, by the same code.
+const DRAWN_AS = {321: "shop", 345: "shop", 355: "house", 959: "house", 961: "house", 970: "apartment"};
 
-/** The trade an assessor Style names, with the Style itself, or null. */
-export function tradeOf(style) {
-  const t = TRADES[style || ""];
-  return t ? {...t, style} : null;
+/** The trade of a parcel's main building, with the words of its use code, or null. */
+export function tradeOf(info) {
+  if (!info?.main || info.front === "outbuilding") return null;
+  const code = String(info.use || "").slice(0, 3);
+  // Land that waits for a new building can still have a bank on it, by the name in OpenStreetMap.
+  const t = code === "935" ? (/\bFire\b/.test(info.name) ? FIRE : null) : code[0] === "3" && /\bBank\b/.test(info.name) ? TRADES[341] : TRADES[code];
+  return t ? {...t, use: info.useDesc} : null;
+}
+
+/**
+ * The walls with a row of shopfronts, once p.front is set: whole street walls of a shop or an office, never a facet of
+ * a curved run. A gas station, a fire station or a cinema has one too. An office far from its street has none.
+ */
+export function shopWallsOf(p, index) {
+  if (p.trade?.doors) return p.front >= 0 && !p.walls[p.front].facet && p.walls[p.front].len >= 13 ? [p.front] : [];
+  if (!COMMERCIAL.has(p.cls) && !p.trade?.front) return [];
+  return streetWalls(p, index).filter(k => !p.walls[k].facet && p.walls[k].len >= 8 && !(p.walls[k].streetD > p.trade?.setback));
+}
+
+/** The roll-up doors in a segment: the middle of each along the wall, and one size for all. */
+export function rollDoors(sg, doors) {
+  const [dw, dh, every] = doors, len = sg.u1 - sg.u0, n = Math.max(1, Math.floor(len / every)), slot = len / n;
+  return {at: Array.from({length: n}, (_, i) => sg.u0 + slot * (i + 0.5)), w: Math.min(dw, slot - 1.6), h: Math.min(dh, sg.shopTop - sg.floor - (sg.shopTop - sg.floor < 11 ? 0.9 : 2.4))};
+}
+
+/** The segment of a cinema that has the marquee: the one with its name on it, or none. */
+export function marqueeSegment(p) {
+  if (!p.trade?.marquee) return "";
+  for (const [key, sign] of p.signs || []) if (/cinema|theatre/.test(sign.tag)) return key;
+  return "";
 }
 
 /**
@@ -842,22 +877,23 @@ export function tradeOf(style) {
  * when that is a shop wall, otherwise of the longest shop wall. "wall:segment", or "" for none.
  */
 export function tradeSegment(p) {
-  if (!p.trade?.word || !p.shopWalls?.length) return "";
+  if (!p.trade || !(p.trade.word || p.info?.name) || !p.shopWalls?.length) return "";
   const wi = p.shopWalls.includes(p.front) ? p.front : p.shopWalls.reduce((a, b) => (p.walls[b].len > p.walls[a].len ? b : a));
   let best = -1, bl = 0;
   frontSegments(p, p.walls[wi], wi).forEach((sg, si) => {
-    if (!sg.shut && sg.u1 - sg.u0 > bl) [best, bl] = [si, sg.u1 - sg.u0];
+    if (!sg.shut && !sg.windows && !(sg.doors && sg.shopTop - sg.floor < 10.5) && sg.u1 - sg.u0 > bl) [best, bl] = [si, sg.u1 - sg.u0];
   });
   return best < 0 ? "" : wi + ":" + best;
 }
 
 /**
  * The lettering on a sign board, or null for a plain one: a business name recorded in OpenStreetMap
- * first; otherwise, on the plan's trade segment only, the trade word from the assessor Style. Never a
- * name made up here. Returns {text, from: "osm" | "assessor"}.
+ * first; otherwise, on the plan's trade segment only, the building's own name in OpenStreetMap or the word for the
+ * use on record. Never a name made up here, and never an owner. Returns {text, from: "osm" | "assessor"}.
  */
-export function boardText(sign, trade, isTradeSegment) {
+export function boardText(sign, trade, isTradeSegment, name = "") {
   if (sign && sign.name) return {text: sign.name, from: "osm"};
+  if (trade && name && isTradeSegment) return {text: name, from: "osm"};
   if (trade && trade.word && isTradeSegment) return {text: trade.word, from: "assessor"};
   return null;
 }
@@ -875,7 +911,7 @@ export function matchSigns(plans, signs, keep = () => true) {
     for (const wi of p.shopWalls || []) {
       const w = p.walls[wi], ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
       frontSegments(p, w, wi).forEach((sg, si) => {
-        if (sg.shut || sg.u1 - sg.u0 < 9) return;
+        if (sg.shut || sg.windows || sg.u1 - sg.u0 < 9) return;
         segs.push({p, key: wi + ":" + si, ax: w.x0 + ex * sg.u0, ay: w.y0 + ey * sg.u0, bx: w.x0 + ex * sg.u1, by: w.y0 + ey * sg.u1});
       });
     }

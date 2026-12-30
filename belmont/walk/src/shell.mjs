@@ -3,7 +3,7 @@
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
 import {eaves, topAt} from "./roofs.mjs";
-import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -94,7 +94,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
   // storefront cornice over the shops and a pier between buildings.
   function shopRow(p, w, wi, zBody, footing) {
     const segs = frontSegments(p, w, wi);
-    const paint = cur.col, frame = cur.frame;
+    const paint = cur.col, frame = cur.frame, marquee = marqueeSegment(p);
     const tb = get("trim");
     const tops = segs.map(sg => (w.low ?? p.top) + sg.parapet);
     segs.forEach((sg, i) => {
@@ -107,7 +107,26 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       const m = Math.max(1, Math.round(len / 13)), s13 = len / m;
       cur.frame = new THREE.Color(sg.accent);
       if (sg.shut) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, p.floor, p.floor, line, line, (u, z) => [u / 8.1, (z - p.floor) / p.storey]);
-      else wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (shopTop - sg.floor)]);
+      else if (sg.doors) wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [u / 8.1, (z - sg.floor) / p.storey]);
+      else if (!sg.windows) wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.floor, sg.floor, shopTop, shopTop, (u, z) => [(u - sg.u0) / s13, (z - sg.floor) / (shopTop - sg.floor)]);
+      // Roll-up doors, in a frame of trim, from every distance.
+      if (sg.doors && !sg.shut) {
+        const d = rollDoors(sg, sg.doors);
+        for (const u of d.at) {
+          cur.col = new THREE.Color(sg.trim);
+          prism(tb, w, u - d.w / 2 - 0.4, u + d.w / 2 + 0.4, sg.floor, sg.floor + d.h + 0.4, 0.12, "ftse");
+          cur.col = new THREE.Color(sg.doors[3]);
+          prism(tb, w, u - d.w / 2, u + d.w / 2, sg.floor + 0.05, sg.floor + d.h, 0.18, "ftse");
+        }
+        cur.col = wallCol;
+      }
+      if (marquee === wi + ":" + i) {
+        cur.col = new THREE.Color("#8a2b25");
+        prism(tb, w, sg.u0 + 1, sg.u1 - 1, shopTop - 3.4, shopTop - 0.2, 5, "ftbse");
+        cur.col = new THREE.Color("#f6efda");
+        prism(tb, w, sg.u0 + 1.5, sg.u1 - 1.5, shopTop - 3.0, shopTop - 0.6, 5.08, "f");
+        cur.col = wallCol;
+      }
       cur.frame = new THREE.Color(sg.trim);
       const shape = sg.shape;
       const {n, slot} = segBays(sg);
@@ -121,7 +140,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, zBody, zBody, top, top, (u, z) => [u / 8.1, (z - line) / p.storey]);
       // Storefront cornice between the shops and the storeys over them.
       cur.col = stone;
-      if (zBody - shopTop > 0.5) prism(tb, w, sg.u0, sg.u1, shopTop - 0.55, shopTop + 0.2, 0.85, "ftb");
+      if (zBody - shopTop > 0.5 && !sg.windows) prism(tb, w, sg.u0, sg.u1, shopTop - 0.55, shopTop + 0.2, 0.85, "ftb");
       // The top: a heavy cornice with a frieze, a plain coping, or corbelled brick courses.
       if (sg.cornice === 0) {
         prism(tb, w, sg.u0, sg.u1, top - 1.0, top + 0.35, 1.5, "ftb");
@@ -152,7 +171,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
           prism(tb, w, a, b, ctop - 0.05, ctop + 1.3, 0.8, "ftse");
       }
       // A pier between this building and the next, up past the higher of their tops.
-      if (i > 0) {
+      if (i > 0 && !sg.one) {
         cur.col = masonry ? q.set("#cbbfae") : q.copy(wallCol).multiplyScalar(0.85);
         prism(tb, w, sg.u0 - 0.7, sg.u0 + 0.7, Math.min(sg.floor, segs[i - 1].floor) - 0.2, Math.max(top, tops[i - 1]) + 0.45, 0.45, "ftse");
       }

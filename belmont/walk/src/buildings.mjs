@@ -22,7 +22,7 @@
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
-import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, streetWalls, matchSigns, tradeSegment, COMMERCIAL} from "./fronts.mjs";
+import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
 import {styleNote} from "./styles.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
@@ -60,6 +60,7 @@ export function createBuildings(ctx) {
   for (const m of Object.values(materials)) eraMaterial(m).userData.shared = true;
   let walls = null;
   const byTile = new Map(), plansByTile = new Map();
+  const shopRows = new Set(); // buildings with a shopfront or roll-up doors: no shrubs in front of them (green.mjs)
   let fronts = null, index = null;
   let signs = [];
   const gunzip = async res => {
@@ -230,9 +231,8 @@ export function createBuildings(ctx) {
         }
         p.front = frontWall(p, index);
         centerFront(p);
-        // Shopfronts go on whole street walls; a facet of a curved run keeps its painted windows.
-        // A service station or car wash (assessor Style, fronts.mjs TRADES) gets one too.
-        p.shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(wi => !p.walls[wi].facet && p.walls[wi].len >= 8) : [];
+        p.shopWalls = shopWallsOf(p, index);
+        if (p.shopWalls.length) shopRows.add(p.row);
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])
           for (let k = 0; k < poly[0].length; k += 2) {
@@ -248,13 +248,12 @@ export function createBuildings(ctx) {
           illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
         if (p.cls !== "outbuilding" && styleNote(p.look)) p.record.illustration += " " + styleNote(p.look);
-        // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
+        // The storefront kind drawn from the parcel's use on record (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
           p.tradeSeg = tradeSegment(p);
           p.record.front.trade = p.trade.trade;
-          p.record.illustration += ` The front is drawn as a ${p.trade.trade} from the assessor Style ` +
-            `"${p.trade.style}" as illustration` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
-            `name its board reads "${p.trade.word}", the trade from that Style, not a business name.` : ".");
+          p.record.illustration += ` The front is drawn as ${/^[aeiou]/.test(p.trade.trade) ? "an" : "a"} ${p.trade.trade}, from the use in the Town assessors' record, as illustration` +
+            (p.tradeSeg && p.trade.word ? `; where OpenStreetMap records no business name its board reads "${p.trade.word}", the kind of business, not its name.` : ".");
         }
         planned.push(p);
       }
@@ -339,6 +338,7 @@ export function createBuildings(ctx) {
       for (const w of tilesNear(x, y, r)) if (byTile.has(w.key)) out.push(...byTile.get(w.key));
       return out;
     },
+    hasShopfront: row => shopRows.has(row),
     count: () => [...byTile.values()].reduce((a, r) => a + new Set(r.map(v => v.row)).size, 0),
     stats: () => ({relief: relief.group ? {ms: relief.ms, ...relief.counts} : null,
       planned: [...plansByTile.values()].reduce((a, p) => a + p.length, 0)}),

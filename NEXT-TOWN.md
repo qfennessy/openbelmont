@@ -71,6 +71,7 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **One parcel can hold many buildings.** McLean Hospital does. Join the inventory to buildings, not parcels.
 - **Terms sit in three places:** the map service, its page on arcgis.com, and the file's own notes. Read all three. "Public to download" is not a licence.
 - **Give each house one style, and draw every part from it.** Windows, shutters and paint picked one by one look like patchwork. `belmont/walk/src/styles.mjs` holds the styles. Change its shares for the next town.
+- **Use the state use code for businesses.** Another town's words for shop types did not match Belmont's, so every shop looked alike and nothing failed. `TRADES` in `fronts.mjs` now goes by the code, which is the same across Massachusetts.
 - **Read a town's historic survey for the shares.** Count walls, panes, shutters and porches by style. A survey picks grand houses, so turn brick and stucco down for ordinary streets.
 - **Check that famous buildings are still there.** Belmont's library outline is from a picture of 2011, and a new library opened in 2026. Compare the menu's places with OpenStreetMap's newest edits.
 - **The browser check passed on a hidden card.** A check should ask whether the thing can be seen, not only whether its words are there.

@@ -12,7 +12,7 @@ import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
 import {HOME, SHOP, OFFICE, instanceRooms} from "../../../viewer/rooms.js";
-import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, isMasonry, SEG_INSET} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, groundAlong, signRoom, boardText, isMasonry, rollDoors, marqueeSegment, SEG_INSET} from "./fronts.mjs";
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
@@ -37,7 +37,7 @@ const STRIPES = [["#2f5d3a", "#efe8d8"], ["#7a2430", "#efe8d8"], ["#22385c", "#e
 // OpenStreetMap tag of the name on its board where there is one, otherwise by the segment's seed. Returns
 // [room kind, display]: display 0 shelves only, 1 flowers or produce, 2 a clothes rail, 3 a cafe
 // curtain, 4 blinds, 5 posters on the glass, 6 bread shelves over a pastry case. With no telling OSM tag,
-// a trade named by the assessor Style (fronts.mjs TRADES) steers it. Illustration.
+// the use on record of the parcel (fronts.mjs TRADES) steers it. Illustration.
 export function shopDisplay(sign, seed, cls, trade = null) {
   const tag = sign ? sign.tag : "";
   if (trade && !(sign && /florist|greengrocer|supermarket|convenience|deli|food|garden|bakery|pastry|clothes|shoes|boutique|tailor|fashion|department_store|second_hand|dry_cleaning|restaurant|cafe|fast_food|bar|pub|ice_cream|hairdresser|beauty|massage|tattoo|optician|dentist|clinic|office=|bank|doctors|post_office|library/.test(tag)))
@@ -221,9 +221,29 @@ export function* reliefSteps(THREE, plans, opts) {
           }
           const m = Math.max(1, Math.round((a1 - a0) / 13)), s = (a1 - a0) / m;
           const fasH = Math.min(1.8, Math.max(1.1, H * 0.13)), fy = H - 0.5 - fasH / 2;
-          if (s >= 7.2 && !sg.shut) {
+          // The kind of business, or the building's own name, goes on one board, and only where no other board has a name.
+          const marquee = marqueeSegment(p) === wi + ":" + si, isTrade = p.tradeSeg === wi + ":" + si && !p.signs?.size;
+          if (sg.doors && !sg.shut) {
+            // Roll-up doors: the shell has the panels; here are their seams, a row of small windows and a lamp over each.
+            const d = rollDoors(sg, sg.doors), rows = 5;
+            const board = H - d.h > 1.9 ? boardText(sign, p.trade, isTrade, p.info?.name) : null;
+            for (const u of near ? d.at : []) {
+              cu = u;
+              for (let k = 1; k < rows; k++) box(0, 0.05 + (d.h * k) / rows, 0.2, d.w, 0.07, 0.04, "#6f6f6b");
+              const lights = Math.max(2, Math.round(d.w / 2.6)), lw = d.w / lights;
+              for (let k = 0; k < lights; k++) pane((k - (lights - 1) / 2) * lw, (d.h * (rows - 1.5)) / rows, 0.21, lw - 0.6, d.h / rows - 0.6, "#2a3640");
+              if (!board) box(0, d.h + 1.0, 0.5, 0.7, 0.3, 0.9, RAIL);
+            }
+            if (board) {
+              const [bg, fg] = BOARDS[(sg.seed >>> 11) % BOARDS.length], bw = Math.min(len - 2, Math.max(12, board.text.length * 1.1)), bh = Math.min(1.7, H - d.h - 0.7), by = (H + d.h + 0.5) / 2;
+              cu = mid;
+              box(0, by, 0.3, bw + 0.4, bh + 0.3, 0.1, sg.trim);
+              box(0, by, 0.36, bw, bh, 0.08, bg);
+              labels.push({X: w.x0 + ex * mid + w.nx * 0.44, Y: w.y0 + ey * mid + w.ny * 0.44, H: bz + by, nx: w.nx, ny: w.ny, w: bw - 0.4, h: bh - 0.2, text: board.text, fg, face: (sg.seed >>> 15) % 4});
+            }
+          } else if (s >= 7.2 && !sg.shut && !sg.windows) {
             const [roomKind, show] = shopDisplay(sign, sg.seed, p.cls, p.trade);
-            const board = boardText(sign, p.trade, p.tradeSeg === wi + ":" + si);
+            const board = boardText(sign, p.trade, isTrade, p.info?.name);
             const warm = p.trade?.awning === "warm";
             const shopRoom = roomKind === SHOP ? 1 + 0.08 * show : roomKind;
             for (let j = 0; j < m; j++) {
@@ -249,7 +269,10 @@ export function* reliefSteps(THREE, plans, opts) {
             // signboard with a raised panel, a pinstripe and a cap.
             const bw = len - 2.6;
             cu = mid;
-            if (board) {
+            if (marquee) {
+              const D = 5.16, y = sg.shopTop - 1.8 - bz;
+              if (board) labels.push({X: w.x0 + ex * mid + w.nx * D, Y: w.y0 + ey * mid + w.ny * D, H: bz + y, nx: w.nx, ny: w.ny, w: Math.min(bw - 1.4, 26), h: 2, text: board.text, fg: "#5a1713", face: 0});
+            } else if (board) {
               const set = warm ? WARM_BOARDS : BOARDS;
               const [bg, fg] = set[(sg.seed >>> 11) % set.length];
               box(0, fy, 0.47, bw + 0.5, fasH + 0.34, 0.1, sg.trim);
@@ -276,7 +299,7 @@ export function* reliefSteps(THREE, plans, opts) {
                 for (const sx of [-1, 1]) box(sx * (bw / 2 - 0.35), fy, 0.6, 0.3, fasH - 0.2, 0.1, sg.trim);
               }
             }
-            if (near) {
+            if (near && !marquee) {
               box(0, fy + fasH / 2 + 0.1, 0.62, bw + 0.8, 0.2, 0.26, sg.trim);
               box(0, fy + fasH / 2 + 0.25, 0.7, bw + 1.0, 0.1, 0.4, sg.trim);
               box(0, fy - fasH / 2 - 0.05, 0.6, bw + 0.7, 0.12, 0.18, sg.trim);

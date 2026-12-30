@@ -7,7 +7,7 @@ import {terrain} from "../belmont/walk/src/geo.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
 import {roofTable} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
-import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, streetIndex, streetWalls, wallRows} from "../belmont/walk/src/fronts.mjs";
+import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json")).surface;
@@ -31,7 +31,8 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       if (!p || p.shed) continue;
       buildings++;
       p.front = frontWall(p, index);
-      const shopWalls = COMMERCIAL.has(p.cls) || p.trade?.front ? streetWalls(p, index).filter(k => p.walls[k].len >= 8) : [];
+      centerFront(p);
+      const shopWalls = shopWallsOf(p, index);
       p.walls.forEach((w, k) => {
         if (!w.body || w.facet || w.inner) return;
         if (shopWalls.includes(k)) {

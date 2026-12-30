@@ -207,7 +207,8 @@ export function createGreen(ctx) {
       const t = ctx.W && ctx.W.tiles.get(w.key);
       if (!t || !t.data || !t.data.b) continue;
       tiles.add(w.key);
-      for (const bl of t.data.b) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
+      const shops = ctx.W.modules?.buildings;
+      for (const bl of t.data.b) if (!shops?.hasShopfront(bl[0])) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
     }
     driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
     const front = (px, py, nx, ny) => {
