@@ -2,6 +2,7 @@
 // foundation course, gables, pitched, hipped and flat roofs with eaves, and cornices. One mesh per
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
+import {eaves, topAt} from "./roofs.mjs";
 import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
@@ -81,7 +82,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const segs = frontSegments(p, w, wi);
     const paint = cur.col, frame = cur.frame;
     const tb = get("trim");
-    const tops = segs.map(sg => p.top + sg.parapet);
+    const tops = segs.map(sg => (w.low ?? p.top) + sg.parapet);
     segs.forEach((sg, i) => {
       const len = sg.u1 - sg.u0, masonry = sg.finish === "brick" || sg.finish === "tan";
       cur.col = footing; // down to its own pavement
@@ -146,18 +147,91 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur.frame = frame;
   }
 
+  // Plain wall from a height (or a function of the feet along the wall) up to the top of a wall under a measured roof,
+  // with a window or two in a gable that is high enough for an attic.
+  function wallOver(w, foot, L, tops = w.tops) {
+    const b = get("plain:" + L.finish), uv = (u, z) => [u / 8.1, z / 10.5];
+    for (let i = 0; i + 1 < tops.length; i++) {
+      const [u0, z0] = tops[i], [u1, z1] = tops[i + 1];
+      if (u1 - u0 < 0.02) continue;
+      const f0 = foot(u0), f1 = foot(u1);
+      if (z0 > f0 + 0.02 || z1 > f1 + 0.02) wallQuad(b, w, u0, u1, f0, f1, Math.max(f0, z0), Math.max(f1, z1), uv);
+    }
+  }
+  /** Painted windows, a little out from the wall, that stay when the walker is near. */
+  function smallWindows(w, L, u0, u1, z0, z1, n) {
+    const out = {...w, x0: w.x0 + w.nx * 0.07, y0: w.y0 + w.ny * 0.07, x1: w.x1 + w.nx * 0.07, y1: w.y1 + w.ny * 0.07}, at = [cur.cx, cur.cy];
+    [cur.cx, cur.cy] = [1e7, 1e7];
+    wallQuad(get("mask:" + L.finish + ":single"), out, u0, u1, z0, z0, z1, z1, (u, z) => [(u - u0) / (u1 - u0) * n, (z - z0) / (z1 - z0)]);
+    [cur.cx, cur.cy] = at;
+  }
+  function atticWindows(w, L, zBody) {
+    const H = 7, z = zBody + 0.5 + H;
+    // The widest part of the gable that is H feet over the storeys.
+    let best = null, from = null;
+    const n = Math.ceil(w.len / 0.5);
+    for (let i = 0; i <= n + 1; i++) {
+      const u = Math.min(w.len, i * w.len / n), high = i <= n && topAt(w.tops, u) >= z;
+      if (high && from === null) from = u;
+      if (!high && from !== null) {
+        const to = Math.min(w.len, (i - 1) * w.len / n);
+        if (!best || to - from > best[1] - best[0]) best = [from, to];
+        from = null;
+      }
+    }
+    if (!best || best[1] - best[0] < 3.6) return;
+    const mid = (best[0] + best[1]) / 2, count = best[1] - best[0] >= 8.5 ? 2 : 1, half = count * 2.1;
+    smallWindows(w, L, mid - half, mid + half, zBody + 0.5, z, count);
+  }
+
+  // The faces of a measured roof (roofs.mjs) with their eaves, a board along each edge, and the walls between faces:
+  // the front and cheeks of a dormer, or the storeys of a house over a porch. The form is a record. The cover, the
+  // boards and the windows are illustration.
+  function measuredRoof(p, L, trimCol) {
+    const shape = p.roof.shape, paint = cur.wall, {rings, edge} = eaves(shape, p.cls === "outbuilding" ? 0.5 : OVERHANG);
+    const tint = cur.col.clone();
+    shape.faces.forEach((f, n) => {
+      const s = Math.hypot(f.a, f.b), flat = s < 0.1, b = get(flat ? "flat" : "roof");
+      if (flat) cur.col = q.setScalar(L.flatTint).clone();
+      else cur.col = tint;
+      // Courses run level across the face, and up its slope.
+      const ux = flat ? 1 : f.a / s, uy = flat ? 0 : f.b / s, long = Math.hypot(1, s);
+      const at = new Map(rings[n].map(([x, y, z]) => [x + "," + y, z]));
+      poly2(b, rings[n].map(r => [r[0], r[1]]), pt => at.get(pt[0] + "," + pt[1]),
+        flat ? P => [P[0] / 12, P[1] / 12] : P => [(-P[0] * uy + P[1] * ux) / 10, (P[0] * ux + P[1] * uy) * long / 8]);
+    });
+    cur.col = trimCol;
+    const fb = get("trim");
+    for (const [A, B] of edge) {
+      const A2 = [A[0], A[1], A[2] - 0.55], B2 = [B[0], B[1], B[2] - 0.55];
+      tri(fb, [A2, B2, B], [[0, 0], [1, 0], [1, 1]]);
+      tri(fb, [A2, B, A], [[0, 0], [1, 1], [0, 1]]);
+    }
+    cur.col = paint;
+    for (const w of p.steps) {
+      const low = u => topAt(w.lo, u);
+      wallOver(w, low, L, w.hi);
+      const lo = Math.max(...w.lo.map(t => t[1])), n = Math.max(1, Math.round((w.len - 1.6) / 8.1));
+      if (w.dormer) smallWindows(w, L, w.len * 0.12, w.len * 0.88, w.dormer[0] + 0.2, w.dormer[1], Math.max(1, Math.round(w.len / 5)));
+      else for (let l = w.from; l < w.levels; l++) {
+        const z = p.floor + (l ? p.ground + (l - 1) * p.storey : 0);
+        smallWindows(w, L, 0.8, w.len - 0.8, Math.max(z, lo), Math.min(z + (l ? p.storey : p.ground), ...w.hi.map(t => t[1])), n);
+      }
+    }
+  }
+
   for (const p of plans) {
     k++;
     const L = p.look;
     const masonry = L.finish === "brick" || L.finish === "tan";
     c.set(L.wall);
     t.set(L.trim);
-    cur = {col: c.clone(), frame: t.clone(), base: p.base, eaveRel: p.eave - p.base,
+    cur = {wall: c.clone(), col: c.clone(), frame: t.clone(), base: p.base, eaveRel: p.eave - p.base,
       interior: (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ? 0 : 2) + ((p.row * 0.618) % 1) * 0.4,
       cx: p.roof.box.cx, cy: p.roof.box.cy};
     const paint = cur.col, trimCol = cur.frame;
     const footing = new THREE.Color(masonry ? "#b9a99a" : L.finish === "block" ? "#a8a39a" : "#9d978d");
-    const zG = p.floor + p.ground, zBody = zG + (p.levels - 1) * p.storey;
+    const zG = p.floor + p.ground;
     const shopWalls = new Set(p.shopWalls || []);
     // A tall block: a lighter stone base storey, a belt over it and piers (its shop street walls are
     // drawn as a shop row instead).
@@ -174,6 +248,8 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       if (!shop) wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, feet);
       cur.col = paint;
       const top0 = w.z0, top1 = w.z1;
+      // The top of the storeys of this wall, clipped to the eaves of a measured roof.
+      const levels = w.levels ?? p.levels, zBody = Math.min(zG + (levels - 1) * p.storey, w.low ?? Infinity);
       const B = w.body ? bays(w) : null;
       if (w.body && (B.n > 0 || shop)) {
         const {slot, inset} = B;
@@ -204,10 +280,14 @@ export function shellMeshes(THREE, plans, mats, name = "") {
             // Even storeys: one quad for the whole body.
             wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zBody, zBody, (u, z) => [bu(u), (z - p.floor) / p.storey]);
           } else firstStorey(L.finish, mask);
-          if (p.levels > 1 && (big || stepped || covered.includes(true) || Math.abs(p.ground - p.storey) >= 1e-6))
+          if (levels > 1 && (big || stepped || covered.includes(true) || Math.abs(p.ground - p.storey) >= 1e-6))
             wallQuad(get(mask), w, 0, w.len, zG, zG, zBody, zBody, (u, z) => [bu(u), (z - zG) / p.storey]);
           // Above the window storeys: the parapet strip of a flat roof or the gable of a pitched one.
-          if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
+          if (w.tops) {
+            wallOver(w, () => zBody, L);
+            if (wood || p.cls === "house") atticWindows(w, L, zBody);
+          }
+          else if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
             wallQuad(get("plain:" + L.finish), w, 0, w.len, zBody, zBody, top0, top1, (u, z) => [u / 8.1, (z - zG) / p.storey]);
         }
         [cur.cx, cur.cy] = site;
@@ -230,10 +310,11 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         }
         cur.col = paint;
       } else {
-        wallQuad(get("plain:" + L.finish), w, 0, w.len, foot, foot, top0, top1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
+        if (w.tops) wallOver(w, () => Math.min(foot, w.low), L);
+        else wallQuad(get("plain:" + L.finish), w, 0, w.len, foot, foot, top0, top1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
         if (wood && w.len >= 6) {
           cur.col = trimCol;
-          prism(get("trim"), w, 0, 0.5, p.floor - 0.2, Math.min(top0, top1, zBody), 0.12, "fs");
+          prism(get("trim"), w, 0, 0.5, p.floor - 0.2, Math.min(top0, top1, w.low ?? zBody), 0.12, "fs");
           cur.col = paint;
         }
       }
@@ -243,7 +324,8 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const {ax, ay, cx, cy, L: hl, W: hw} = box;
     const toWorld = (a, s) => [cx + ax * a - ay * s, cy + ay * a + ax * s];
     cur.col = q.setRGB(...L.roofTint);
-    if (R.form === "gable" || R.form === "hip") {
+    if (R.form === "measured") measuredRoof(p, L, trimCol);
+    else if (R.form === "gable" || R.form === "hip") {
       const rect = box.fill > 0.86;
       const rb = get("roof");
       if (rect || R.form === "hip") {

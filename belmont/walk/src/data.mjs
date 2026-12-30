@@ -10,6 +10,7 @@
 //   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts}
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
+import {roofTable} from "./roofs.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {streetSection} from "./streets.mjs";
@@ -50,7 +51,7 @@ export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, levels: null, bridges: [], cuts: [], levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], cuts: [], levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(),
   };
 
@@ -114,7 +115,12 @@ export function createData(ctx) {
   data.walkTile = key => {
     if (data.tiles.has(key)) return data.tiles.get(key);
     const entry = data.manifest.tiles.find(t => tileKey(...t.tile) === key);
-    const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, getJSON("data/walk/" + entry.file))).get(entry.file).then(pack => pack[key]) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
+    // The measured roofs of a file of tiles come with it.
+    const load = file => Promise.all([getJSON("data/walk/" + file), getJSON("data/walk/" + file.replace("tiles/", "roofs/"))]).then(([pack, roofs]) => {
+      for (const [row, r] of roofTable(roofs)) data.roofs.set(row, r);
+      return pack;
+    });
+    const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, load(entry.file))).get(entry.file).then(pack => pack[key]) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
     return p;
   };

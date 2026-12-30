@@ -4,12 +4,14 @@
 // Records: the MassGIS outline, the City height when one is recorded, and the assessor style, storeys,
 // year and use of the structure's rank 1 parcel (data/medford/walk/fronts/, medford_walk/fronts.py).
 // Everything a plan adds is illustration: the roof form, wall finish, paint, storey lines, window bays,
-// the door and stoop, and a shopfront. A roof is fitted inside the recorded height, never above it.
+// the door and stoop, and a shopfront. A measured roof is a record (roofs.mjs). Any other is fitted inside the
+// recorded height, never above it.
 // A structure with no recorded height is raised from its parcel's assessor storeys only when it is the
 // largest structure on that parcel; the plan says so (plan.drawnFrom), and Geometry mode never asks.
 //
 // Units are feet on the Medford grid: x east, y north, z up (NAVD88 from the terrain).
 
+import {cutTop, roofFaces, stepsIn, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
 
 export const STOREY_FT = 10.5;
@@ -215,13 +217,16 @@ export function roofOf(cls, info, box, seed) {
  *   box    {base, top, height} from meshes.boxOf (height null when none is recorded)
  *   info   fronts table entry or null
  *   ground (x, y) -> z
+ *   measured  the roof in the laser survey (roofs.mjs roofTable), or null: its faces, or that it is flat
  *   index  the street index (streetIndex), when known: a masonry block's ground storey is set to the
  *          street it fronts
  * Returns {row, cls, look, roof, base, floor, eave, top, levels, storey, rings, walls, drawnFrom, ...}.
+ * With a measured roof, roof.form is "measured", the walls follow it (w.tops, roofs.mjs wallTop), each wall has its
+ * own number of storeys (w.levels), and steps are the walls between two of its faces.
  * walls: [{x0, y0, x1, y1, len, nx, ny, z0, z1, body}] where z0/z1 are the tops at each end (a gable end
  * rises to its peak), and body is true for a wall that carries storeys of windows.
  */
-export function plan(b, box, info, ground, index = null) {
+export function plan(b, box, info, ground, index = null, measured = null) {
   // Only the tallest of a building's measured roof levels (meshes.mjs roofParts) has the storeys on record.
   if (b.whole && info && b.part < b.levels.parts.length - 1) info = {...info, stories: 0};
   // A wall between two parts looks into the building, so no door or shopfront goes on it.
@@ -258,7 +263,14 @@ export function plan(b, box, info, ground, index = null) {
   // is under the ground. Where a wall stands well above its ground, shell.mjs draws a lower storey.
   const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, inner);
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
-  let floor, roof = b.whole ? {form: "flat"} : roofOf(cls, info, obb, look.seed); // a measured level is flat
+  let floor, roof = b.whole || measured?.flat ? {form: "flat"} : roofOf(cls, info, obb, look.seed); // a measured level is flat
+  // A measured roof: its walls come first, as they give the height of the eaves.
+  let surveyed = measured?.raw && !b.whole && shapes.length === 1 && !main.holes && !drawnFrom ? roofWalls(measured, main.pts) : null;
+  if (surveyed) {
+    if (shed) shed = false;
+    top = surveyed.eave + 1.2;
+    roof = {form: "flat"}; // for the fit of the floor below
+  }
   if (look.kind === "wood") floor = Math.max(box.base + 0.3, hiGround + low);
   else {
     const want = COMMERCIAL.has(cls) || cls === "industrial" ? (street ? street.hi - STEP_FT : hiGround - SILL_FT)
@@ -268,6 +280,12 @@ export function plan(b, box, info, ground, index = null) {
     const need = roof.form === "flat" ? wall + 1.2 : Math.min(wall + obb.W * roof.pitch, wall / 0.52);
     const room = box.height === null ? Infinity : top - need;
     floor = Math.max(low1, Math.min(want + low, room));
+  }
+  if (surveyed) {
+    // The lowest storey needs a door's height under the eaves.
+    floor = Math.max(box.base + 0.3, Math.min(floor, surveyed.eave - 7.7));
+    top = measured.shape.top;
+    if (surveyed.eave - floor < 5) return null;
   }
   if (shed) {
     const eave = floor + 8.5;
@@ -279,14 +297,17 @@ export function plan(b, box, info, ground, index = null) {
     if (roof.form !== "flat") top = eave + Math.min(obb.W * roof.pitch, attic ? 12 : 9);
     else top = eave + 2;
   }
-  if (top - floor < 6) return null;
+  if (top - floor < (surveyed ? 5 : 6)) return null;
   // Fit the roof inside the height: the eave keeps at least one 7.5 ft storey under it.
   let rise = 0;
-  if (roof.form !== "flat" && shapes.length === 1 && !main.holes) {
+  if (surveyed) {
+    roof = {form: "measured", shape: measured.shape};
+    rise = top - surveyed.eave;
+  } else if (roof.form !== "flat" && shapes.length === 1 && !main.holes) {
     rise = Math.min(obb.W * roof.pitch, 0.48 * (top - floor), top - floor - 7.5);
     if (rise < 2.5) roof = {form: "flat"};
   } else roof = {form: "flat"};
-  const eave = roof.form === "flat" ? top : top - rise;
+  const eave = surveyed ? surveyed.eave : roof.form === "flat" ? top : top - rise;
   // Storeys: the assessor count when it fits the wall, else the height over 10.5 ft.
   const wallH = eave - floor - (roof.form === "flat" ? 1.6 : 0.4);
   let levels = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0;
@@ -314,7 +335,7 @@ export function plan(b, box, info, ground, index = null) {
   }
   const walls = [];
   const rings = [];
-  for (const s of shapes) {
+  for (const s of surveyed ? [] : shapes) {
     let pts = s.pts;
     const tops = [];
     if (roof.form === "gable" && s === main) {
@@ -345,9 +366,59 @@ export function plan(b, box, info, ground, index = null) {
     if (b.whole) for (const w of walls) w.inner = inner(w);
     if (!shed) facets(walls.filter(w => w.ring === rings.length - 1), wallH, ground);
   }
-  return {row: b[0], cls, look, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
+  // How many storeys stand under a height, with a foot of the last one lost to the eaves at most.
+  const under = z => {
+    let n = 0;
+    while (n < 40 && floor + groundH + n * storey <= z + 1.4) n++;
+    return n;
+  };
+  const steps = [];
+  if (surveyed) {
+    rings.push({pts: main.pts, tops: main.pts.map(() => eave), main: true});
+    for (const w of surveyed.walls) {
+      const {x0, y0, x1, y1} = w;
+      w.levels = under(w.low);
+      walls.push(Object.assign(w, {body: w.len >= 5.5 && w.levels > 0, g: Math.min(ground(x0, y0), ground(x1, y1)), ring: 0}));
+    }
+    facets(walls, wallH, ground);
+    for (const w of walls) if (w.facet) w.body = (w.levels = Math.max(0, w.levels)) > 0;
+    for (const s of measured.shape.steps) {
+      const lo = Math.max(...s.lo.map(p => p[1])), hi = Math.min(...s.hi.map(p => p[1]));
+      // The storeys that show over the lower roof, from the first whose floor clears it.
+      let from = 0;
+      while (from < 40 && floor + levelZ({ground: groundH, storey}, from) < lo - 1) from++;
+      steps.push({...s, from, levels: s.len >= 5.5 ? under(hi) : 0, dormer: (cls === "house" || cls === "threedecker") && s.len >= 3 && s.len < 30 && hi - lo >= 3 && hi - lo < 8 ? [lo, hi] : null});
+    }
+  }
+  return {row: b[0], cls, look, steps, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
     trade: COMMERCIAL.has(cls) || cls === "industrial" ? tradeOf(info?.useDesc) : null, surface: ground};
+}
+
+/** The walls under a measured roof, whole between corners and steps, and the height of most of its eaves. */
+function roofWalls(rec, pts) {
+  const shape = roofFaces(rec), walls = [];
+  shape.top ??= Math.max(...shape.faces.flatMap(f => f.pts.map(p => p[2])));
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    const whole = wallTop(shape, p, q);
+    if (!whole) return null;
+    // One wall under each height of roof: a wing of one storey has its own wall beside the two storeys of the house.
+    const cuts = [0, ...stepsIn(whole, 3).filter(u => u > 1 && u < len - 1), len];
+    const ex = (q[0] - p[0]) / len, ey = (q[1] - p[1]) / len;
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const u0 = cuts[k], u1 = cuts[k + 1], tops = cutTop(whole, u0, u1);
+      if (tops.length < 2) return null;
+      walls.push({x0: p[0] + ex * u0, y0: p[1] + ey * u0, x1: p[0] + ex * u1, y1: p[1] + ey * u1, len: u1 - u0, nx: ey, ny: -ex,
+        tops, z0: tops[0][1], z1: tops[tops.length - 1][1], low: Math.min(...tops.map(t => t[1]))});
+    }
+  }
+  // The height at which half the length of the walls is lower, leaving out short ones.
+  const long = walls.filter(w => w.len >= 5).sort((a, b) => a.low - b.low), all = long.length ? long : walls;
+  let left = all.reduce((a, w) => a + w.len, 0) / 2;
+  const eave = (all.find(w => (left -= w.len) <= 0) || all[all.length - 1]).low;
+  return {walls, eave};
 }
 
 const SILL_FT = 2.5; // the foot of a window over its floor: ground this high against a wall covers no glass
@@ -597,7 +668,7 @@ export function frontSegments(p, w, wi) {
     // Where no storey leaves room for a shopfront, `shut` leaves the wall plain.
     const foot = p.surface ? groundAlong(p.surface, w, cuts[i], cuts[i + 1]) + 0.35 : p.floor;
     let from = 1, line = zG;
-    while (from < p.levels && foot > line - SHOP_FT + 0.8) line = zG + p.storey * from++;
+    while (from < (w.levels ?? p.levels) && foot > line - SHOP_FT + 0.8) line = zG + p.storey * from++;
     const shut = foot > line - SHOP_FT + 0.8;
     if (shut) [from, line] = [1, zG];
     const floor = shut ? p.floor : Math.min(line - SHOP_FT, foot), room = line - floor, mids = [];
@@ -645,8 +716,9 @@ export function porchLevels(p) {
   if (p.front < 0 || p.look.kind !== "wood" || (p.cls !== "house" && p.cls !== "threedecker")) return 0;
   const w = p.walls[p.front];
   if (!w || w.len < 15 || !(w.streetD >= 25) || bays(w).n < 2) return 0;
-  if (p.cls === "threedecker") return Math.min(3, p.levels);
-  if (/TWO-FAMILY|CONVENTIONAL/.test(p.look.style) && p.levels >= 2) return p.look.seed % 3 ? 2 : 1;
+  const levels = w.levels ?? p.levels;
+  if (p.cls === "threedecker") return Math.min(3, levels);
+  if (/TWO-FAMILY|CONVENTIONAL/.test(p.look.style) && levels >= 2) return p.look.seed % 3 ? 2 : 1;
   return p.look.seed % 4 === 0 ? 0 : 1;
 }
 

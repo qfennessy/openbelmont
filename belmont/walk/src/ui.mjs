@@ -538,7 +538,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof levels: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "Street widths: MassDOT Road Inventory", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "Street widths: MassDOT Road Inventory", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
       // --- end green.mjs ---
@@ -733,6 +733,7 @@ export function createUI(ctx) {
         `<span class="illus">Drawn as a ${esc(f.trade)} from the assessor Style, as illustration.</span>` : "") +
       row("Address", rec.name && rec.address ? esc(titleCase(rec.address)) : "") +
       row("Walls", rec.walls ? esc(plain(rec.walls)) : "") +
+      row("Roof shape", rec.roofFaces ? (rec.roofHigh ? `${rec.roofFaces} ${rec.roofFaces === 1 ? "face" : "faces"}, up to ${Math.round(rec.roofHigh)} ft above the ground.` : "Flat.") + ` Measured by laser in ${rec.roofSurvey}` : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
       row("Built", f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :

@@ -109,8 +109,9 @@ export function* reliefSteps(THREE, plans, opts) {
       const near = dist < fine;
       const front = p.front === wi;
       const wood = L.kind === "wood";
+      const W = w.levels ?? p.levels; // storeys on this wall: fewer under a low wing of a measured roof
       const style = {kind: L.kind === "stucco" ? "stucco" : L.kind, style: L.bayStyle || L.style, year: L.year,
-        trim: L.trim, accent: L.accent, front, levels: p.levels};
+        trim: L.trim, accent: L.accent, front, levels: W};
       if (shopWalls.has(wi)) return shopRow();
       // Water table and corner boards on wood; a stone base course on masonry.
       const {foot, rows} = wallRows(p, w);
@@ -125,23 +126,23 @@ export function* reliefSteps(THREE, plans, opts) {
         if (drop > -0.5 && drop < 12) {
           const fc = wood ? ["#9a958c", "#8a4a3a", "#7f786d", "#a29c91"][L.seed % 4] : "#aaa294";
           box(0, (0.35 - drop - 0.8) / 2, 0.1, w.len + (wood ? 0.36 : 0.2), drop + 0.35 + 0.8, 0.2, fc);
-          if (!wood && p.levels >= 2 && near) box(0, 1.1, 0.12, w.len + 0.2, 1.4, 0.16, "#b8b0a2");
+          if (!wood && W >= 2 && near) box(0, 1.1, 0.12, w.len + 0.2, 1.4, 0.16, "#b8b0a2");
         }
       }
       bz = p.floor;
-      const bodyH = levelZ(p, p.levels);
+      const bodyH = Math.min(levelZ(p, W), (w.low ?? Infinity) - p.floor);
       if (wood && near)
         for (const s of [-1, 1]) box(s * (w.len / 2 - 0.2), bodyH / 2, 0.06, 0.42, bodyH, 0.12, L.trim);
       const porch = front ? porchLevels(p) : 0;
       const door = front && (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ||
         p.cls === "civic" || (p.cls === "office" && !shopWalls.has(wi))) ? doorBay(p, w) : wi === side ? sideBay : -1;
       // A two-storey box bay window on some wood houses: the front bay farthest from the door.
-      const bayAt = front && wood && !porch && p.cls === "house" && p.levels >= 2 && n >= 3 && L.seed % 3 === 1 ?
+      const bayAt = front && wood && !porch && p.cls === "house" && W >= 2 && n >= 3 && L.seed % 3 === 1 ?
         (door <= n / 2 ? n - 1 : 0) : -1;
       // The wall's storeys: its own down to the ground, then the building's. The door is in the lowest one that
       // the ground outside it does not cover, or over the foundation on a wood house.
       const stack = [...rows.map(r => ({...r, level: 0, covered: coveredBays(p, w, r.z)})),
-        ...Array.from({length: p.levels - 1}, (_, k) => ({z: p.floor + levelZ(p, k + 1), h: storeyH(p, k + 1), level: k + 1}))];
+        ...Array.from({length: Math.max(0, W - 1)}, (_, k) => ({z: p.floor + levelZ(p, k + 1), h: storeyH(p, k + 1), level: k + 1}))];
       const doorGround = door < 0 ? 0 : groundAlong(ground, w, inset + slot * door, inset + slot * (door + 1));
       const doorRow = wood ? rows.length - 1 : Math.max(0, rows.findIndex(r => doorGround < r.z + 2));
       for (const [k, {z, h: sh, level, covered}] of stack.entries()) {
@@ -150,7 +151,7 @@ export function* reliefSteps(THREE, plans, opts) {
         cu = w.len / 2;
         room = null;
         // A pitched roof's eave and fascia finish the top storey; a flat roof gets the cornice from belt().
-        if (level < p.levels - 1 || p.roof.form === "flat")
+        if (level < W - 1 || p.roof.form === "flat")
           belt({...style, width: w.len, height: sh, story: level, seed: L.seed + level}, box);
         if (porch && k === doorRow) {
           const db = doorBay(p, w), other = db === 0 ? 1 : db - 1;
@@ -176,7 +177,7 @@ export function* reliefSteps(THREE, plans, opts) {
           }
           if (covered?.[i]) continue; // the slope covers this one: shell.mjs leaves plain wall
           if (i === bayAt) {
-            if (level === 0 && !under) bayWindow(Math.min(slot * 1.1, 9.5), Math.min(2, p.levels), near);
+            if (level === 0 && !under) bayWindow(Math.min(slot * 1.1, 9.5), Math.min(2, W), near);
             continue;
           }
           const seed = (L.seed + k * 109 + i * 31) >>> 0;
@@ -290,9 +291,9 @@ export function* reliefSteps(THREE, plans, opts) {
           // Upper storeys: the segment's own windows, trim and accent, where shell.mjs paints them.
           const {n: un, slot: us} = segBays(sg);
           const ustyle = {kind: skind, style: L.style, year: L.year, trim: sg.trim, accent: sg.accent, front: false,
-            levels: p.levels};
+            levels: W};
           const upper = sg.mids.map((r, k) => ({z: r.z, sh: r.h, level: k + 20}));
-          for (let level = sg.from; level < p.levels; level++) upper.push({z: p.floor + levelZ(p, level), sh: storeyH(p, level), level});
+          for (let level = sg.from; level < W; level++) upper.push({z: p.floor + levelZ(p, level), sh: storeyH(p, level), level});
           for (const {z, sh, level} of upper) {
             bz = z;
             for (let i = 0; i < un; i++) {
@@ -309,8 +310,8 @@ export function* reliefSteps(THREE, plans, opts) {
             }
           }
           // Brackets under a heavy cornice, near the walker.
-          if (near && sg.cornice === 0 && p.levels > 1) {
-            const top = p.top + sg.parapet;
+          if (near && sg.cornice === 0 && W > 1) {
+            const top = (w.low ?? p.top) + sg.parapet;
             bz = top - 1.35;
             for (let u = sg.u0 + 1.2; u < sg.u1 - 0.8; u += 2.6) {
               cu = u;

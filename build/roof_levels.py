@@ -41,9 +41,10 @@ def get(path):
     raise err
 
 
-def survey(corners, squares):
-    """Points of the survey near the structures: x, y, z in feet, and class, return number, number of returns."""
-    path = RAW / "lidar.npz"
+def survey(corners, squares, name="lidar.npz", depths=range(DEPTH + 1), only=None):
+    """Points of the survey near the structures: x, y, z in feet, and class, return number, number of returns.
+    `depths` are the layers of the survey to read, each finer than the last, and `only` is one class to keep."""
+    path, last = RAW / name, max(depths)
     if path.exists():
         d = np.load(path)
         return d["p"], d["c"]
@@ -52,7 +53,7 @@ def survey(corners, squares):
     X, Y = pyproj.Transformer.from_crs(2249, 3857, always_xy=True).transform(corners[:, 0] + OX, corners[:, 1] + OY)
     back = pyproj.Transformer.from_crs(3857, 2249, always_xy=True).transform
     near = {}
-    for d in range(DEPTH + 1):
+    for d in range(last + 1):
         s = (b[3] - b[0]) / 2**d
         near[d] = set(zip(((X - b[0]) // s).astype(int).tolist(), ((Y - b[1]) // s).astype(int).tolist()))
     nodes, todo = [], ["0-0-0-0"]
@@ -62,13 +63,15 @@ def survey(corners, squares):
             for page in pages:
                 for k, n in page.items():
                     d, x, y, _ = map(int, k.split("-"))
-                    if d <= DEPTH and (x, y) in near[d]:
-                        todo.append(k) if n == -1 else nodes.append(k) if n > 0 else None
+                    if d <= last and (x, y) in near[d]:
+                        todo.append(k) if n == -1 else nodes.append(k) if n > 0 and d in depths else None
 
         def read(k):
             a = laspy.read(io.BytesIO(get(f"ept-data/{k}.laz")))
             x, y = np.asarray(a.x), np.asarray(a.y)
             m = (x > X.min() - 30) & (x < X.max() + 30) & (y > Y.min() - 30) & (y < Y.max() + 30)
+            if only is not None:
+                m &= np.asarray(a.classification) == only
             e, n = back(x[m], y[m])
             e, n = e - OX, n - OY
             k = Points.key(e, n)

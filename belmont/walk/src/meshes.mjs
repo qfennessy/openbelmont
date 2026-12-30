@@ -1,6 +1,7 @@
 // three.js objects for the Medford Walk. THREE is passed in, so Node tests can build a scene
 // without a browser. Every object says what it shows: userData.source names its record source,
 // and userData.illustration is set on anything drawn as illustration. Geometry mode builds none.
+import {roofFaces} from "./roofs.mjs";
 import {SLAB_FT, TILE_FT} from "./geo.mjs";
 
 const PAD_FT = 0.35; // integration r3: an Illustrated no-height marker stands this far above the ground at each corner
@@ -92,6 +93,31 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
     const topAt = (x, y) => (seat ? ground(x, y) + PAD_FT : box.top);
     const baseAt = (x, y) => (seat ? ground(x, y) - 0.3 : box.base);
     // --- end integration r3 ---
+    // A measured roof (roofs.mjs) is a record, so it is drawn face by face, with the walls up to it.
+    const surveyed = mapped && !b.whole && b[5].length === 1 && opts.roofs?.get(b[0]);
+    if (surveyed && surveyed.raw) {
+      const shape = roofFaces(surveyed), tri3 = (...ps) => {
+        for (const [x, y, z] of ps) push(x, z, y);
+        tris++;
+      };
+      const side = ([x0, y0], [x1, y1], lo0, lo1, hi0, hi1) => {
+        tri3([x0, y0, lo0], [x1, y1, lo1], [x1, y1, hi1]);
+        tri3([x0, y0, lo0], [x1, y1, hi1], [x0, y0, hi0]);
+        color(wall, 6);
+      };
+      for (const [i, s] of shape.outer) side(shape.v[i], shape.v[s.next], box.base, box.base, s.z0, s.z1);
+      for (const s of shape.steps)
+        for (let i = 0; i + 1 < s.hi.length; i++) {
+          const at = u => [s.x0 + (s.x1 - s.x0) * u / s.len, s.y0 + (s.y1 - s.y0) * u / s.len];
+          side(at(s.hi[i][0]), at(s.hi[i + 1][0]), s.lo[i][1], s.lo[i + 1][1], s.hi[i][1], s.hi[i + 1][1]);
+        }
+      for (const f of shape.faces) {
+        const list = THREE.ShapeUtils.triangulateShape(f.pts.map(p => new THREE.Vector2(p[0], p[1])), []);
+        for (const t of list) tri3(...t.map(i => f.pts[i]));
+        color(roof, list.length * 3);
+      }
+      continue;
+    }
     for (const poly of b[5]) {
       for (const r of poly) {
         // Illustrated: a darker band at the top of each wall marks the roof edge. It adds no height.

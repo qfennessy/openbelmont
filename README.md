@@ -36,7 +36,8 @@ node tools/floors.mjs                 # every shopfront and window against the g
 Geometry mode draws records only. Illustrated mode adds facades, windows, cars, people and tree shapes, which are invented and labelled as illustration.
 
 - Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing.
-- 8,194 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 678 have an Overture Maps or OpenStreetMap figure, often an estimate, and 868 have none. The card says which.
+- 8,871 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 164 have an Overture Maps or OpenStreetMap figure, often an estimate, and 705 have none. The card says which.
+- 8,584 buildings have the real shape of their roof, measured in the same survey: 8,385 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style, as illustration. Small dormers and chimneys are often missing.
 - The Town has sidewalk and road outlines, but states no terms for them, so they are not used. Sidewalks are drawn only where OpenStreetMap has them.
 - Owner names, sale prices and values are never read from the assessor's file.
 
@@ -48,6 +49,7 @@ venv/bin/python build/fetch.py raw            # about 120 MB
 venv/bin/python build/build_data.py raw data  # about 2.5 minutes
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
+venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
 venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space and flood map for the cards
 venv/bin/python build/views.py                # where each place's visitor stands

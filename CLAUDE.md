@@ -20,7 +20,7 @@ Run the check at desktop and phone size after a viewer change. Rebuilding `data/
 - `belmont/landing/`: the landing page. `build.mjs` fills in its counts, and `files.mjs` makes the place pages and the files for search engines. Set `SITE_URL` when building for the public.
 - `belmont/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards and credits, `style.mjs` lists what each mode draws.
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: shared modules (MIT). Fixes made in Open Charlottesville can be copied here, and the other way round.
-- `build/`: `places.py` (the menu), `fetch.py`, `build_data.py`, `road_widths.py` (pavement widths), `roof_levels.py` (measured heights), `bridges.py` (railway bridges, cuttings and the level crossing, drawn by `bridge.mjs`), `card_facts.py` (historic inventory, precinct, open space, flood), `views.py`. Run them in that order.
+- `build/`: `places.py` (the menu), `fetch.py`, `build_data.py`, `road_widths.py` (pavement widths), `roof_levels.py` (measured heights), `roof_shapes.py` (the real faces of each roof, drawn by `roofs.mjs`), `bridges.py` (railway bridges, cuttings and the level crossing, drawn by `bridge.mjs`), `card_facts.py` (historic inventory, precinct, open space, flood), `views.py`. Run them in that order.
 - `NEXT-TOWN.md`: notes on building the next town faster. Add to it when something costs time.
 - `city:*` layers hold parking lots and cemeteries from OpenStreetMap. The empty ones wait for Town data.
 

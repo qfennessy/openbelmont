@@ -10,7 +10,8 @@
 // (shell.mjs) draws wall finishes with painted windows, foundations, gables, pitched, hipped and flat
 // roofs with eaves and cornices. Near the walker relief.mjs replaces the painted windows with real
 // bays, glass that opens onto rooms, doors with stoops and, where the assessor use is retail or mixed,
-// shopfronts. Roof forms, finishes, paint, bays, doors and shopfronts are illustration; a roof is fitted
+// shopfronts. A roof measured in the laser survey (roofs.mjs) is a record, and both modes draw its faces. Other
+// roof forms, finishes, paint, bays, doors and shopfronts are illustration; such a roof is fitted
 // inside the recorded height. A structure with no recorded height stays a marker, except the largest
 // structure on a parcel with assessor storeys, which is raised from them as labelled illustration
 // (record.drawnFrom); the inspector says so.
@@ -201,7 +202,8 @@ export function createBuildings(ctx) {
   function heightRecord(b) {
     const h = data.heights?.get(b[0]);
     if (b.levels) return {heightSource: b.levels.source, levels: b.levels.parts.length, was: h ? h.was || h.ft : 0, wasSource: h ? h.wasSource || h.source : ""};
-    return {heightSource: h?.source || "", was: h?.was || 0, wasSource: h?.wasSource || ""};
+    const r = data.roofs.get(b[0]);
+    return {roofFaces: r?.count || (r?.flat ? 1 : 0), roofHigh: r?.high || 0, roofSurvey: r?.survey || 2021, heightSource: h?.source || "", was: h?.was || 0, wasSource: h?.wasSource || ""};
   }
 
   function tile(t) {
@@ -218,7 +220,7 @@ export function createBuildings(ctx) {
       rest = [];
       for (const b of rows) {
         const box = boxOf(b, data.heights, ground);
-        const p = plan(b, box, fronts.get(b[0]), ground, index);
+        const p = plan(b, box, fronts.get(b[0]), ground, index, data.roofs.get(b[0]));
         if (!p) {
           rest.push(b);
           continue;
@@ -239,7 +241,7 @@ export function createBuildings(ctx) {
           ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
-          illustration: `Roof form (${p.roof.form}), ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
+          illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
         // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
@@ -272,7 +274,7 @@ export function createBuildings(ctx) {
     }
     let recs = planned.map(p => p.record);
     if (rest.length) {
-      const b = buildingMeshes(THREE, {...t.data, b: rest}, data.heights, ground, style, materials);
+      const b = buildingMeshes(THREE, {...t.data, b: rest}, data.heights, ground, style, {...materials, roofs: data.roofs});
       b.mesh.castShadow = b.mesh.receiveShadow = true;
       group.add(...[b.mesh, b.windows, b.outlines].filter(Boolean));
       // The assessor site address of a structure's rank 1 parcel titles its card (a record, both modes).

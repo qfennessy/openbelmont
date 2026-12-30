@@ -1,6 +1,6 @@
 // The landing page. buildLanding() fills index.html from the data manifest, so its counts and places always
 // match the walk, and copies the styles and pictures. files.mjs makes the place pages and the files for crawlers. belmont/walk/bundle.mjs calls it.
-import {cpSync, readFileSync, writeFileSync} from "node:fs";
+import {cpSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {siteFiles} from "./files.mjs";
 
@@ -24,6 +24,7 @@ export function buildLanding(root, dist) {
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees), HEIGHTS: n(heights.rows.length),
     MEASURED: n(heights.rows.filter(r => /lidar/.test(heights.sources[r[2]])).length), HISTORIC: n(Object.keys(json("walk/card-facts.json").buildings).length),
     ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length),
+    ROOFS: n(readdirSync(resolve(root, "data/walk/roofs")).map(f => json("walk/roofs/" + f)).reduce((a, d) => a + d.shapes.length + d.flat.length, 0)),
     WIDTHS: n(json("osm/streets.json").features.filter(f => f.tags.pavement_ft).length),
     SIDEWALKS: n(layer("osm", "sidewalks")), STREETS: n(layer("osm", "streets")),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),

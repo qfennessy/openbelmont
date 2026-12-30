@@ -57,6 +57,9 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **The first pass said the Town had no sidewalk outlines with terms.** It has outlines, but no terms. List the town's account before writing that something does not exist.
 - **The survey had a different name from the one in our notes.** `MA_CentralEastern_2021_B21` is not on Amazon. `MA_CentralEastern_1_2021` is.
 - **Outlines have dates.** We called them "2011". 461 are newer, up to April 2025. Read the date field and show it on the card. Don't measure an outline that is newer than the laser survey.
+- **Read the survey one layer deeper for roofs.** The next layer takes 2 minutes to download and gives about three times the points in all, which is enough to see dormers.
+- **Outlines and the survey disagree by up to 7 feet.** Slide the points under the outline first (`place` in `build/roof_shapes.py`), or every ridge is off center.
+- **The survey calls most garages shrubs.** It sorts by height. Take those points too on a small outline, and let the fit of the roof decide.
 - **An outline with bare ground in the survey is not a torn-down building.** It can be one that was not built yet: Belmont had five, and the assessor dates one to 2021.
 - **Other maps' extra buildings are mostly not real.** Overture had 187 that MassGIS did not. The laser showed a clear roof on 24. We added none.
 - **Trees look like roofs.** A few houses came out over 50 ft tall. Compare each height with the storeys on record: Belmont's two-storey homes measure 23 ft in the middle of the range.

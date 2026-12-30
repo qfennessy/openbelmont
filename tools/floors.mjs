@@ -5,6 +5,7 @@
 import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../belmont/walk/src/geo.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
+import {roofTable} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
 import {bays, COMMERCIAL, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, streetIndex, streetWalls, wallRows} from "../belmont/walk/src/fronts.mjs";
 
@@ -12,6 +13,7 @@ const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.u
 const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json")).surface;
 const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
+const roofs = new Map(readdirSync(new URL("../data/walk/roofs", import.meta.url)).flatMap(f => [...roofTable(read("data/walk/roofs/" + f))]));
 const raw = {};
 for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.key] = read(r.path).features;
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
@@ -25,7 +27,7 @@ const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {wh
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
-      const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index);
+      const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, roofs.get(b[0]));
       if (!p || p.shed) continue;
       buildings++;
       p.front = frontWall(p, index);

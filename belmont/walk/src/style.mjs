@@ -112,9 +112,9 @@ const ILLUSTRATED = {
   illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
     "kerb lines and height", "paint line width",
     // [gauntlet buildings] fronts drawn from the assessor record
-    "roof forms and covers (fitted inside the recorded height)", "eaves, rakes and cornices", "paint colours and wall finishes",
+    "roof covers, and the roof form where the laser survey shows no clear roof", "eaves, rakes and cornices", "paint colours and wall finishes",
     "window bays and rhythm, glass, its reflections and rooms",
-    "doors, side entries, stoops, porches, porticoes, lanterns, foundations and bay windows",
+    "windows in dormers and gables", "doors, side entries, stoops, porches, porticoes, lanterns, foundations and bay windows",
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (only on a retail, mixed-use or office assessor record)",
     "sign lettering: typeface and colours (the names are recorded in OpenStreetMap)",
     "height of a structure with none recorded, drawn from its parcel's assessor storeys",
