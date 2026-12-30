@@ -1,6 +1,6 @@
 """Download the sources: python3 build/fetch.py <raw> [name ...]
 
-Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees, town-streets. With none given, all of them run (about 120 MB).
+Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees, town-streets, zoning. With none given, all of them run (about 120 MB).
 osm uses the extract in build/saved unless you name it, which asks a public server for a new one.
 A file that is already there is kept, so delete it to refresh it.
 """
@@ -100,11 +100,11 @@ def mbta():
     save("https://cdn.mbta.com/MBTA_GTFS.zip", RAW / "mbta.zip")
 
 
-def layer(url, where, fields, **more):
+def layer(url, where, fields, order="OBJECTID", **more):
     """Every feature of a map service layer, in EPSG:2249, with only the fields asked for."""
     out = []
     while True:
-        q = dict(where=where, outFields=fields, outSR=2249, f="json", geometryPrecision=1, resultOffset=len(out), orderByFields="OBJECTID", **more)
+        q = dict(where=where, outFields=fields, outSR=2249, f="json", geometryPrecision=1, resultOffset=len(out), orderByFields=order, **more)
         for k in range(8):  # FEMA's server drops many calls
             try:
                 with urllib.request.urlopen(urllib.request.Request(url + "/query?" + urllib.parse.urlencode(q), None, AGENT), timeout=90) as r:
@@ -185,7 +185,16 @@ def town_streets():
     (RAW / "town-streets.json").write_text(json.dumps(got, separators=(",", ":")))
 
 
-JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json"), "town-streets": (town_streets, "town-streets.json")}
+def zoning():
+    """The Town's zoning map. Its lots layer also holds owners and prices, so ask for the district and nothing else."""
+    town = "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/OpenGov_Flags/FeatureServer/"
+    doc = dict(lots=layer(town + "10", "zoning IS NOT NULL", "zoning"), housing=layer(town + "1", "1=1", "zone_type", order="FID"),
+               center=layer(town + "5", "1=1", "FBC_Zone"), others=layer(town + "6", "1=1", "Overlay_Di"))
+    (RAW / "zoning.json").write_text(json.dumps(doc, separators=(",", ":")))
+    print({k: len(v) for k, v in doc.items()})
+
+
+JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json"), "town-streets": (town_streets, "town-streets.json"), "zoning": (zoning, "zoning.json")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or JOBS:

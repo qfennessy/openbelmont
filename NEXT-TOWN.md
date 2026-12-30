@@ -73,6 +73,7 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Search for the last town's names in the signs.** The bus stops still said "CAT", the bus company of Charlottesville.
 - **Records name people.** The historic inventory names homes after residents, conservation land after donors, and a Town layer has an owner field. Ask the server only for the fields you need.
 - **One parcel can hold many buildings.** McLean Hospital does. Join the inventory to buildings, not parcels.
+- **Ask the zoning layer for one field.** Belmont's zoning is drawn by lot and carries owners and prices. Read the by-law for what each code means, and keep the summary short. `card_facts.py` stops if a code has no name.
 - **Terms sit in three places:** the map service, its page on arcgis.com, and the file's own notes. Read all three. "Public to download" is not a licence.
 - **Give each house one style, and draw every part from it.** Windows, shutters and paint picked one by one look like patchwork. `belmont/walk/src/styles.mjs` holds the styles. Change its shares for the next town.
 - **Use the state use code for businesses.** Another town's words for shop types did not match Belmont's, so every shop looked alike and nothing failed. `TRADES` in `fronts.mjs` now goes by the code, which is the same across Massachusetts.
