@@ -695,7 +695,7 @@ export function createUI(ctx) {
     const zoning = !zone ? "" : `<dl class="facts"><dt>Zoning</dt><dd>${esc(zone)}</dd></dl><details class="fold"><summary>What zoning allows here</summary><dl>` +
       row("New buildings", esc(allowed)) + row("Tallest", high && esc(high)) +
       row(over.length > 1 ? "Extra choices" : "Extra choice", list(over.map(([name, what]) => name + (what ? ": " + what : "")))) +
-      `</dl><p class="small">In short, from the Town's zoning map and Zoning By-Law. A building can be older than the rules. ` +
+      `</dl><p class="small">In short, from the Town's zoning map, and its Zoning By-Law as changed to March 2025. A building can be older than the rules. ` +
       `${over.length ? "An overlay gives the owner another set of rules to choose. " : ""}Exceptions are left out, so ask the Town's Office of Planning and Building before you rely on this.</p></details>`;
     return zoning + records.map(r => `<details class="fold"><summary>Historic inventory${records.length > 1 ? ": " + esc(r.name || r.id) : ""}</summary><dl>` +
       row("Name", esc(r.name || "")) + row("Listed", list(r.listed)) + row("Built", esc(r.built || "")) + row("Style", list(r.style)) +

@@ -109,7 +109,7 @@ for k in facts.values():
         k[key] = sorted(set(v)) if key != "precinct" else v[0]
 
 # Zoning: the district that covers most of the parcel, and each overlay on at least a quarter of it. The words are ours, from
-# the Town's Zoning By-Law: districts in 2.1, uses in 3.3, heights in 4.2, McLean in 6A, the Uplands in 6H, housing overlay in 9.
+# the Town's Zoning By-Law: districts in 2.1, uses in 3.3, heights in 4.2, McLean in 6A and 6B, the Uplands in 6H, housing overlay in 9.
 ONE, SHOPS = "One-family homes. A small extra home on the same lot is allowed too.", "Shops, restaurants and offices. Homes need a special permit."
 ZONES = {
     "SR A": ("Single Residence A", ONE, "36 ft and 2½ storeys"), "SR B": ("Single Residence B", ONE, "30 ft and 2½ storeys"),
@@ -135,6 +135,7 @@ OVERLAYS = {
     "3B": (HOUSING + "3B", "small and medium buildings, on Belmont Housing Authority land"), "4": ("Mixed Use Overlay 4", "homes above shops"),
     "5A": (HOUSING + "5A", "apartment buildings of 3½ storeys"), "5B": (HOUSING + "5B", "apartment buildings of 4 storeys, or 5½ with shops below"),
     "FB1: Edge": (CENTER + "Edge", ""), "FB2: General": (CENTER + "General", ""), "FB3: Center": (CENTER + "Center", ""), "FB4: Core": (CENTER + "Core", ""),
+    "McLean Zone 3": ("McLean District Zone 3 Overlay", "townhouses for older people, and apartments"),
     "Cushing Square": ("Cushing Square Overlay", ""), "Oakley Neighborhood Smart Growth": ("Oakley Neighborhood Smart Growth Overlay", ""), "Center Gateway": ("Center Gateway Overlay", ""),
 }
 ZONING = json.load(open(RAW / "zoning.json"))
@@ -161,6 +162,8 @@ for k, v in share(ZONING["lots"], "zoning", ZONES).items():
     code = max(v, key=v.get)
     if v[code] >= 0.5:
         facts[k]["zone"] = code
+        if code == "Senior Sub":  # not in the Town's layers, but By-Law 6B.1.2 says it lies on this whole subdistrict
+            facts[k]["overlay"] = ["McLean Zone 3"]
 for name, field in (("housing", "zone_type"), ("center", "FBC_Zone"), ("others", "Overlay_Di")):
     for k, v in share(ZONING[name], field, OVERLAYS).items():
         if on := sorted(c for c in v if v[c] >= 0.25):
