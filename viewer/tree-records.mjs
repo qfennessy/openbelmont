@@ -65,6 +65,8 @@ for (const [form, genera] of Object.entries({
   fan: "Ginkgo",
 }))
   for (const genus of genera.split(" ")) byGenus.set(genus, form);
+/** The crown habit of a scientific name's genus, or "". */
+export const genusForm = scientific => byGenus.get(String(scientific || "").split(" ")[0]) || "";
 
 // Only identify an exact snapshot match, including diameter, position and
 // source order. Coincident stems can have different IDs and species.

@@ -13,7 +13,7 @@
 import {roofTable} from "./roofs.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
-import {streetSection} from "./streets.mjs";
+import {standClear, streetSection} from "./streets.mjs";
 
 const ROOT = "";
 
@@ -109,6 +109,7 @@ export function createData(ctx) {
     }
     await Promise.all(tasks);
     Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, trees});
+    data.treesMoved = standClear(raw, trees); // after bucket(), so Geometry mode marks the recorded places
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;

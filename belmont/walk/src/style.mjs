@@ -6,6 +6,7 @@ export const SOURCES = {
   MassGIS: "MassGIS building outlines, parcels and street islands, with Town of Belmont assessor facts",
   City: "Parking lots and cemeteries: (c) OpenStreetMap contributors",
   OSM: "(c) OpenStreetMap contributors",
+  TREES: "Town of Belmont public tree map; other trees (c) OpenStreetMap contributors",
   MBTA: "MassDOT and MBTA: bus routes, stops and the Fitchburg Line",
   USGS: "USGS 3DEP terrain",
 };
@@ -64,8 +65,8 @@ const GEOMETRY = {
     {layer: "mbta:stops", kind: "dot", color: "#6d2f94", radius: 2.5, source: "MBTA"},
     {layer: "osm:crossings", kind: "dot", color: "#a83c0c", radius: 2, source: "OSM"},
     {layer: "osm:signals", kind: "dot", color: "#6e1f00", radius: 3, source: "OSM"},
-    {layer: "city:trees", kind: "dot", color: "#0b4a47", radius: 1.6, filter: tree, source: "OSM"},
-    {layer: "city:trees", kind: "ring", color: "#0b4a47", radius: 1.6, width: 0.5, filter: notTree, source: "OSM"},
+    {layer: "city:trees", kind: "dot", color: "#0b4a47", radius: 1.6, filter: tree, source: "TREES"},
+    {layer: "city:trees", kind: "ring", color: "#0b4a47", radius: 1.6, width: 0.5, filter: notTree, source: "TREES"},
   ],
   building: {wall: "#c5cad4", roof: "#a3abba", slab: "#efebe0", slabRoof: "#f4f1e8", slabEdge: "#4b4336"},
   fog: [900, 2100],
@@ -125,7 +126,8 @@ const ILLUSTRATED = {
     "a small outbuilding with no height or storeys, drawn as a one-storey garage or shed",
     // --- green.mjs (trees): what of a tree is drawn rather than recorded ---
     "tree branches, leaves and the stem below the crown (the canopy height map gives only the place, height and width)",
-    "the habit of each tree (no species is recorded)", "far tree crowns",
+    "the shape of each tree (the Town's list gives the kind of a public tree; no other tree has one)", "far tree crowns",
+    "a listed tree set back up to 10 ft, to stand clear of the drawn street",
     "tree pits", "mulch rings and contact shade at tree feet", "stakes beside young trees", "shrubs along park edges and house fronts",
     // --- end green.mjs ---
     // --- street life (src/life-streets.mjs LIFE_ILLUSTRATIONS; added by the street life builder) ---

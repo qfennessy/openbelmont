@@ -5,7 +5,7 @@
 //
 // Units: feet east and north on the Medford grid. Trunk diameter is the City's diameter at breast
 // height in inches; 0 means the City records none, and the tree is then drawn at an assumed 11 in.
-import {treeForm} from "../../../viewer/tree-records.mjs";
+import {genusForm, treeForm} from "../../../viewer/tree-records.mjs";
 
 /** Distance budgets, as the Cambridge walk uses them (viewer/walk.js blockTrees). */
 export const BUDGET = {
@@ -35,20 +35,33 @@ const HEADS = {
   zelkova: "vase", elm: "vase", planetree: "plane", sycamore: "plane", ginkgo: "fan",
 };
 
-/** The illustrative crown habit of a recorded common name ("" draws the generic broadleaf). */
-export function habit(name) {
+// Genera in the Town's list that the shared table leaves out.
+const GENERA = {
+  Pseudotsuga: "cone", Chamaecyparis: "cone", Cryptomeria: "cone", Larix: "cone", Platycladus: "cone",
+  Ailanthus: "airy", Albizia: "airy", Koelreuteria: "airy", Sassafras: "airy", Cercidiphyllum: "rounded", Morus: "spreading", Phellodendron: "spreading",
+  Sorbus: "compact", Stewartia: "compact", Styrax: "compact", Halesia: "compact", Cotinus: "compact", Rhamnus: "compact", Rhus: "compact", Ligustrum: "compact", Parrotia: "compact", Pistacia: "rounded",
+};
+
+/** The illustrative crown habit of a recorded name ("" draws the generic broadleaf). The genus decides when it is known. */
+export function habit(name, sci = "") {
+  const known = genusForm(sci) || GENERA[String(sci).split(" ")[0]];
+  if (known) return known;
   const full = String(name || "").trim();
   if (!full) return "";
   const head = full.split(",")[0].trim();
   return treeForm(head) || HEADS[head.toLowerCase()] || treeForm(full) || "";
 }
 
+/** 'Crimson King' maples have dark purple leaves all summer. */
+const PURPLE = [1.35, 0.4, 0.75];
+
 /** Live trees in a compact form for selection: {x, y, dbh, form, id, name, i}. */
 export function treeTable(records) {
   const out = [];
   for (const t of records) {
     if (t.kind !== "tree") continue;
-    out.push({x: t.x, y: t.y, dbh: t.dbh, form: habit(t.name), id: t.id, name: t.name, i: out.length});
+    out.push({x: t.x, y: t.y, dbh: t.dbh, form: habit(t.name, t.sci), id: t.id, name: t.name, i: out.length,
+      town: t.town, at: t.at, sci: t.sci, from: t.from, to: t.to, tone: /Crimson King/.test(t.name) ? PURPLE : null});
   }
   return out;
 }
@@ -332,7 +345,8 @@ export function clearOf(tests, x, y, r) {
  */
 export function treeCard(t) {
   if (!t) return null;
-  const sized = t.lidar != null ? {height: Math.round(t.h), crown: Math.round(t.w)} : {};
+  const as = t.seen || t, sized = t.lidar != null ? {height: Math.round(as.h), crown: Math.round(as.w)} : {};
+  if (t.town) return {lidar: false, town: true, id: t.id, name: t.name || "Tree (kind not recorded)", sci: t.sci, dbh: t.dbh, from: t.from, to: t.to, moved: t.at ? Math.max(1, Math.round(Math.hypot(t.x - t.at[0], t.y - t.at[1]))) : 0, x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
   if (t.lidarOnly) return {lidar: true, name: "Tree crown (species not recorded)", x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
   return {lidar: false, id: t.id, name: t.name || "Tree (species not recorded)", dbh: t.dbh, x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
 }
@@ -474,7 +488,25 @@ export function joinCanopy(table, rows, cityClear = []) {
     table.push({x: c.x, y: c.y, dbh: lidarDbh(c), form: lidarForm(c), h: c.h, w: c.w, clear: c.clear, lidar: k, lidarOnly: true, i: table.length});
     added++;
   }
+  for (const t of table) if (t.town && (t.from || t.to)) sizeByList(t);
   return added;
+}
+
+/**
+ * The size of a tree on the Town's list. The list gives a range for the height, and it is newer than the crowns seen
+ * from space. So a seen height is kept inside the range (`seen` holds the crown as detected), and a tree with no seen
+ * crown is drawn at the middle of its range. Its crown width then follows its trunk, which is illustration.
+ */
+export function sizeByList(t) {
+  const lo = t.from || 6, hi = t.to || 95;
+  if (t.h) {
+    t.seen = {h: t.h, w: t.w};
+    t.h = Math.min(hi, Math.max(lo, t.h));
+    t.w = Math.min(t.w, 1.3 * t.h);
+    return;
+  }
+  t.h = t.to ? (lo + hi) / 2 : 85;
+  t.w = Math.min((t.form === "cone" ? 0.5 : t.form === "spire" ? 0.6 : 0.95) * t.h, 7 + 1.4 * (t.dbh || 3), 55);
 }
 
 /** Crown base (ft) the Walk draws for a tree of height h and habit form: illustration, street pruned. */
@@ -493,7 +525,7 @@ export function crownBase(h, form) {
  * stays the generated one and a young tree's crown is kept fuller than its scale. Vertices outside any
  * range rise by under(x, z). Returns Map record -> {base, h, w} as drawn.
  */
-const NO_SHIFT = [0, 0];
+const NO_SHIFT = [0, 0], ONE = [1, 1, 1];
 export function fit(batches, place, under) {
   const leaves = batches.leaves, out = new Map();
   if (!leaves) return out;
@@ -590,7 +622,7 @@ export function fit(batches, place, under) {
     // Each tree its own leaf tone, by position (illustration): darker or lighter, bluer or yellower, so
     // a street of crowns does not read as one tree repeated.
     const h1 = hash2(z.p.x, z.p.z), h2 = hash2(z.p.z, z.p.x), lum = 0.8 + 0.32 * h1, warm = (h2 - 0.5) * 0.22;
-    const tint = [lum * (1 + warm), lum, lum * (1 - 1.4 * warm)];
+    const tone = z.p.tone || ONE, tint = [lum * (1 + warm) * tone[0], lum * tone[1], lum * (1 - 1.4 * warm) * tone[2]];
     const C = leaves.col;
     for (let c = v0; c + 4 <= v1; c += 5) {
       let cx = 0, cy = 0, cz = 0;

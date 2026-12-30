@@ -847,6 +847,56 @@ export function kerbBands(walks, kerbs, owners, minWidth = 9) {
 }
 
 /**
+ * Set the listed trees clear of the drawn street. The street lines and the Town's tree list differ by a few feet, so
+ * about one listed tree in four would stand just inside the drawn kerb. Such a tree is drawn 2.5 ft behind the kerb, or
+ * 1.5 ft inside the edge of a street island, and never more than 10 ft from its record. `at` keeps the recorded place.
+ */
+export function standClear(layers, trees) {
+  const index = segmentIndex((layers["osm:streets"] || []).filter(DRIVEN).flatMap(f => lines(f.g).map(line => ({line, half: roadWidth(f.tags) * 5}))));
+  const islands = (layers["state:islands"] || []).filter(f => f.kind === "planted").map(f => f.g);
+  const deep = (g, x, y) => { // tenths from the edge of an island, positive inside
+    let inside = false, best = Infinity;
+    for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) {
+      const ax = g[j], ay = g[j + 1], dx = g[i] - ax, dy = g[i + 1] - ay;
+      if (g[i + 1] > y !== ay > y && x < (dx * (y - ay)) / dy + ax) inside = !inside;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+    }
+    return inside ? best : -best;
+  };
+  let moved = 0;
+  for (const t of trees) {
+    if (!t.town || t.kind !== "tree") continue;
+    const x = t.x * 10, y = t.y * 10;
+    if (index.edge(x, y) > 0) continue;
+    let to = null;
+    const g = islands.find(g => Math.abs(g[0] - x) < 6500 && Math.abs(g[1] - y) < 6500 && deep(g, x, y) > -70);
+    if (g) {
+      if (deep(g, x, y) >= 15) continue;
+      for (let i = -100; i <= 100; i += 5) for (let j = -100; j <= 100; j += 5) {
+        const d = Math.hypot(i, j);
+        if (d <= 100 && (!to || d < to[2]) && deep(g, x + i, y + j) >= 15) to = [x + i, y + j, d];
+      }
+    } else {
+      let px = x, py = y;
+      for (let k = 0; k < 3; k++) {
+        const s = index.nearest(px, py);
+        if (!s || s.edge >= 20) break;
+        px -= s.uy * (25 - s.edge);
+        py += s.ux * (25 - s.edge);
+      }
+      if (Math.hypot(px - x, py - y) <= 100 && index.edge(px, py) >= 15) to = [px, py];
+    }
+    if (!to) continue;
+    t.at = [t.x, t.y];
+    t.x = to[0] / 10;
+    t.y = to[1] / 10;
+    moved++;
+  }
+  return moved;
+}
+
+/**
  * The street section in Cambridge's shapes. `layers` maps "osm:streets", "city:sidewalks" and so on to
  * feature arrays; City keys are simply absent when the City set is off. `trees` are City tree records
  * ({x, y, dbh, kind} in feet) or [].
