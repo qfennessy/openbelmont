@@ -249,7 +249,7 @@ export function createGreen(ctx) {
     const base = record => {
       const t = table[record];
       return {x: t.x, z: -t.y, y: ground(t.x, t.y), s: t.lidarOnly ? 1 : youngScale(t.dbh > 0 ? t.dbh : UNRECORDED_DBH),
-        h: t.h, w: t.w, form: t.form, clear: t.clear};
+        h: t.h, w: t.w, form: t.form, clear: t.clear, tone: t.tone};
     };
     // Each tree is fitted to its recorded height and crown width (lidar) or kept at its generated height
     // with a lower crown; the stem below the crown is illustration.
@@ -477,7 +477,8 @@ export function createGreen(ctx) {
         }
         // Each crown its own tone, as near (green-plan fit): a little lighter or darker, warmer or cooler.
         const lum = 0.86 + 0.24 * hash, warm = 0.1 * (((t.i * 40503) >>> 0) % 1000 / 1000 - 0.5);
-        leaves.setColorAt(n, c.setRGB(lum * (1 + warm), lum, lum * (1 - warm)));
+        const tone = t.tone || [1, 1, 1];
+        leaves.setColorAt(n, c.setRGB(lum * (1 + warm) * tone[0], lum * tone[1], lum * (1 - warm) * tone[2]));
         if (n % 600 === 599) yield;
       }
       for (const m of meshes) {
@@ -554,6 +555,12 @@ export function createGreen(ctx) {
       `crown about ${esc(t.crown)} ft across, as detected.</p>` : "";
     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
       `<p>Estimated from satellite images, so its height and place are approximate; a crown over a street is moved to the street edge. Illustration: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
+    if (t.town) {
+      const tall = t.from && t.to ? `${t.from} to ${t.to} ft` : t.to ? `under ${t.to} ft` : t.from ? `over ${t.from} ft` : "not recorded";
+      return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` + (t.sci ? `<p><i>${esc(t.sci)}</i></p>` : "") +
+        `<p>On the Town of Belmont's list of public trees, number ${esc(t.id)}. Trunk: ${t.dbh ? `${esc(t.dbh)} in across` : "not recorded"}. Height: ${tall}.</p>` + sized +
+        `<p>Illustration: the branches and leaves are drawn, not recorded. The shape follows the kind of tree.${t.moved ? ` It is drawn ${esc(t.moved)} ft from its recorded place, to stand clear of the drawn street.` : ""}</p>`};
+    }
     return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` +
       `<p>Mapped in OpenStreetMap, node ${esc(t.id)}. ` +
       "Trunk diameter not recorded; drawn at 11 in." +
@@ -571,7 +578,8 @@ export function createGreen(ctx) {
     blob ??= new THREE.IcosahedronGeometry(1, 1);
     const m = new THREE.InstancedMesh(blob, new THREE.MeshLambertMaterial({color: 0xa9aba4, transparent: true, opacity: 0.55, depthWrite: false}), list.length);
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    list.forEach((t, k) => {
+    list.forEach((one, k) => {
+      const t = {...one, ...one.seen}; // the crown as detected, not as fitted to the Town's range
       // An ellipsoid from half the height to the top, as wide as the recorded crown: the top and the
       // width are the record, the lower half of the crown is left open.
       v.set(t.x, data.terrain.surface(t.x, t.y) + t.h * 0.75, -t.y);

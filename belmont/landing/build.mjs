@@ -23,7 +23,7 @@ export function buildLanding(root, dist) {
     SNAPSHOT: day(m.snapshot), OSM_DATE: day(m.osm.extract_timestamp),
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees), HEIGHTS: n(heights.rows.length),
     MEASURED: n(heights.rows.filter(r => /lidar/.test(heights.sources[r[2]])).length), HISTORIC: n(Object.keys(json("walk/card-facts.json").buildings).length),
-    ADDRESSES: n(json("walk/addresses.json").addresses.length), OSM_TREES: n(json("city/trees.json").trees.length),
+    ADDRESSES: n(json("walk/addresses.json").addresses.length), TOWN_TREES: n(json("city/trees.json").town), OSM_TREES: n(json("city/trees.json").trees.length - json("city/trees.json").town),
     ROOFS: n(readdirSync(resolve(root, "data/walk/roofs")).map(f => json("walk/roofs/" + f)).reduce((a, d) => a + d.shapes.length + d.flat.length, 0)),
     WIDTHS: n(json("osm/streets.json").features.filter(f => f.tags.pavement_ft).length),
     SIDEWALKS: n(layer("osm", "sidewalks")), STREETS: n(layer("osm", "streets")),

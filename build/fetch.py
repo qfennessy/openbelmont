@@ -1,10 +1,10 @@
 """Download the sources: python3 build/fetch.py <raw> [name ...]
 
-Names: massgis, osm, dem, canopy, overture, mbta, facts, roads. With none given, all of them run (about 120 MB).
+Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees. With none given, all of them run (about 120 MB).
 osm uses the extract in build/saved unless you name it, which asks a public server for a new one.
 A file that is already there is kept, so delete it to refresh it.
 """
-import gzip, json, re, shutil, sys, time, urllib.parse, urllib.request, zipfile
+import gzip, json, re, shutil, sys, time, urllib.parse, urllib.request, uuid, zipfile
 from pathlib import Path
 import numpy as np
 
@@ -144,7 +144,30 @@ def roads():
     print("roads", len(out))
 
 
-JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json")}
+def trees():
+    """The Town's list of public trees, from its TreeKeeper map. The map has no download, so this makes the two calls the
+    page makes: choose every site inside a box, then read the table. Only place, species, trunk and height are kept.
+    The way in was learned from github.com/greenmtnboy/tree_reporting."""
+    url, chosen = "https://belmontma.treekeepersoftware.com/cffiles/", uuid.uuid4().hex[:9]
+
+    def ask(call, doc):
+        with urllib.request.urlopen(urllib.request.Request(url + call, json.dumps(doc).encode(), {**AGENT, "Content-Type": "application/json"}), timeout=120) as r:
+            return json.load(r)
+    a, b, c, d = WEST - 0.02, SOUTH - 0.01, EAST + 0.02, NORTH + 0.01
+    box = json.dumps(dict(type="Polygon", coordinates=[[[a, b], [c, b], [c, d], [a, d], [a, b]]]))
+    n = int(ask(f"search.cfc?method=selectByGeometry&uid={chosen}&geometryType=polygon", dict(geom=box, layersArray=["main_layer"]))["count"])
+    rows = []
+    while len(rows) < n:
+        page = ask(f"grids.cfc?method=getTreeKeeperGridOptionsData&session_id={chosen}&layer_id=1&gridType=sites&limit=5000&offset={len(rows)}", dict(filters="[]", sorts="[]"))["data"]
+        if not page:
+            raise RuntimeError(f"trees: {len(rows)} of {n} came")
+        rows += page
+    keep = dict(id="SITE_ID", lon="LONGITUDE", lat="LATITUDE", species="SITE_ATTR1", trunk_in="SITE_ATTR7", height="SITE_ATTR8")
+    (RAW / "trees.json").write_text(json.dumps([{k: r[v] for k, v in keep.items()} for r in rows], separators=(",", ":")))
+    print("tree sites", n)
+
+
+JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or JOBS:

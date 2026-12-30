@@ -48,6 +48,7 @@ Geometry mode draws records only. Illustrated mode adds facades, windows, cars, 
 python3 -m venv venv && venv/bin/pip install -r build/requirements.txt
 venv/bin/python build/fetch.py raw            # about 120 MB
 venv/bin/python build/build_data.py raw data  # about 2.5 minutes
+venv/bin/python build/town_trees.py raw data  # the Town's public trees
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
 venv/bin/python build/islands.py data        # islands down the middle of a street
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download

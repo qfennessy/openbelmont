@@ -540,6 +540,7 @@ export function createUI(ctx) {
     // credit is listed in Display, under the legend, which the Sources link opens.
     const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Street islands: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
+      "Public trees: the Town of Belmont's public tree map, copied December 30, 2026",
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
       // --- end green.mjs ---
       "Bus routes and stops, rail lines and stations: MassDOT and MBTA",
