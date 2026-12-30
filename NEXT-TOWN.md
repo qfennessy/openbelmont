@@ -73,7 +73,7 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Give each house one style, and draw every part from it.** Windows, shutters and paint picked one by one look like patchwork. `belmont/walk/src/styles.mjs` holds the styles. Change its shares for the next town.
 - **Use the state use code for businesses.** Another town's words for shop types did not match Belmont's, so every shop looked alike and nothing failed. `TRADES` in `fronts.mjs` now goes by the code, which is the same across Massachusetts.
 - **Read a town's historic survey for the shares.** Count walls, panes, shutters and porches by style. A survey picks grand houses, so turn brick and stucco down for ordinary streets.
-- **Check that famous buildings are still there.** Belmont's library outline is from a picture of 2011, and a new library opened in 2026. Compare the menu's places with OpenStreetMap's newest edits.
+- **Check that famous buildings are still there.** Belmont's library outline is from a picture of 2011, and a new library opened in 2026. Compare the menu's places with OpenStreetMap's newest edits. To swap an outline, add it to `REBUILT` in `build_data.py`. The Planning Board's case file usually has drawings with roof heights and the floor level: put them in `PLANS` in `roof_levels.py`. Run `roof_levels.py` and `roof_shapes.py` again after `bridges.py`, as it changes the ground.
 - **The browser check passed on a hidden card.** A check should ask whether the thing can be seen, not only whether its words are there.
 
 ## An order that works

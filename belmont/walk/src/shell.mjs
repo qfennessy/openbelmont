@@ -3,6 +3,7 @@
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
 import {eaves, topAt} from "./roofs.mjs";
+import {drawLibrary} from "./library.mjs";
 import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
@@ -287,6 +288,17 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     }
   }
 
+  // A building drawn by hand (library.mjs). Its glass stays when the walker is near, as the relief leaves it alone.
+  const pen = {quad(mat, color, c, wide, high, panes) {
+    const key = {glass: "mask:stucco:curtain", brick: "plain:brick", stone: "plain:stone", plain: "plain:stucco"}[mat] || mat, b = get(key);
+    const [U, V] = panes || (mat === "stone" ? [wide / 9, high / 9] : mat === "flat" ? [wide / 12, high / 12] : [wide / 8, high / 8]);
+    (panes ? cur.frame : cur.col).set(color);
+    if (panes) cur.col.set("#ffffff");
+    [cur.cx, cur.cy] = [1e7, 1e7];
+    tri(b, [c[0], c[1], c[2]], [[0, 0], [U, 0], [U, V]]);
+    tri(b, [c[0], c[2], c[3]], [[0, 0], [U, V], [0, V]]);
+  }};
+
   for (const p of plans) {
     k++;
     const L = p.look;
@@ -296,6 +308,10 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur = {wall: c.clone(), col: c.clone(), frame: t.clone(), base: p.base, eaveRel: p.eave - p.base,
       interior: (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ? 0 : 2) + ((p.row * 0.618) % 1) * 0.4,
       cx: p.roof.box.cx, cy: p.roof.box.cy};
+    if (p.library !== undefined) {
+      drawLibrary(p.library, p.base, p.surface, pen);
+      continue;
+    }
     const paint = cur.col, trimCol = cur.frame;
     const footing = new THREE.Color(masonry ? "#b9a99a" : L.finish === "block" ? "#a8a39a" : "#9d978d");
     const zG = p.floor + p.ground;

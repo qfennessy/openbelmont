@@ -37,9 +37,11 @@ export function frontsTable(json, listed = {}) {
     /** The year on record of a parcel's main building, or 0. A shed does not take the year of the house (time.mjs). */
     built(row) {
       const s = byRow.get(row);
-      return s && s[1] && json.parcels[s[0]][4] || 0;
+      return s && s[1] && (this.opened(row) || json.parcels[s[0]][4]) || 0;
     },
-    years: () => json.structures.map(s => s[2] && json.parcels[s[1]][4] || 0).filter(Boolean).sort((a, b) => a - b),
+    /** The year a building newer than the State's pictures opened (REBUILT in build_data.py), or 0. */
+    opened: row => json.rebuilt?.[row]?.[0] || 0,
+    years: () => json.structures.map(s => s[2] && (json.rebuilt?.[s[0]]?.[0] || json.parcels[s[1]][4]) || 0).filter(Boolean).sort((a, b) => a - b),
     get(row) {
       const s = byRow.get(row);
       if (!s) return null;

@@ -538,7 +538,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Colors of Town Hall and the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Colors of Town Hall and the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
       // --- end green.mjs ---
@@ -701,7 +701,7 @@ export function createUI(ctx) {
     const storeys = rec.drawnFrom || rec.storeys;
     let h;
     if (rec.height !== null && rec.height !== undefined)
-      h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, measured by laser from the air. ` : ""}Source: ${esc(rec.heightSource)}.` +
+      h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, ${rec.surveyed ? "measured by laser from the air" : "from the drawings filed with the Town. It is newer than the laser survey"}. ` : ""}Source: ${esc(rec.heightSource)}.` +
         `${rec.was ? ` ${esc(rec.wasSource)}: ${rec.was} ft${rec.levels ? " for the whole building" : ""}.` : ""}</small>`;
     else if (storeys && ctx.style().name === "illustrated")
       h = `<span class="illus">Height not recorded; drawn from ${storeys} storeys as illustration.</span>` +
@@ -736,7 +736,7 @@ export function createUI(ctx) {
       row("Roof shape", rec.roofFaces ? (rec.roofHigh ? `${rec.roofFaces} ${rec.roofFaces === 1 ? "face" : "faces"}, up to ${Math.round(rec.roofHigh)} ft above the ground.` : "Flat.") + ` Measured by laser in ${rec.roofSurvey}` : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
-      row("Built", f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
+      row("Built", rec.opened ? `Opened in ${rec.opened}` : f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
       `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="cardFacts"></div>

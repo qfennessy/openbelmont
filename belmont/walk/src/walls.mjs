@@ -33,7 +33,8 @@ function windowMask(THREE, wood, shape) {
   }
   const panes = [];
   const style = {modern: "modern", single: "greek", shuttered: "greek", paired: "colonial", shop: "modern"}[shape];
-  if (shape === "shop") {
+  if (shape === "curtain") rect(1, 0, height / 2, width, height); // all glass: the frame is drawn as boards (library.mjs)
+  else if (shape === "shop") {
     // A ground-floor shopfront seen from afar: a tall glass band over a low base, under a fascia.
     // A storefront from afar: piers at each side, a bulkhead, display glass, a transom over a bar, the
     // blank sign band (fascia) and a cap. R and B take the shop colour; G is glass.

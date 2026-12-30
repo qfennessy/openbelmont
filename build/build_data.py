@@ -165,6 +165,10 @@ for a, g in read("structures/structures_poly_26", ["STRUCT_ID", "SOURCEDATE"]):
         B.append(dict(g=g, id=f"MassGIS STRUCT_ID {a['STRUCT_ID']}", kind=f"MassGIS building outline, from a picture of {str(a['SOURCEDATE'])[:4]}", h=None, hs=None, name="", addr="", tags={}))
 st = shapely.STRtree([b["g"] for b in B])
 n_state = len(B)
+# Buildings put up in place of an old one since the State's pictures. Their outline comes from OpenStreetMap, by way number:
+# the year they opened, the year of the edit that drew them, and where the opening year is stated.
+REBUILT = {29907797: (2026, 2026, "https://belmontvoice.org/library-opens-to-joyous-community-celebration/")}
+rebuilt = {}
 for e in EL:
     t = tags(e)
     if "building" not in t or e["type"] == "node" or t["building"] == "no":
@@ -181,11 +185,17 @@ for e in EL:
         continue
     b["best"], b["tags"], b["name"] = inter, t, t.get("name") or b["name"]
     b["addr"] = " ".join(filter(None, [t.get("addr:housenumber"), t.get("addr:street")])) or b["addr"]
+    if e["type"] == "way" and e["id"] in REBUILT:
+        opened, drawn, source = REBUILT[e["id"]]
+        b["g"], b["id"], b["kind"] = MultiPolygon(polys(g)), f"OpenStreetMap way {e['id']}", f"OpenStreetMap building outline, drawn in {drawn}"
+        rebuilt[int(best) + 1] = [opened, source]
+        continue
     if inter > 0.6 * b["g"].area:
         if lv := re.match(r"[\d.]+", t.get("building:levels", "")):
             b["levels"] = float(lv.group())
         if (ht := re.fullmatch(r"([\d.]+)( ?m)?", t.get("height", ""))) and float(ht.group(1)) > 2:
             b["h"], b["hs"] = float(ht.group(1)) * 3.28084, "OpenStreetMap height"
+assert len(rebuilt) == len(REBUILT), "a rebuilt building was not found"
 print("structures", n_state, "with an OpenStreetMap match", sum(1 for b in B if b["tags"]))
 
 # Overture gives most heights. Many are read from aerial pictures by a computer, so treat them as estimates.
@@ -193,8 +203,8 @@ import pyarrow.parquet as pq  # noqa: E402
 T = [r for r in pq.read_table(SRC / "ov.parquet", columns=["height", "num_floors", "geometry"]).to_pylist() if r["height"]]
 gs = shapely.transform(shapely.from_wkb([r["geometry"] for r in T]), lambda a: np.column_stack(to_sp(a[:, 0], a[:, 1])) - ORIGIN)
 ot = shapely.STRtree(gs)
-for b in B:
-    if b["h"]:
+for i, b in enumerate(B):
+    if b["h"] or i + 1 in rebuilt:  # an estimate there is of the old building
         continue
     hit = [(gs[i].intersection(b["g"]).area, i) for i in ot.query(b["g"], "intersects")]
     if hit and max(hit)[0] > 0.4 * b["g"].area:
@@ -296,7 +306,7 @@ for i, b in enumerate(B):
     struct.append([i + 1, pidx[k0], int(main), round(100 * ba / b["g"].area)])
 dump("walk/fronts.json", dict(snapshot=DATE, fronts=FRONTS, styles=styles, uses=uses,
      parcel_fields=["parcel", "state_code", "style", "stories", "year_built", "units", "front", "use", "address", "walls", "roof", "name"], parcels=prow,
-     structure_fields=["row", "parcel", "main", "share"], structures=struct))
+     structure_fields=["row", "parcel", "main", "share"], structures=struct, rebuilt=rebuilt))
 print("classes", collections.Counter(FRONTS[prow[s[1]][6]] for s in struct))
 HS = ["", "OpenStreetMap height", "Overture Maps height"]
 dump("walk/heights.json", dict(basis="OpenStreetMap, else Overture Maps. Many are estimates.", sources=HS, rows=[[i + 1, round(b["h"], 1), HS.index(b["hs"])] for i, b in enumerate(B) if b["h"]]))

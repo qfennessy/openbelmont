@@ -35,9 +35,9 @@ node tools/floors.mjs                 # every shopfront and window against the g
 
 Geometry mode draws records only. Illustrated mode adds facades, windows, cars, people and tree shapes, which are invented and labelled as illustration.
 
-- Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing.
-- 8,871 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 164 have an Overture Maps or OpenStreetMap figure, often an estimate, and 705 have none. The card says which.
-- 8,584 buildings have the real shape of their roof, measured in the same survey: 8,385 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style, as illustration. Small dormers and chimneys are often missing.
+- Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing, except the new Belmont Public Library, which opened in January 2026.
+- 8,870 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 164 have an Overture Maps or OpenStreetMap figure, often an estimate, and 705 have none. The library's come from the drawings filed with the Town. The card says which.
+- 8,583 buildings have the real shape of their roof, measured in the same survey: 8,384 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style, as illustration. Small dormers and chimneys are often missing.
 - The Town has sidewalk and road outlines, but states no terms for them, so they are not used. Sidewalks are drawn only where OpenStreetMap has them.
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
 - Owner names, sale prices and values are never read from the assessor's file.

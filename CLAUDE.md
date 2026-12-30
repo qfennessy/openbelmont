@@ -18,7 +18,7 @@ Run the check at desktop and phone size after a viewer change. Rebuilding `data/
 ## Where things are
 
 - `belmont/landing/`: the landing page. `build.mjs` fills in its counts, and `files.mjs` makes the place pages and the files for search engines. Set `SITE_URL` when building for the public.
-- `belmont/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards and credits, `style.mjs` lists what each mode draws. `styles.mjs` holds Belmont's house styles, their paint and the landmarks.
+- `belmont/walk/src/`: the viewer. `app.mjs` starts it, `data.mjs` loads data, `ui.mjs` holds the cards and credits, `style.mjs` lists what each mode draws. `styles.mjs` holds Belmont's house styles, their paint and the landmarks. `library.mjs` draws the new library.
 - `viewer/`, `tour/`, `trees/`, `journey/`, `walk/`, `audio/`: shared modules (MIT). Fixes made in Open Charlottesville can be copied here, and the other way round.
 - `build/`: `places.py` (the menu), `fetch.py`, `build_data.py`, `road_widths.py` (pavement widths), `roof_levels.py` (measured heights), `roof_shapes.py` (the real faces of each roof, drawn by `roofs.mjs`), `bridges.py` (railway bridges, cuttings and the level crossing, drawn by `bridge.mjs`), `card_facts.py` (historic inventory, precinct, open space, flood), `views.py`. Run them in that order.
 - `NEXT-TOWN.md`: notes on building the next town faster. Add to it when something costs time.
@@ -36,5 +36,5 @@ Run the check at desktop and phone size after a viewer change. Rebuilding `data/
 
 1. The Town's sidewalk, road and crosswalk outlines ("Found, not used" in `SOURCES.md`). They state no terms, so the owner decides first. The viewer already draws `city:sidewalks`.
 2. A map of 1922 from the Library of Congress, with `build/old_map.py` from Open Charlottesville. Read the labels first.
-3. A better drawing of Town Hall, the library and the stations.
+3. A better drawing of Town Hall and the stations. The library is done, in `library.mjs`: it shows how to draw one building by hand from filed drawings.
 4. Commuter trains on the Fitchburg Line. None is drawn yet, so the arms at Brighton Street stand up.

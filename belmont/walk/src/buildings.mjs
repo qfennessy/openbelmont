@@ -24,6 +24,7 @@ import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
 import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
 import {styleNote} from "./styles.mjs";
+import {LIBRARY} from "./library.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -205,7 +206,7 @@ export function createBuildings(ctx) {
   /** Where a drawn height comes from, for the card: the roof levels measured, and a City height it replaces. */
   function heightRecord(b) {
     const h = data.heights?.get(b[0]);
-    if (b.levels) return {heightSource: b.levels.source, levels: b.levels.parts.length, was: h ? h.was || h.ft : 0, wasSource: h ? h.wasSource || h.source : ""};
+    if (b.levels) return {heightSource: b.levels.source, levels: b.levels.parts.length, surveyed: /lidar/.test(b.levels.source), opened: fronts?.opened(b[0]), was: h ? h.was || h.ft : 0, wasSource: h ? h.wasSource || h.source : ""};
     const r = data.roofs.get(b[0]);
     return {roofFaces: r?.count || (r?.flat ? 1 : 0), roofHigh: r?.high || 0, roofSurvey: r?.survey || 2021, heightSource: h?.source || "", was: h?.was || 0, wasSource: h?.wasSource || ""};
   }
@@ -229,9 +230,10 @@ export function createBuildings(ctx) {
           rest.push(b);
           continue;
         }
+        if (b[1] === LIBRARY && b.whole) p.library = b.part;
         p.front = frontWall(p, index);
         centerFront(p);
-        p.shopWalls = shopWallsOf(p, index);
+        p.shopWalls = p.library === undefined ? shopWallsOf(p, index) : [];
         if (p.shopWalls.length) shopRows.add(p.row);
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])
@@ -247,7 +249,9 @@ export function createBuildings(ctx) {
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
-        if (p.cls !== "outbuilding" && styleNote(p.look)) p.record.illustration += " " + styleNote(p.look);
+        if (p.library !== undefined) p.record.illustration = "Walls, windows, porch and overhangs stand where the drawings filed with the Planning Board in 2023 show them. " +
+          "Colors, stone and brick follow photographs of the finished building. All are illustration.";
+        else if (p.cls !== "outbuilding" && styleNote(p.look)) p.record.illustration += " " + styleNote(p.look);
         // The storefront kind drawn from the parcel's use on record (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
           p.tradeSeg = tradeSegment(p);

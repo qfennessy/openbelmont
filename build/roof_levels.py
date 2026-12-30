@@ -8,7 +8,8 @@ again gives the same answer.
 
 The survey is USGS lidar of 2021, public domain, from the open copy on Amazon S3. It is read to DEPTH, about five points
 to a square metre, and only near the outlines. The first run downloads about 400 MB and keeps what it needs in <raw>/lidar.npz.
-A building newer than the survey, or with no clear roof in it, keeps its estimate. Trees are told from roofs by their echoes: a roof sends one
+A building newer than the survey, or with no clear roof in it, keeps its estimate, unless PLANS gives its roofs from the
+drawings filed with the Town. Trees are told from roofs by their echoes: a roof sends one
 echo back, and a tree several.
 """
 import io, json, sys, time, urllib.request
@@ -29,6 +30,32 @@ LARGE = 2500     # square feet: smaller buildings keep one height
 LEAST = 700      # square feet: the smallest roof level drawn
 FLAT = 1.6       # feet of rise across 8 ft, at most, on a flat roof: a slope of 2 in 12 is more
 STEP = 9.0       # feet between two roof levels, at least
+
+
+# Buildings newer than the survey, by outline: the year and name of the filed drawings, the floor above sea level, and the
+# roofs, each with its height over that floor. A roof is what lies between four lines, in feet along the building from
+# one corner and in from the same corner: (from, to, near, far). The first roof is the rest of the outline.
+# The library: corner at the west end of the Concord Avenue wall; sheets C1.0, A1.4 and A3.1, and the letter of 13 September 2023.
+PLANS = {"OpenStreetMap way 29907797": dict(year=2023, source="Design and Site Plan Review drawings, Belmont Planning Board case 23-21, 2023", floor=21.4,
+                                           corner=(1634.7, 82.7), along=(1818.1, 9.2), roofs=[(28.0, None), (15.0, (-9, 140, 100.3, 130)), (39.0, (12.4, 215, 21.4, 78.8))])}
+
+
+def planned(poly, d):
+    """The roofs of a building from its drawings, lowest first: [height above sea level, polygons]."""
+    a = np.array(d["corner"])
+    u = np.array(d["along"]) - a
+    u /= np.hypot(*u)
+    v, rest, out = np.array([u[1], -u[0]]), poly, []
+    for h, at in sorted(d["roofs"], key=lambda r: r[1] is None):
+        if at:
+            u0, u1, v0, v1 = at
+            part = rest.intersection(Polygon([a + u * x + v * y for x, y in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]))
+            part = part.buffer(-2, join_style=2).buffer(2, join_style=2).intersection(part)  # no slivers
+            rest = rest.difference(part)
+        else:
+            part = rest
+        out.append((d["floor"] + h, [q for q in polygons(part) if q.area > 60]))
+    return [[round(h, 1), [rings(q.simplify(0.2)) for q in ps]] for h, ps in sorted(out, key=lambda r: r[0])]
 
 
 def get(path):
@@ -253,6 +280,7 @@ def main():
     P = Points(*survey(np.concatenate([shapely.get_coordinates(g) for g in outline.values()]), np.array(sorted(squares))))
     print(len(P.p), "points near", len(outline), "structures")
 
+    named = {b[1]: b[0] for b in tiles}
     levels, n, off = {}, {"replaced": 0, "added": 0, "no clear roof": 0, "newer than the survey": 0}, []
     for row, poly in outline.items():
         if year.get(row, 0) >= YEAR or drawn[row] > YEAR:
@@ -278,6 +306,7 @@ def main():
             off.append(h - old[1])
         heights[row] = [row, round(h, 1), src, *(old[1:] if old else (0, 0))]
         n["replaced" if old else "added"] += 1
+    levels |= {named[k]: [d["year"], planned(outline[named[k]], d)] for k, d in PLANS.items()}
     trees = [k for k, r in heights.items() if r[2] != src and r[1] > most.get(k, 300)]
     for k in trees:  # an estimate that is far too high for the storeys on record is dropped, and the walk draws the storeys
         del heights[k]
@@ -286,7 +315,7 @@ def main():
     H["rows"] = [heights[k] for k in sorted(heights)]
     write = lambda name, doc: json.dump(doc, open(DATA / "walk" / name, "w"), separators=(",", ":"))  # noqa: E731
     write("heights.json", H)
-    write("levels.json", dict(source="USGS lidar, public domain: roof heights in feet above sea level (NAVD88)", sources={str(YEAR): SOURCE},
+    write("levels.json", dict(source="USGS lidar, public domain: roof heights in feet above sea level (NAVD88)", sources={str(YEAR): SOURCE} | {str(d["year"]): d["source"] for d in PLANS.values()},
                               fields=["row", "survey", "parts: [roof, polygons]"], rows=[[k, *levels[k]] for k in sorted(levels)]))
     print(len(levels), "buildings with several roof levels,", sum(len(v[1]) for v in levels.values()), "parts;", n, "of", len(outline), "heights;", len(trees), "estimates dropped as trees")
     q = np.percentile(np.abs(off), [50, 90])
