@@ -7,6 +7,7 @@ export const SOURCES = {
   City: "Parking lots and cemeteries: (c) OpenStreetMap contributors",
   OSM: "(c) OpenStreetMap contributors",
   TREES: "Town of Belmont public tree map; other trees (c) OpenStreetMap contributors",
+  TOWN: "Town of Belmont pavement, sidewalk and crosswalk outlines",
   MBTA: "MassDOT and MBTA: bus routes, stops and the Fitchburg Line",
   USGS: "USGS 3DEP terrain",
 };
@@ -17,6 +18,7 @@ const ROAD_FT = {motorway: 44, trunk: 40, primary: 40, secondary: 34, tertiary: 
 
 /** Street width in feet: the State's pavement width, else the mapped `width` tag (metres), else a class default. */
 export function roadWidth(tags) {
+  if (tags.town_ft) return tags.town_ft; // measured across the Town's pavement (build/town_streets.py)
   if (tags.drawn_ft) return tags.drawn_ft; // beside an island: out to the kerb (build/islands.py)
   if (tags.pavement_ft) return tags.pavement_ft;
   const w = parseFloat(tags.width);
@@ -48,7 +50,9 @@ const GEOMETRY = {
     {layer: "city:parking", kind: "fill", color: "#c3dcd9", source: "City"},
     {layer: "city:driveways", kind: "fill", color: "#a9d4d0", source: "City"},
     {layer: "city:walkways", kind: "fill", color: "#8fc9c4", source: "City"},
-    {layer: "city:sidewalks", kind: "fill", color: "#6fbab4", source: "City"},
+    {layer: "city:sidewalks", kind: "fill", color: "#6fbab4", filter: f => !f.p.osm, source: "TOWN"},
+    {layer: "city:crosswalks", kind: "outline", color: "#0e5652", width: 1, source: "TOWN"},
+    {layer: "city:pavement-edge", kind: "line", color: "#0e5652", width: 1, source: "TOWN"},
     {layer: "city:bridges", kind: "fill", color: "#0d4f6b88", source: "City"},
     {layer: "city:bridges", kind: "outline", color: "#0d4f6b", width: 2.5, source: "City"},
     {layer: "city:trails", kind: "line", color: "#2f8f8a", width: 1.5, dash: [6, 4], source: "City"},
@@ -89,17 +93,22 @@ const ILLUSTRATED = {
     {layer: "city:mystic-river", kind: "fill", color: "#7fa9c2", source: "City", illustration: "water colour"},
     {layer: "city:streams", kind: "line", color: "#7fa9c2", width: 4, source: "City", illustration: "water colour"},
     {layer: "osm:water-line", kind: "line", color: "#7fa9c2", width: 4, source: "OSM", illustration: "water colour"},
-    {layer: "osm:streets", kind: "road", color: "#6c6e72", filter: isRoad, source: "OSM",
+    {layer: "city:pavement-verge", kind: "fill", color: "#93ad72", source: "TOWN", illustration: "grass beside the street"},
+    {layer: "city:pavement-rest", kind: "road", color: "#6c6e72", source: "OSM", illustration: "street width outside the Town's outline"},
+    {layer: "city:pavement-road", kind: "fill", color: "#6c6e72", source: "TOWN", illustration: "paving colour"},
+    {layer: "osm:streets", kind: "road", color: "#6c6e72", filter: f => isRoad(f) && !f.paved, source: "OSM",
       illustration: "street width (class default where OpenStreetMap maps none)"},
-    {layer: "state:islands", kind: "fill", color: "#668748", filter: f => f.kind !== "brick", source: "MassGIS", illustration: "planting colour"},
+    {layer: "state:islands", kind: "fill", color: "#668748", filter: f => f.kind === "planted", source: "MassGIS", illustration: "planting colour"},
+    {layer: "state:islands", kind: "fill", color: "#cfcbc2", filter: f => f.kind === "paved", source: "MassGIS", illustration: "paving colour"},
     {layer: "state:islands", kind: "fill", color: "#a5604c", filter: f => f.kind === "brick", source: "MassGIS", illustration: "paving colour"},
     {layer: "city:parking", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
     {layer: "city:driveways", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
     {layer: "city:walkways", kind: "fill", color: "#cfcbc2", source: "City", illustration: "paving colour"},
-    {layer: "city:sidewalks", kind: "fill", color: "#cfcbc2", raise: 0.5, source: "City",
+    {layer: "city:sidewalks", kind: "fill", color: "#cfcbc2", raise: 0.5, source: "TOWN",
       illustration: "paving colour and kerb height"},
     {layer: "city:sidewalks", kind: "fill", color: "#5d3c33", own: true, filter: f => f.p.Type === "MALL", source: "City", illustration: "paving colour"},
-    {layer: "osm:sidewalks", kind: "line", color: "#cfcbc2", width: 5, source: "OSM", illustration: "sidewalk width"},
+    {layer: "city:crosswalks", kind: "fill", color: "#d9d5ca", source: "TOWN", illustration: "crosswalk paint"},
+    {layer: "osm:sidewalks", kind: "line", color: "#cfcbc2", width: 5, filter: f => !f.paved, source: "OSM", illustration: "sidewalk width"},
     {layer: "osm:paths", kind: "line", color: "#c9b99a", width: 4, source: "OSM", illustration: "path width"},
     {layer: "city:bridges", kind: "fill", color: "#8d8a84", source: "City", illustration: "deck colour"},
     {layer: "city:bridges", kind: "outline", color: "#0d4f6b", width: 2, source: "City"},

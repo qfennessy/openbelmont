@@ -38,7 +38,7 @@ Geometry mode draws records only. Illustrated mode adds facades, windows, cars, 
 - Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing, except the new Belmont Public Library, which opened in January 2026.
 - 8,870 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 164 have an Overture Maps or OpenStreetMap figure, often an estimate, and 705 have none. The library's come from the drawings filed with the Town. The card says which.
 - 8,583 buildings have the real shape of their roof, measured in the same survey: 8,384 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style, as illustration. Small dormers and chimneys are often missing.
-- The Town has sidewalk and road outlines, but states no terms for them, so they are not used. Sidewalks are drawn only where OpenStreetMap has them.
+- Pavement, sidewalks and crosswalks are the Town's own outlines of 2021. The Town states no terms for them. Kerb height, lane paint and the bars of a crosswalk are illustration. Outside the outlines, streets come from OpenStreetMap at a usual width. Driveways are mostly missing.
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
 - Owner names, sale prices and values are never read from the assessor's file.
 
@@ -51,6 +51,7 @@ venv/bin/python build/build_data.py raw data  # about 2.5 minutes
 venv/bin/python build/town_trees.py raw data  # the Town's public trees
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
 venv/bin/python build/islands.py data        # islands down the middle of a street
+venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks and crosswalks. Run islands.py again before a second run
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
 venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing

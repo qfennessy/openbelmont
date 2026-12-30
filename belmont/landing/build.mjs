@@ -26,6 +26,7 @@ export function buildLanding(root, dist) {
     ADDRESSES: n(json("walk/addresses.json").addresses.length), TOWN_TREES: n(json("city/trees.json").town), OSM_TREES: n(json("city/trees.json").trees.length - json("city/trees.json").town),
     ROOFS: n(readdirSync(resolve(root, "data/walk/roofs")).map(f => json("walk/roofs/" + f)).reduce((a, d) => a + d.shapes.length + d.flat.length, 0)),
     WIDTHS: n(json("osm/streets.json").features.filter(f => f.tags.pavement_ft).length),
+    CROSSWALKS: n(layer("city", "crosswalks")),
     SIDEWALKS: n(layer("osm", "sidewalks")), STREETS: n(layer("osm", "streets")),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),
   };

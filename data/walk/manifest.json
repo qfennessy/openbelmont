@@ -110,7 +110,7 @@
   "layers": [
    {
     "path": "data/osm/streets.json",
-    "bytes": 421706,
+    "bytes": 425887,
     "key": "streets",
     "count": 1638,
     "label": "Streets"
@@ -209,14 +209,6 @@
     "kind": "polygon"
    },
    {
-    "path": "data/city/sidewalks.json",
-    "bytes": 72,
-    "key": "sidewalks",
-    "count": 0,
-    "label": "sidewalks",
-    "kind": "polygon"
-   },
-   {
     "path": "data/city/walkways.json",
     "bytes": 70,
     "key": "walkways",
@@ -302,6 +294,30 @@
     "key": "trails",
     "count": 0,
     "label": "trails",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/sidewalks.json",
+    "bytes": 758126,
+    "key": "sidewalks",
+    "count": 4130,
+    "label": "Sidewalks",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/crosswalks.json",
+    "bytes": 35711,
+    "key": "crosswalks",
+    "count": 525,
+    "label": "Crosswalks",
+    "kind": "polygon"
+   },
+   {
+    "path": "data/city/pavement.json",
+    "bytes": 2192871,
+    "key": "pavement",
+    "count": 13146,
+    "label": "Pavement",
     "kind": "polygon"
    }
   ]

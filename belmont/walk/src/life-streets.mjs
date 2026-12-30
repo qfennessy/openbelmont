@@ -391,7 +391,7 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
         for (const out of [4, 5.5, 7, 9, 11, 14, 0, -4, -8, -12, -16]) {
           if (back !== 0 && out > 9) continue;
           const p = [C.x + t[0] * (ahead + back) + r[0] * (half + out), C.y + t[1] * (ahead + back) + r[1] * (half + out)];
-          if (Math.hypot(p[0] - C.x, p[1] - C.y) > 85 || onRoad(g, p[0], p[1], -1) || !clear(p[0], p[1])) continue;
+          if (Math.hypot(p[0] - C.x, p[1] - C.y) > 85 || onStreet(g, walks, p[0], p[1]) || !clear(p[0], p[1])) continue;
           if (walks && (out <= 0 || back !== 0) && !walks.hit(p[0], p[1], 0.5)) continue;
           post = p;
           break search;
@@ -405,7 +405,7 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
         for (let dx = -45; dx <= 45; dx += 4.5)
           for (let dy = -45; dy <= 45; dy += 4.5) {
             const d = Math.hypot(dx, dy), x = T[0] + dx, y = T[1] + dy;
-            if (d > 45 || d >= bd || Math.hypot(x - C.x, y - C.y) > 85 || onRoad(g, x, y, -1) || !clear(x, y) || (walks && !walks.hit(x, y, 0.5))) continue;
+            if (d > 45 || d >= bd || Math.hypot(x - C.x, y - C.y) > 85 || onStreet(g, walks, x, y) || !clear(x, y) || (walks && !walks.hit(x, y, 0.5))) continue;
             // Still on the approach's own side of the junction.
             if ((x - C.x) * r[0] + (y - C.y) * r[1] < 0) continue;
             bd = d;
@@ -430,7 +430,7 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
       near: for (const back of [0, 6, -6, 12]) {
         for (const out of [4, 5.5, 7, 9, 0, -4, -8, -12]) {
           const p = [C.x - t[0] * (ahead + back) + r[0] * (half + out), C.y - t[1] * (ahead + back) + r[1] * (half + out)];
-          if (Math.hypot(p[0] - C.x, p[1] - C.y) > 85 || onRoad(g, p[0], p[1], -1) || !clear(p[0], p[1])) continue;
+          if (Math.hypot(p[0] - C.x, p[1] - C.y) > 85 || onStreet(g, walks, p[0], p[1]) || !clear(p[0], p[1])) continue;
           if (walks && (out <= 0 || back !== 0) && !walks.hit(p[0], p[1], 0.5)) continue;
           if (approaches.some(a => Math.hypot(a.post[0] - p[0], a.post[1] - p[1]) < 14)) continue;
           approaches.push({d: l.d, half, name: l.e.name, cross: cross ? cross.e.name : "", group: l.group,
@@ -466,6 +466,9 @@ export function onRoad(g, x, y, margin = 0.3) {
   });
   return hit;
 }
+
+/** onRoad, or on the Town's own pavement (`walks.pave`), so that no post stands in the street. */
+const onStreet = (g, walks, x, y) => onRoad(g, x, y, -1) || !!(walks && walks.pave && walks.pave.hit(x, y, 0));
 
 /** A lookup of City polygons (driveways, sidewalks; flat tenths rings) by point. */
 export const polygonIndex = features => drivewayIndex(features);
@@ -517,6 +520,11 @@ const PARK_CLASSES = new Set(["secondary", "tertiary", "unclassified", "resident
  * that kerb; else the street's illustrated half width. */
 function kerbOffset(walks, e, x, y, nx, ny) {
   if (!walks) return e.width / 2;
+  if (walks.pave && walks.pave.hit(x, y, 0)) { // the Town's pavement: out to its edge
+    let d = 4;
+    while (d < e.width / 2 + 16 && walks.pave.hit(x + nx * d, y + ny * d, 0)) d += 0.5;
+    return d < e.width / 2 + 16 ? d : e.width / 2;
+  }
   let off = Math.max(5, e.width * 0.22);
   for (; off <= e.width / 2 + 16; off += 2) if (walks.hit(x + nx * off, y + ny * off, 0)) break;
   if (off > e.width / 2 + 16) return e.width / 2;
@@ -567,7 +575,7 @@ export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: 
         const x = p.x + nx * off, y = p.y + ny * off;
         if (clear(x, y) || (drives && drives.hit(x, y, 2)) || !walkClear(x, y)) continue;
         // Off every other carriageway, unless the City maps a sidewalk right there.
-        if (walks ? !walks.hit(x, y, 0.3) && onRoad(g, x, y, -1) : onRoad(g, x, y, -1)) continue;
+        if (walks ? walks.pave && walks.pave.hit(x, y, 0) || !walks.hit(x, y, 0.3) && onRoad(g, x, y, -1) : onRoad(g, x, y, -1)) continue;
         if (sideTaken(x, y, -nx, -ny, spacing)) continue;
         const lamp = {x, y, u: -nx, v: -ny, kind: major ? "davit" : "utility", edge: e.id};
         lamps.push(lamp);
@@ -640,12 +648,15 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
           if (off < 7) continue;
           const x = p.x + nx * off, y = p.y + ny * off;
           if (clear(x, y) || signalAt(x, y)) continue;
-          if (walks && walks.hit(x, y, 3.2)) continue;
+          if (walks && walks.hit(x, y, walks.pave ? 1 : 3.2)) continue;
+          // Both ends of the car on the Town's pavement, a hand's width from the kerb or more.
+          if (walks && walks.pave && walks.pave.hit(p.x, p.y, 0) && [-7.5, 7.5].some(d => [-3.3, 3.3].some(w => !walks.pave.hit(x + p.dx * d + nx * w, y + p.dy * d + ny * w, 0)))) continue;
           // Keep the kerb in front of a City driveway clear.
           const kx = p.x + nx * (kerb + 1.5), ky = p.y + ny * (kerb + 1.5);
           if (drives && (drives.hit(kx, ky, 6) || drives.hit(x, y, 4))) continue;
           // The kerb must not be another carriageway (a median of a divided street).
-          if (onRoad(g, kx + nx * 2, ky + ny * 2, -0.5)) continue;
+          const mapped = walks && walks.pave && walks.pave.hit(p.x, p.y, 0);
+          if (mapped ? walks.pave.hit(kx + nx * 2, ky + ny * 2, 0) : onRoad(g, kx + nx * 2, ky + ny * 2, -0.5)) continue;
           // Park facing the direction of travel on that side.
           const dir = side === 1 ? 1 : -1;
           const h = Math.atan2(p.dx * dir, p.dy * dir) + (hash(e.id, s, 5) - 0.5) * 0.03;

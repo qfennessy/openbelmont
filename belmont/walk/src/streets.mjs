@@ -59,6 +59,9 @@ export const ILLUSTRATION = {
   markings: "paint line width",
   footpaths: "path width",
   walksFromLines: "sidewalk width from OpenStreetMap lines",
+  townRoads: "street width only outside the Town's pavement outline",
+  townCurbs: "a kerb along the Town's pavement edge where it maps a sidewalk",
+  townCrossings: "bars inside the Town's crosswalk outlines (the pattern is illustration)",
 };
 
 const MAJOR = /^(motorway|trunk|primary|secondary)(_link)?$/;
@@ -153,7 +156,7 @@ function segmentIndex(items) {
             const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
             const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (l * l))), ex = ax + t * dx - x, ey = ay + t * dy - y;
             const edge = Math.hypot(ex, ey) - half, side = dy * ex - dx * ey >= 0 ? 1 : -1;
-            if (!best || edge < best.edge) best = {edge, ux: (side * dx) / l, uy: (side * dy) / l};
+            if (!best || edge < best.edge) best = {edge, ux: (side * dx) / l, uy: (side * dy) / l, ex, ey};
           }
       return best;
     },
@@ -674,6 +677,40 @@ export function crossingPaint(crossings, cityCrosswalks, streets, ways = []) {
 }
 
 /**
+ * The Town's crosswalk outlines (a record) painted with bars 2 ft wide every 4 ft, as the State's aerial pictures show
+ * them (the pattern is illustration). `near(f)`: does an OpenStreetMap crossing lie on one of them.
+ */
+export function townCrossings(features, streets) {
+  const polys = [], rects = [];
+  for (const f of features) {
+    const g = f.g[0], x = (g[0] + g[2] + g[4] + g[6]) / 4, y = (g[1] + g[3] + g[5] + g[7]) / 4;
+    const side = k => {
+      const dx = g[k + 2] - g[k], dy = g[k + 3] - g[k + 1], l = Math.hypot(dx, dy) || 1;
+      return {ux: dx / l, uy: dy / l, l};
+    };
+    // The way across is the side that runs square to the street. A short one between two islands can be wider than long.
+    const a = side(0), b = side(2), s = streets.nearest(x, y), slant = v => Math.abs(v.ux * s.ux + v.uy * s.uy);
+    const [go, wide] = (s ? slant(a) <= slant(b) : a.l >= b.l) ? [a, b] : [b, a], {ux, uy, l} = go, h = wide.l / 2;
+    const n = Math.max(1, Math.round((l - 20) / 40));
+    for (let k = 0; k <= n; k++) {
+      const d = l < 40 ? 0 : -l / 2 + 10 + ((l - 20) * k) / n, cx = x + ux * d, cy = y + uy * d;
+      polys.push([[cx - ux * 10 + uy * h, cy - uy * 10 - ux * h, cx + ux * 10 + uy * h, cy + uy * 10 - ux * h,
+        cx + ux * 10 - uy * h, cy + uy * 10 + ux * h, cx - ux * 10 - uy * h, cy - uy * 10 + ux * h].map(Math.round)]);
+      if (l < 40) break;
+    }
+    rects.push({x, y, ux, uy, half: l / 2 + 10, wide: h + 15});
+  }
+  const near = f => {
+    const l = f.kind === "point" ? f.g : lines(f.g)[0], m = f.kind === "point" ? 0 : l.length - 2, x = (l[0] + l[m]) / 2, y = (l[1] + l[m + 1]) / 2;
+    return rects.some(r => {
+      const dx = x - r.x, dy = y - r.y;
+      return Math.abs(dx * r.ux + dy * r.uy) < r.half + 150 && Math.abs(-dx * r.uy + dy * r.ux) < r.wide + 150;
+    });
+  };
+  return {polys, rects, near};
+}
+
+/**
  * [ground r4] Stop bars, only where OpenStreetMap maps a traffic signal: at each painted crossing
  * within 150 ft of a mapped signal, a bar 4 ft before the crossing on the side away from the junction
  * it guards (the nearest junction along the street, within 150 ft), across the lanes heading into
@@ -852,7 +889,11 @@ export function kerbBands(walks, kerbs, owners, minWidth = 9) {
  * 1.5 ft inside the edge of a street island, and never more than 10 ft from its record. `at` keeps the recorded place.
  */
 export function standClear(layers, trees) {
-  const index = segmentIndex((layers["osm:streets"] || []).filter(DRIVEN).flatMap(f => lines(f.g).map(line => ({line, half: roadWidth(f.tags) * 5}))));
+  const pave = layers["city:pavement"] || [];
+  const index = segmentIndex((pave.length ? pave.filter(f => f.p.part === "rest") : (layers["osm:streets"] || []).filter(DRIVEN))
+    .flatMap(f => lines(f.g).map(line => ({line, half: roadWidth(f.tags) * 5}))));
+  const town = edgeGrid(pave.filter(f => f.p.part === "road").map(f => f.g));
+  const rim = segmentIndex(pave.filter(f => f.p.part === "edge").map(f => ({line: f.g[0], half: 0})));
   const islands = (layers["state:islands"] || []).filter(f => f.kind === "planted").map(f => f.g);
   const deep = (g, x, y) => { // tenths from the edge of an island, positive inside
     let inside = false, best = Infinity;
@@ -868,7 +909,8 @@ export function standClear(layers, trees) {
   for (const t of trees) {
     if (!t.town || t.kind !== "tree") continue;
     const x = t.x * 10, y = t.y * 10;
-    if (index.edge(x, y) > 0) continue;
+    const onTown = town.within(x, y) >= 0;
+    if (!onTown && index.edge(x, y) > 0) continue;
     let to = null;
     const g = islands.find(g => Math.abs(g[0] - x) < 6500 && Math.abs(g[1] - y) < 6500 && deep(g, x, y) > -70);
     if (g) {
@@ -876,6 +918,12 @@ export function standClear(layers, trees) {
       for (let i = -100; i <= 100; i += 5) for (let j = -100; j <= 100; j += 5) {
         const d = Math.hypot(i, j);
         if (d <= 100 && (!to || d < to[2]) && deep(g, x + i, y + j) >= 15) to = [x + i, y + j, d];
+      }
+    } else if (onTown) {
+      const s = rim.nearest(x, y); // the Town's edge: 2.5 ft past it, on the far side from here
+      if (s && s.edge <= 75) {
+        const px = x + (s.ex / (s.edge || 1)) * (s.edge + 25), py = y + (s.ey / (s.edge || 1)) * (s.edge + 25);
+        if (town.within(px, py) < 0) to = [px, py];
       }
     } else {
       let px = x, py = y;
@@ -904,6 +952,8 @@ export function standClear(layers, trees) {
 export function streetSection(layers, trees = []) {
   const get = k => layers[k] || [];
   const city = get("city:sidewalks").length > 0;
+  // The Town's own pavement, kerb to kerb (build/town_streets.py), in place of the widened lines.
+  const pave = get("city:pavement"), town = pave.length > 0, part = k => pave.filter(f => f.p.part === k);
   const shapes = f => f.kind !== "line" && f.kind !== "point";
   const areas = (keys, keep = () => true) => keys.flatMap(k => get(k).filter(f => shapes(f) && keep(f)).flatMap(f => polygonsOf(lines(f.g))));
   const streets = get("osm:streets").filter(DRIVEN);
@@ -914,7 +964,9 @@ export function streetSection(layers, trees = []) {
   let grid;
   const walkGrid = () => (city ? (grid ??= edgeGrid(walks)) : null);
   const roadLines = streets.flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
-  const roads = roadLines.flatMap(r => widen(r.line, r.w));
+  const restLines = town ? part("rest").flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)}))) : roadLines;
+  const outlines = town ? part("road").map(f => f.g) : [];
+  const roads = [...outlines, ...restLines.flatMap(r => widen(r.line, r.w))];
   // [integration r4] City trees (tenths of a foot) by 30 ft cell, for the fitted carriageway to stand clear of.
   let treeCells;
   const treesNear = (x, y, r) => {
@@ -934,13 +986,15 @@ export function streetSection(layers, trees = []) {
   };
   // Fitting every street to its kerbs takes most of a second, so it is done for a block at a time.
   const fitted = new Map();
+  let outlineBoxes;
   const fitRoads = (x, y, r) => {
-    const out = [];
-    for (const rl of roadLines) {
-      if (!rl.box) rl.box = bounds(rl.line);
-      const [l, s, e, n] = rl.box, a = x * 10, c = y * 10, d = r * 10;
-      if (l > a + d || e < a - d || s > c + d || n < c - d) continue;
-      if (!fitted.has(rl)) fitted.set(rl, fitRoad(rl.line, rl.w, walkGrid(), treesNear));
+    const out = [], a = x * 10, c = y * 10, d = r * 10;
+    const away = ([l, s, e, n]) => l > a + d || e < a - d || s > c + d || n < c - d;
+    outlineBoxes ??= outlines.map(p => bounds(p[0]));
+    outlines.forEach((p, i) => away(outlineBoxes[i]) || out.push(p));
+    for (const rl of restLines) {
+      if (away((rl.box ??= bounds(rl.line)))) continue;
+      if (!fitted.has(rl)) fitted.set(rl, fitRoad(rl.line, rl.w, town ? null : walkGrid(), treesNear));
       for (const q of fitted.get(rl)) out.push(q);
     }
     return out;
@@ -950,16 +1004,37 @@ export function streetSection(layers, trees = []) {
     stopBars: ILLUSTRATION.stopBars};
   if (city) illustration.curbs = ILLUSTRATION.curbs;
   else illustration.walks = ILLUSTRATION.walksFromLines;
+  if (town) Object.assign(illustration, {roads: ILLUSTRATION.townRoads, curbs: ILLUSTRATION.townCurbs, crossings: ILLUSTRATION.townCrossings});
   const sidewalkLines = get("osm:sidewalks").filter(f => f.kind === "line");
   // The Downtown Mall: City sidewalk outline inside the City's own Mall outline, drawn as brick.
   const mall = city ? get("city:sidewalks").filter(shapes).flatMap(f => polygonsOf(lines(f.g)).map(() => f.p.Type === "MALL")) : [];
   const kindsOfWalks = () => city ? walkKinds(walks, sidewalkLines, walkGrid()).map((k, i) => (mall[i] ? 2 : k))
     : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(l, 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
   const footpaths = [], pathKinds = [];
+  // A path that runs onto the Town's sidewalk or pavement stops there: two surfaces laid on one slope show through each other.
+  const paveGrid = town ? edgeGrid(outlines) : null;
+  const offStreet = l => {
+    if (!town) return [l];
+    const out = [], onIt = (x, y) => walkGrid().within(x, y) >= 0 || paveGrid.within(x, y) >= 0;
+    let run = null;
+    for (let k = 2; k < l.length; k += 2) {
+      const dx = l[k] - l[k - 2], dy = l[k + 1] - l[k - 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 30));
+      for (let i = 0; i < n; i++) {
+        const at = t => [Math.round(l[k - 2] + dx * t), Math.round(l[k - 1] + dy * t)];
+        if (onIt(...at((i + 0.5) / n))) run = null;
+        else if (!run) out.push((run = [...at(i / n), ...at((i + 1) / n)]));
+        else {
+          if (i) run.length -= 2; // still on the same straight piece
+          run.push(...at((i + 1) / n));
+        }
+      }
+    }
+    return out;
+  };
   for (const f of get("osm:paths")) {
     if (f.kind !== "line" || f.tags.highway === "steps") continue;
     const kind = surfaceKind(f.tags.surface, 3);
-    for (const l of lines(f.g)) for (const q of widen(l, 5)) footpaths.push(q), pathKinds.push(kind);
+    for (const l of lines(f.g).flatMap(offStreet)) for (const q of widen(l, 5)) footpaths.push(q), pathKinds.push(kind);
   }
   const paved = f => (f.tags && f.tags.leisure === "plaza") || PAVED_AREA.test((f.tags && f.tags.surface) || "");
   // Hard courts: a pitch for a court sport is drawn as asphalt even when OpenStreetMap gives no
@@ -972,7 +1047,10 @@ export function streetSection(layers, trees = []) {
   const painted = () => {
     if (paint) return paint;
     // [ground r4] Bold crossings first: City crosswalk lines inside one give way to it.
-    const osm = crossingPaint(get("osm:crossings"), cityCrosswalks, index, streets), own = paintMarkings(get("city:asphalt-paint"), index, osm.clears);
+    const mapped = townCrossings(get("city:crosswalks"), index);
+    const osm = crossingPaint(get("osm:crossings").filter(f => !mapped.near(f)), cityCrosswalks, index, streets);
+    for (const k of ["polys", "rects"]) osm[k].push(...mapped[k]);
+    const own = paintMarkings(get("city:asphalt-paint"), index, osm.clears);
     const controls = get("osm:signals").filter(f => f.kind === "point").map(f => [f.g[0], f.g[1]]);
     const bars = stopBars(controls, streets, osm.rects, index);
     const lane = out.lanes; // [ground r3]
@@ -984,12 +1062,13 @@ export function streetSection(layers, trees = []) {
   let apr;
   let driveGrid;
   const drivesGrid = () => (driveGrid ??= edgeGrid([...out.drives, ...out.gravel]));
-  const apronsOf = () => (apr ??= city ? aprons(walks, drivesGrid(), index) : {polys: [], kerbs: [], skip: null, slopes: []});
+  const apronsOf = () => (apr ??= city && !town ? aprons(walks, drivesGrid(), index) : {polys: [], kerbs: [], skip: null, slopes: []});
   const ramps = () => {
     const ends = [];
     for (const f of cityCrosswalks)
       for (const l of lines(f.g)) if (l.length === 4 && Math.hypot(l[2] - l[0], l[3] - l[1]) > 160) ends.push([l[0], l[1]], [l[2], l[3]]);
-    for (const f of crossings) if ((f.tags || {}).crossing !== "no") for (const l of lines(f.g)) ends.push([l[0], l[1]], [l[l.length - 2], l[l.length - 1]]);
+    for (const r of town ? out.crossings : []) for (const s of [-1, 1]) ends.push([r.x + r.ux * r.half * s, r.y + r.uy * r.half * s]);
+    for (const f of town ? [] : crossings) if ((f.tags || {}).crossing !== "no") for (const l of lines(f.g)) ends.push([l[0], l[1]], [l[l.length - 2], l[l.length - 1]]);
     return rampPanels(out.curbs, ends, index, walkGrid());
   };
   // Tree pits: a City tree standing in a City sidewalk, squared to the walk's long side.
@@ -1023,6 +1102,7 @@ export function streetSection(layers, trees = []) {
     courts: areas(["osm:parks"], court),
     sand: areas(["osm:sand"]),
     lawns: [...areas(["osm:parks"], f => !paved(f) && !court(f)), ...areas(["city:parks-rec", "city:open-space", "city:cemeteries", "city:recreation"])],
+    verge: part("verge").map(f => f.g),
     islands: get("state:islands").map(f => [f.g]),
     islandKinds: get("state:islands").map(f => f.kind),
     paths: streetGraph(get("osm:streets")),
@@ -1046,7 +1126,8 @@ export function streetSection(layers, trees = []) {
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);
   lazy(out, "paintPads", () => painted().pads);
-  lazy(out, "lanes", () => lanePaint(get("osm:streets"), get("city:asphalt-paint"), get("osm:crossings")));
+  lazy(out, "lanes", () => lanePaint(get("osm:streets"), get("city:asphalt-paint"), [...get("osm:crossings"),
+    ...townCrossings(get("city:crosswalks"), index).rects.map(r => ({kind: "line", tags: {crossing: "marked"}, g: [[-1, 1].flatMap(s => [r.x + r.ux * r.half * s, r.y + r.uy * r.half * s])]}))]));
   lazy(out, "stopBars", () => painted().stopBars); // [ground r4] count of illustrated stop bars
   // [integration r4] The painted full-width crossings ({x, y, ux, uy, half, wide} in tenths of a foot, `ux, uy`
   // along the crossing), so street furniture can keep its posts out of them.
@@ -1054,8 +1135,8 @@ export function streetSection(layers, trees = []) {
   lazy(out, "laneMarks", () => painted().lanes); // the last laneMarks markings are OpenStreetMap lane paint
   lazy(out, "wells", pits);
   let kerbOwners = [];
-  lazy(out, "curbs", () => (city ? kerbLines(walks, index, 9, apronsOf().skip, (kerbOwners = [])) : []));
-  lazy(out, "bands", () => (city ? kerbBands(walks, out.curbs, kerbOwners) : []));
+  lazy(out, "curbs", () => town ? part("edge").filter(f => f.p.kerb).map(f => f.g[0]) : (city ? kerbLines(walks, index, 9, apronsOf().skip, (kerbOwners = [])) : []));
+  lazy(out, "bands", () => (city && !town ? kerbBands(walks, out.curbs, kerbOwners) : []));
   lazy(out, "aprons", () => apronsOf().polys);
   lazy(out, "apronKerbs", () => apronsOf().kerbs);
   lazy(out, "apronSlopes", () => apronsOf().slopes); // [ground r4] [ring] with .d (ft x10 from the kerb per vertex): flare strips beside dropped kerbs
