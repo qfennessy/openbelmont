@@ -49,7 +49,7 @@ python3 -m venv venv && venv/bin/pip install -r build/requirements.txt
 venv/bin/python build/fetch.py raw            # about 120 MB
 venv/bin/python build/build_data.py raw data  # about 2.5 minutes
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
-venv/bin/python build/islands.py data # islands down the middle of a street
+venv/bin/python build/islands.py data        # islands down the middle of a street
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
 venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing

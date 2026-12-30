@@ -1,5 +1,7 @@
 # Open Belmont
 
+Created: 2026-12-29. Edited: 2026-12-30.
+
 A walkable 3D Belmont, Massachusetts, from open data. A copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. Published at https://openbelmontma.org, on Vercel.
 
 ## Commands
@@ -23,6 +25,13 @@ Run the check at desktop and phone size after a viewer change. Rebuilding `data/
 - `build/`: `places.py` (the menu), `fetch.py`, `build_data.py`, `road_widths.py` (pavement widths), `islands.py` (islands down the middle of a street, read from the State's aerial pictures), `roof_levels.py` (measured heights), `roof_shapes.py` (the real faces of each roof, drawn by `roofs.mjs`), `bridges.py` (railway bridges, cuttings and the level crossing, drawn by `bridge.mjs`), `card_facts.py` (historic inventory, precinct, open space, flood), `views.py`. Run them in that order.
 - `NEXT-TOWN.md`: notes on building the next town faster. Add to it when something costs time.
 - `city:*` layers hold parking lots and cemeteries from OpenStreetMap. The empty ones wait for Town data.
+
+## Saving and publishing
+
+1. Make a branch for each change. Don't commit to `main` directly.
+2. Run the checks, then open a pull request with a before-and-after note on what a visitor will see.
+3. The owner decides when it is merged.
+4. Publish from an up-to-date `main` after the merge, so the public site always matches `main`. The command is under "Publish it" in the README.
 
 ## Rules
 
