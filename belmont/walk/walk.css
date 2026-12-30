@@ -287,7 +287,7 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #placeBar:has(#vicinity:empty){left:auto}
   #vicinity{padding:4px 10px}
   #vicinity b{font-size:17px}
-  #nextPlace{max-width:46%}
+  #nextPlace{max-width:46%;white-space:normal;line-height:1.2;padding-block:5px}
   #nav{bottom:calc(var(--foot,24px) + 8px)}
   #map{left:11px;bottom:calc(var(--foot,24px) + 74px + var(--years,0px));width:104px;height:104px}
   #junction{bottom:calc(var(--foot,24px) + 74px + var(--years,0px));right:10px;max-width:min(250px,calc(100vw - 132px))}
