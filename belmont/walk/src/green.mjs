@@ -69,6 +69,7 @@ export function createGreen(ctx) {
     // [round 4] The class-width carriageway (never wider than the fitted one): enough for the far crowns.
     roadAt = polygonTest((data.streets && data.streets.roads) || []);
     walkAt = null;
+    islandAt = null;
     driveAt = null;
     pathAt = null;
   }
@@ -78,9 +79,10 @@ export function createGreen(ctx) {
     const s = data.streets;
     const fitted = s && s.fitRoads ? polygonTest(s.fitRoads(x, y, r)) : roadAt;
     // The ground lays the sidewalks over the road, so a point on a mapped walk is on the walk.
-    return (px, py) => fitted(px, py) && !onWalk(px, py);
+    islandAt ??= polygonTest((s && s.islands) || []);
+    return (px, py) => fitted(px, py) && !onWalk(px, py) && !islandAt(px, py);
   }
-  let walkAt = null, driveAt = null, pathAt = null;
+  let walkAt = null, driveAt = null, pathAt = null, islandAt = null;
   // Paths, courts, infields and pools: no LiDAR-only tree or shrub stands on them.
   const hardGround = st => (st ? [...(st.footpaths || []), ...(st.courts || []), ...(st.sand || []), ...(st.pools || [])] : []);
   function onWalk(x, y) {

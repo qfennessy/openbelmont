@@ -3,7 +3,7 @@
 // that invents anything carries `illustration`, and geometry mode may hold none.
 
 export const SOURCES = {
-  MassGIS: "MassGIS building outlines and parcels, with Town of Belmont assessor facts",
+  MassGIS: "MassGIS building outlines, parcels and street islands, with Town of Belmont assessor facts",
   City: "Parking lots and cemeteries: (c) OpenStreetMap contributors",
   OSM: "(c) OpenStreetMap contributors",
   MBTA: "MassDOT and MBTA: bus routes, stops and the Fitchburg Line",
@@ -16,6 +16,7 @@ const ROAD_FT = {motorway: 44, trunk: 40, primary: 40, secondary: 34, tertiary: 
 
 /** Street width in feet: the State's pavement width, else the mapped `width` tag (metres), else a class default. */
 export function roadWidth(tags) {
+  if (tags.drawn_ft) return tags.drawn_ft; // beside an island: out to the kerb (build/islands.py)
   if (tags.pavement_ft) return tags.pavement_ft;
   const w = parseFloat(tags.width);
   if (Number.isFinite(w) && w > 2 && w < 40) return w * 3.2808;
@@ -56,6 +57,7 @@ const GEOMETRY = {
     {layer: "osm:sidewalks", kind: "line", color: "#e48a3a", width: 1.6, source: "OSM"},
     {layer: "osm:water-line", kind: "line", color: "#f2b98a", width: 3, source: "OSM"},
     {layer: "osm:streets", kind: "line", color: "#c8571a", width: 2.2, source: "OSM"},
+    {layer: "state:islands", kind: "outline", color: "#3f4f73", width: 1, source: "MassGIS"},
     {layer: "osm:crossings-line", kind: "line", color: "#a83c0c", width: 1.4, source: "OSM"},
     {layer: "mbta:bus", kind: "line", color: "#a479c2", width: 1.6, source: "MBTA"},
     {layer: "mbta:rail", kind: "line", color: "#6d2f94", width: 3.5, source: "MBTA"},
@@ -88,6 +90,8 @@ const ILLUSTRATED = {
     {layer: "osm:water-line", kind: "line", color: "#7fa9c2", width: 4, source: "OSM", illustration: "water colour"},
     {layer: "osm:streets", kind: "road", color: "#6c6e72", filter: isRoad, source: "OSM",
       illustration: "street width (class default where OpenStreetMap maps none)"},
+    {layer: "state:islands", kind: "fill", color: "#668748", filter: f => f.kind !== "brick", source: "MassGIS", illustration: "planting colour"},
+    {layer: "state:islands", kind: "fill", color: "#a5604c", filter: f => f.kind === "brick", source: "MassGIS", illustration: "paving colour"},
     {layer: "city:parking", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
     {layer: "city:driveways", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
     {layer: "city:walkways", kind: "fill", color: "#cfcbc2", source: "City", illustration: "paving colour"},

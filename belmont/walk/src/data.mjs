@@ -91,6 +91,8 @@ export function createData(ctx) {
       bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
     }));
     tasks.push(getJSON("data/walk/bridges.json").then(d => Object.assign(data, {bridges: d.bridges, cuts: d.cuts, levelCrossings: d.level, section: d.section})));
+    // The islands down the middle of a street (build/islands.py).
+    tasks.push(getJSON("data/walk/islands.json").then(d => bucket((raw["state:islands"] = d.features), items, "state:islands")));
     if (city && m.city) {
       tasks.push(...m.city.layers.map(async ref => {
         const features = (await getJSON(ref.path)).features;

@@ -373,6 +373,11 @@ export function createGround(ctx) {
     yield;
     yield* lay(roads, road, 0);
     yield* lay(s.paintPads || [], road, 0);
+    // The islands of a divided street, on top of its pavement: planted or paved in brick, in a granite kerb.
+    const isles = s.islands.map((p, i) => i), planted = isles.filter(i => s.islandKinds[i] !== "brick"), bricks = isles.filter(i => s.islandKinds[i] === "brick");
+    yield* lay(bricks.map(i => s.islands[i]), walk, 0.39, white, null, KIND.brick);
+    yield* lay(planted.map(i => s.islands[i]), grass, 0.41);
+    near(s.islands, x, y, r, ([ring]) => curb(solid, [...ring, ring[0], ring[1]]));
     yield* lay(s.parking, road, 0.325);
     yield* lay(s.drives, road, 0.33);
     yield* lay(s.gravel || [], walk, 0.335, white, null, KIND.loose);

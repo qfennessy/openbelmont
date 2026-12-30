@@ -2,7 +2,7 @@
 nearest street or path), and the longitude and latitude to look at. views.py turns them into camera positions."""
 PLACES = [
     ("belmont-center", "Belmont Center", -71.17555, 42.39715, "Leonard Street", (-71.1748, 42.3982)),
-    ("town-hall", "Town Hall", -71.17700, 42.39620, None, (-71.17727, 42.39664)),
+    ("town-hall", "Town Hall", -71.17742, 42.39631, None, (-71.17736, 42.39645)),
     ("library", "Belmont Public Library", -71.17243, 42.39507, "Concord Avenue", (-71.17223, 42.39472)),
     ("clay-pit-pond", "Clay Pit Pond", -71.16560, 42.39300, None, (-71.16445, 42.39353)),
     ("cushing-square", "Cushing Square", -71.17640, 42.38130, "Trapelo Road", (-71.1748, 42.3806)),

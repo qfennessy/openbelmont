@@ -25,6 +25,7 @@ import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
 import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
 import {styleNote} from "./styles.mjs";
 import {LIBRARY} from "./library.mjs";
+import {FRONT, TOWN_HALL} from "./townhall.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -233,6 +234,11 @@ export function createBuildings(ctx) {
         if (b[1] === LIBRARY && b.whole) p.library = b.part;
         p.front = frontWall(p, index);
         centerFront(p);
+        if (p.info?.listed?.id === TOWN_HALL) { // its front is drawn by hand (townhall.mjs), so no door or window is put there
+          p.townHall = true;
+          p.front = -1;
+          for (const i of [FRONT - 1, FRONT, FRONT + 1, FRONT + 2]) p.walls[i].body = false;
+        }
         p.shopWalls = p.library === undefined ? shopWallsOf(p, index) : [];
         if (p.shopWalls.length) shopRows.add(p.row);
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
@@ -251,6 +257,8 @@ export function createBuildings(ctx) {
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
         if (p.library !== undefined) p.record.illustration = "Walls, windows, porch and overhangs stand where the drawings filed with the Planning Board in 2023 show them. " +
           "Colors, stone and brick follow photographs of the finished building. All are illustration.";
+        else if (p.townHall) p.record.illustration = "The towers, cupolas and chimneys stand where the laser survey of 2021 shows them, at the height it measured. " +
+          "The arch, windows, carved tiles and colors follow photographs. All are illustration.";
         else if (p.cls !== "outbuilding" && styleNote(p.look)) p.record.illustration += " " + styleNote(p.look);
         // The storefront kind drawn from the parcel's use on record (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {

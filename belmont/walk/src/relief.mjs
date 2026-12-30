@@ -9,6 +9,7 @@
 // long on it, and returns a Group of instanced meshes. opts: {eye: [x, y], fine, mats, sky, ground,
 // mobile}.
 import {libraryLetters} from "./library.mjs";
+import {townHallLetters} from "./townhall.mjs";
 import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
@@ -67,6 +68,7 @@ export function* reliefSteps(THREE, plans, opts) {
       if (p.library === 1) labels.push(...libraryLetters());
       continue;
     }
+    if (p.townHall) labels.push(...townHallLetters());
     const L = p.look;
     const named = p.signs || new Map();
     const kind = p.cls === "shop" ? SHOP : p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ? HOME : OFFICE;

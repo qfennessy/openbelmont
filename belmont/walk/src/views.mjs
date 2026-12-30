@@ -5,7 +5,7 @@
 
 export const VIEWS = {
   "belmont-center": {x: 789, y: 925, heading: 30, street: "Leonard Street"},
-  "town-hall": {x: 426, y: 566, heading: 333, street: "footway"},
+  "town-hall": {x: 301, y: 611, heading: 17, street: "Concord Avenue"},
   "library": {x: 1644, y: 144, heading: 150, street: "Concord Avenue"},
   "clay-pit-pond": {x: 3492, y: -600, heading: 56, street: "Concord Avenue"},
   "cushing-square": {x: 590, y: -4878, heading: 118, street: "Trapelo Road"},

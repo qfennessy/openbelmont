@@ -33,16 +33,16 @@
    "key": "town-hall",
    "name": "Town Hall",
    "point": [
-    4149,
-    5706
+    3013,
+    6102
    ]
   },
   {
    "key": "library",
    "name": "Belmont Public Library",
    "point": [
-    17941,
-    1385
+    16509,
+    1635
    ]
   },
   {
@@ -110,7 +110,7 @@
   "layers": [
    {
     "path": "data/osm/streets.json",
-    "bytes": 421314,
+    "bytes": 421706,
     "key": "streets",
     "count": 1638,
     "label": "Streets"

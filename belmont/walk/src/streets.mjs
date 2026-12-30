@@ -20,7 +20,8 @@
 //   paths     The street graph: [name, line, major, fromNode, toNode], split where streets share a
 //             vertex, so viewer/navigation.mjs can follow streets and turn at junctions.
 //   trees     City trees [x, y, diameter at breast height in inches or 0] (record).
-//   islands, parking, lights: not mapped in Medford, always empty.
+//   islands   The islands down the middle of a street, read from the State's aerial pictures (record).
+//   parking, lights: not mapped in Medford, always empty.
 //
 // Finish of the surfaces (ground.mjs reads these; every one is illustration unless it says record):
 //   roads     each side of a centerline reaches the nearest City sidewalk edge when one lies within a
@@ -972,7 +973,8 @@ export function streetSection(layers, trees = []) {
     courts: areas(["osm:parks"], court),
     sand: areas(["osm:sand"]),
     lawns: [...areas(["osm:parks"], f => !paved(f) && !court(f)), ...areas(["city:parks-rec", "city:open-space", "city:cemeteries", "city:recreation"])],
-    islands: [],
+    islands: get("state:islands").map(f => [f.g]),
+    islandKinds: get("state:islands").map(f => f.kind),
     paths: streetGraph(get("osm:streets")),
     lights: [],
     water: areas(["osm:water", "city:ponds", "city:mystic-river"]),

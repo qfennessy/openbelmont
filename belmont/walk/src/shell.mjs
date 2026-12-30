@@ -4,6 +4,7 @@
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
 import {eaves, topAt} from "./roofs.mjs";
 import {drawLibrary} from "./library.mjs";
+import {drawTownHall, FRONT} from "./townhall.mjs";
 import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
@@ -323,6 +324,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const accent = new THREE.Color(L.accent);
     const site = [cur.cx, cur.cy];
     p.walls.forEach((w, wi) => {
+      if (p.townHall && wi === FRONT) return;
       const feet = (u, z) => [u / 8, (z - p.base) / 8];
       // Each wall comes down to its own ground (fronts.mjs wallRows).
       const shop = shopWalls.has(wi), {foot, rows} = wallRows(p, w);
@@ -404,6 +406,12 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         }
       }
     });
+    if (p.townHall) {
+      cur.base -= 4; // the shade at the foot of a wall: the tower stands lower down the slope
+      drawTownHall(p.surface, pen);
+      cur.base += 4;
+      [cur.cx, cur.cy] = site;
+    }
     // ---- roofs ----
     const R = p.roof, box = R.box;
     const {ax, ay, cx, cy, L: hl, W: hw} = box;
