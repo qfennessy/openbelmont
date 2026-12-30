@@ -110,17 +110,17 @@ for k in facts.values():
 
 # Zoning: the district that covers most of the parcel, and each overlay on at least a quarter of it. The words are ours, from
 # the Town's Zoning By-Law: districts in 2.1, uses in 3.3, heights in 4.2, McLean in 6A, the Uplands in 6H, housing overlay in 9.
-ONE, SHOPS = "One-family homes, with a small second home on the lot.", "Shops, restaurants and offices. Homes need a special permit."
+ONE, SHOPS = "One-family homes. A small extra home on the same lot is allowed too.", "Shops, restaurants and offices. Homes need a special permit."
 ZONES = {
     "SR A": ("Single Residence A", ONE, "36 ft and 2½ storeys"), "SR B": ("Single Residence B", ONE, "30 ft and 2½ storeys"),
     "SR C": ("Single Residence C", ONE, "30 ft and 2½ storeys"), "SR D": ("Single Residence D", ONE, "36 ft and 2½ storeys"),
-    "GR": ("General Residence", "One-family homes, with a small second home on the lot. A two-family home needs a special permit.", "33 ft and 2½ storeys"),
+    "GR": ("General Residence", "One-family homes. A small extra home on the same lot is allowed too. A two-family home needs a special permit.", "33 ft and 2½ storeys"),
     "AH": ("Apartment House", "Two-family homes. Apartment buildings need a special permit.", "60 ft"),
     "LB I": ("Local Business I", SHOPS, "28 ft and 2 storeys"), "LB II": ("Local Business II", SHOPS, "32 ft and 2 storeys"),
     "LB III": ("Local Business III", SHOPS, "28 ft and 2 storeys"),
     "GB": ("General Business", "Shops, restaurants, offices and light industry. No new houses.", "36 ft"),
     "PL": ("Parking Lot", "A parking lot, with a special permit.", ""),
-    "BUD": ("Belmont Uplands District", "", ""),
+    "BUD": ("Belmont Uplands District", "Offices and laboratories, beside open land.", ""),
     "Res Sub": ("McLean District, Residential", "Rows of attached one-family homes, and homes in the old buildings.", ""),
     "Senior Sub": ("McLean District, Senior Living", "A retirement community.", ""),
     "RD Sub": ("McLean District, Research and Development", "Offices and laboratories.", ""),
