@@ -98,6 +98,14 @@ for (const place of places) {
     await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    // The place bar names the street the walker is on, in full, and clear of the buttons above it.
+    const bar = await page.evaluate(() => {
+      const el = document.querySelector("#vicinity b"), box = document.querySelector("#placeBar").getBoundingClientRect(), street = belmontWalk.modules.movement.street();
+      const above = Math.max(...[...document.querySelectorAll("header .card, #views>summary")].map(e => e.getBoundingClientRect()).filter(r => r.height && r.height < 60).map(r => r.bottom));
+      return {street, said: el?.parentElement.title, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
+    });
+    if (bar.street ? bar.said !== bar.street || !bar.text : bar.said) problems.push("the place bar does not name the street: " + bar.street);
+    if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
     if (place === "belmont-center") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
