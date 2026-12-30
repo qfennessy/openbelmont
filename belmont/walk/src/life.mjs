@@ -224,6 +224,7 @@ export function createLife(ctx) {
     });
     const clear = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 4})) && !inCrossing(x, y);
     const walks = layers["city:sidewalks"]?.length ? polygonIndex(layers["city:sidewalks"]) : null; // an empty layer is no layer
+    if (walks && layers["city:pavement"]?.length) walks.pave = polygonIndex(layers["city:pavement"].filter(f => f.p.part === "road"));
     const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
     const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
     const stops = features("mbta:stops").map(f => f.stop);
@@ -864,6 +865,12 @@ export function createLife(ctx) {
     const tx = p.dx * dir, ty = p.dy * dir;
     const side = sign => {
       if (!plan.walks) return e.width / 2;
+      const {pave} = plan.walks;
+      if (pave && pave.hit(p.x, p.y, 0)) {
+        let off = 4;
+        while (off < e.width / 2 + 6 && pave.hit(p.x + ty * sign * off, p.y - tx * sign * off, 0)) off += 0.5;
+        return Math.min(off, e.width / 2 + 2);
+      }
       for (let off = Math.max(5, e.width * 0.22); off <= e.width / 2 + 2; off += 1)
         if (plan.walks.hit(p.x + ty * sign * off, p.y - tx * sign * off, 0)) return off;
       return e.width / 2;

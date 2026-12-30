@@ -23,8 +23,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 // Plain names for the map layers in the legend, and the City layers this city does not publish.
-const LAYER_NAMES = {"water-line": "streams and rivers", "crossings-line": "crossings", "parks-rec": "parks", ponds: "ponds"};
-const EMPTY_LAYERS = new Set(["asphalt-paint", "open-space", "recreation", "mystic-river", "streams", "trails", "sidewalks", "walkways", "driveways", "parks-rec", "ponds", "bridges"]);
+const LAYER_NAMES = {"water-line": "streams and rivers", "crossings-line": "crossings", "parks-rec": "parks", ponds: "ponds",
+  "pavement-road": "pavement", "pavement-edge": "edge of the pavement", "pavement-rest": "streets outside the Town's outline", "pavement-verge": "grass beside the street"};
+const EMPTY_LAYERS = new Set(["asphalt-paint", "open-space", "recreation", "mystic-river", "streams", "trails", "walkways", "driveways", "parks-rec", "ponds", "bridges"]);
 
 export function createUI(ctx) {
   const {THREE, camera, state, data} = ctx;
@@ -530,7 +531,7 @@ export function createUI(ctx) {
       sw(st.building.wall, "building, measured or estimated height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
       sw("#a9aba4", "detected tree crown") +
       sw(color("osm:streets"), "street centreline", 1) +
-      sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1);
+      (city ? sw(color("city:sidewalks"), "sidewalk") + sw(color("city:pavement-edge"), "edge of the pavement", 1) : "") + sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1);
   }
 
   function credits() {
@@ -538,7 +539,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Street islands: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Pavement, sidewalks, crosswalks and street islands: Town of Belmont GIS, 2021", "Brick street islands: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Public trees: the Town of Belmont's public tree map, copied December 30, 2026",
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
@@ -566,7 +567,7 @@ export function createUI(ctx) {
     const st = ctx.style();
     const seen = new Map();
     for (const p of st.passes) {
-      if (p.source === "City" && !(state.city && data.manifest.city)) continue;
+      if ((p.source === "City" || p.source === "TOWN") && !(state.city && data.manifest.city)) continue;
       if (!seen.has(p.source)) seen.set(p.source, []);
       const name = p.layer.split(":")[1];
       if (EMPTY_LAYERS.has(name) && p.layer.startsWith("city:")) continue;
@@ -580,7 +581,7 @@ export function createUI(ctx) {
       rows.push(`<li><b>Bridges</b><span><i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
         `Bridge outline, drawn on the ground with a dark blue edge. The deck height is not mapped.</span></li>`);
     if (st.name === "illustrated")
-      rows.push(`<li><b>Street section *</b><span>Near you: asphalt on OpenStreetMap street centerlines, widened to a usual width for that kind of street, and OpenStreetMap sidewalk lines drawn 5 ft wide. Lane paint and kerbs are illustration.</span></li>`);
+      rows.push(`<li><b>Street section *</b><span>${state.city && data.manifest.city ? "Near you: the Town's outlines of its pavement, sidewalks and crosswalks. Outside them, streets from OpenStreetMap at a usual width. Lane paint, crosswalk bars, the height of a kerb and the grass beside a street are illustration." : "Near you: asphalt on OpenStreetMap street centerlines, widened to a usual width for that kind of street, and OpenStreetMap sidewalk lines drawn 5 ft wide. Lane paint and kerbs are illustration."}</span></li>`);
     for (const [k, v] of seen) rows.push(`<li><b>${SOURCES[k]}</b><span>${v.join("")}</span></li>`);
     rows.push(`<li><b>Map</b><span>The round map shows State building outlines and parcels, OpenStreetMap street centrelines and the town line. ` +
       `It is drawn from records only.</span></li>`);

@@ -1,6 +1,6 @@
 """Download the sources: python3 build/fetch.py <raw> [name ...]
 
-Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees. With none given, all of them run (about 120 MB).
+Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees, town-streets. With none given, all of them run (about 120 MB).
 osm uses the extract in build/saved unless you name it, which asks a public server for a new one.
 A file that is already there is kept, so delete it to refresh it.
 """
@@ -167,7 +167,25 @@ def trees():
     print("tree sites", n)
 
 
-JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json")}
+def town_streets():
+    """The Town's outlines of its pavement, sidewalks and crosswalks, from its online map. Shapes only."""
+    base, got = "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/", {}
+    for name in ("SIDEWALKS", "Pavement__Curb_to_Curb", "CROSSWALKS"):
+        rows = got[name] = []
+        while True:
+            ask = dict(where="1=1", outFields="OBJECTID", orderByFields="OBJECTID", outSR=2249, geometryPrecision=2, resultOffset=len(rows), resultRecordCount=200, f="json")
+            with urllib.request.urlopen(urllib.request.Request(f"{base}{name}/FeatureServer/1/query?" + urllib.parse.urlencode(ask), headers=AGENT), timeout=180) as r:
+                page = json.load(r)
+            if "features" not in page:
+                raise RuntimeError(f"{name}: {page}")
+            rows += [f["geometry"]["rings"] for f in page["features"]]
+            if not page.get("exceededTransferLimit"):
+                break
+        print(name, len(rows))
+    (RAW / "town-streets.json").write_text(json.dumps(got, separators=(",", ":")))
+
+
+JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json"), "town-streets": (town_streets, "town-streets.json")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or JOBS:

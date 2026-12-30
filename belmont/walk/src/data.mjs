@@ -97,7 +97,9 @@ export function createData(ctx) {
       tasks.push(...m.city.layers.map(async ref => {
         const features = (await getJSON(ref.path)).features;
         raw["city:" + ref.key] = features;
-        bucket(features, items, "city:" + ref.key);
+        // The Town's pavement is drawn by part, each its own layer (style.mjs).
+        if (ref.key === "pavement") for (const part of ["road", "edge", "rest", "verge"]) bucket(features.filter(f => f.p.part === part), items, "city:pavement-" + part);
+        else bucket(features, items, "city:" + ref.key);
       }));
       tasks.push(getJSON(m.city.heights.path).then(d => (heights = new Map(d.rows.map(([row, ft, src, was, wasSrc]) =>
         [row, {ft, source: d.sources[src], was: was || 0, wasSource: d.sources[wasSrc] || ""}])))));
@@ -108,6 +110,7 @@ export function createData(ctx) {
       }));
     }
     await Promise.all(tasks);
+    for (const f of [...raw["osm:streets"], ...raw["osm:sidewalks"]]) f.paved = !!raw["city:pavement"]; // drawn from the Town's outline instead
     Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, trees});
     data.treesMoved = standClear(raw, trees); // after bucket(), so Geometry mode marks the recorded places
     data.streets = streetSection(raw, trees);

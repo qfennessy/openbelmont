@@ -18,7 +18,7 @@ import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
 import {tileKey, tilesNear} from "./geo.mjs";
 import {cutRings} from "./bridge.mjs";
-import {cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
+import {convex, cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
 
 const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in viewer/walk-visibility.mjs
 // ft the water lies below the surrounding ground behind its stone bank (illustration). The lidar
@@ -114,6 +114,16 @@ export function createGround(ctx) {
   })();
   const v2 = r => r.map(p => new THREE.Vector2(p.x, p.y));
   const triangulate = (contour, holes) => THREE.ShapeUtils.triangulateShape(v2(contour), holes.map(v2));
+  const cutUp = new WeakMap();
+  const pavementTriangles = poly => {
+    let t = cutUp.get(poly);
+    if (!t) {
+      const pts = [];
+      for (let k = 0; k < poly[0].length; k += 2) pts.push({x: poly[0][k], y: poly[0][k + 1]});
+      cutUp.set(poly, (t = triangulate(pts, []).map(tri => [tri.flatMap(i => [pts[i].x, pts[i].y])])));
+    }
+    return t;
+  };
   const RES = {1: [256, 128], 2: [1024, 512], 3: [256, 128]};
 
   // Beyond the street section block the painted ground takes the block's own average tones (turf,
@@ -279,7 +289,8 @@ export function createGround(ctx) {
     const roads = s.fitRoads ? s.fitRoads(x, y, r) : s.roads;
     const pads = nearOf(s.paintPads || []);
     yield;
-    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris, ...cutRings(data.cuts)]);
+    // Lawns are cut back by convex shapes, so a piece of the Town's pavement is cut into triangles first.
+    const cutters = yield* cutterIndex([...roads.flatMap(p => convex(p[0]) ? [p] : pavementTriangles(p)), ...pads, ...wetTris, ...poolTris, ...cutRings(data.cuts)]);
     // A slightly lower continuous lawn closes the gaps between the mapped pieces and the yards. It is
     // laid in 100 ft squares cut back from the carriageway and the water: the terrain drape samples
     // the lawn and the road at different points, and over a crowned or sloping street the lawn would
@@ -367,6 +378,7 @@ export function createGround(ctx) {
     const greens = [0xffffff, 0xf1f6e4, 0xe6eed8, 0xfaf4e2, 0xdfe8d0, 0xf6f0dc].map(c => new THREE.Color(c));
     const yardTint = p => greens[(p[0][0] * 7 + p[0][1] * 13 >>> 0) % greens.length];
     yield* lay(yardCut.cut.map(c => c.poly), grass, 0.29, i => yardTint(yardCut.src[yardCut.cut[i].from]));
+    yield* lay(s.verge || [], grass, 0.28);
     yield* lay(lotCut.cut.map(c => c.poly), road, 0.3);
     yield* lay(lawnCut.cut.map(c => c.poly), grass, 0.31);
     yield* waterways();
@@ -374,8 +386,9 @@ export function createGround(ctx) {
     yield* lay(roads, road, 0);
     yield* lay(s.paintPads || [], road, 0);
     // The islands of a divided street, on top of its pavement: planted or paved in brick, in a granite kerb.
-    const isles = s.islands.map((p, i) => i), planted = isles.filter(i => s.islandKinds[i] !== "brick"), bricks = isles.filter(i => s.islandKinds[i] === "brick");
+    const isles = s.islands.map((p, i) => i), slabs = isles.filter(i => s.islandKinds[i] === "paved"), planted = isles.filter(i => s.islandKinds[i] === "planted"), bricks = isles.filter(i => s.islandKinds[i] === "brick");
     yield* lay(bricks.map(i => s.islands[i]), walk, 0.39, white, null, KIND.brick);
+    yield* lay(slabs.map(i => s.islands[i]), walk, 0.39, white, null, KIND.concrete);
     yield* lay(planted.map(i => s.islands[i]), grass, 0.41);
     near(s.islands, x, y, r, ([ring]) => curb(solid, [...ring, ring[0], ring[1]]));
     yield* lay(s.parking, road, 0.325);
