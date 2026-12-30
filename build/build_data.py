@@ -547,6 +547,9 @@ print("rail", len(rail), sorted(stations), "bus", sorted(bus), "stops", len(bsto
 # ---------- tree crowns ----------
 chm = np.load(SRC / "chm.npy").astype("f4") * 3.28084      # 3 ft cells, metres above ground
 X0, Y1, C = 728000 - ox, 2981000 - oy, 3.0
+# The satellite tree map lies about 30 ft too far west and 6 ft too far north all over Belmont. Moved back, 91% of the laser
+# survey's tree points of 2021 fall under its trees. As it came, 60% did.
+chm = np.roll(chm, (round(6 / C), round(30 / C)), axis=(0, 1))
 H, W = chm.shape
 from rasterio.features import rasterize  # noqa: E402
 from rasterio.transform import from_origin  # noqa: E402
