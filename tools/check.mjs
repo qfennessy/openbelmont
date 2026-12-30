@@ -143,6 +143,19 @@ for (const place of places) {
       if (Math.hypot(to[0] - FAR[0], to[1] - FAR[1]) > 1000 || Math.hypot(to[0] - from[0], to[1] - from[1]) < 5000) problems.push(`the city map went to ${to.map(Math.round)} for ${name}`);
       if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
     }
+    if (place === "town-hall") {
+      // Town Hall stands in a Town historic district: its card says so once, from the Town's map.
+      const text = () => page.evaluate(() => document.querySelector("#info").hidden ? "" : document.querySelector("#cardFacts")?.textContent || "");
+      let said = "";
+      for (const [u, v] of [[0.5, 0.42], [0.4, 0.45], [0.6, 0.45], [0.5, 0.3], [0.3, 0.5], [0.7, 0.5]]) {
+        await page.evaluate(([x, y]) => belmontWalk.pick(x, y), [width * u, height * v]);
+        await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 3000}).catch(() => 0);
+        if (/Town historic district/.test(said = await text())) break;
+      }
+      if (!/Town historic districtPleasant Street Historic District/.test(said) || !/Historic District Commission's approval/.test(said)) problems.push("Town Hall's card does not give its historic district");
+      if (/\(local\)|In a local historic district/.test(said)) problems.push("the card says the district twice");
+      await page.screenshot({path: join(options.out, `district-card-${options.size}.jpg`), type: "jpeg", quality: 80});
+    }
     if (place === "cushing-square") {
       // The years panel: 1920 leaves out newer buildings here and on the maps, a tap goes through them, and the close button brings them back.
       const state = () => page.evaluate(() => {

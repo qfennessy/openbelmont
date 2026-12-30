@@ -1,6 +1,6 @@
 """Download the sources: python3 build/fetch.py <raw> [name ...]
 
-Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees, town-streets, zoning. With none given, all of them run (about 120 MB).
+Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees, town-streets, zoning, historic-town. With none given, all of them run (about 120 MB).
 osm uses the extract in build/saved unless you name it, which asks a public server for a new one.
 A file that is already there is kept, so delete it to refresh it.
 """
@@ -194,7 +194,17 @@ def zoning():
     print({k: len(v) for k, v in doc.items()})
 
 
-JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json"), "town-streets": (town_streets, "town-streets.json"), "zoning": (zoning, "zoning.json")}
+def historic_town():
+    """The Town's local historic districts and its list of buildings under demolition delay. Another of its historic
+    layers holds owners, and the list names homes after families, so ask only for place, address and whether removed."""
+    town = "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/"
+    doc = dict(districts=layer(town + "Historic_District_Zones/FeatureServer/11", "1=1", "DistrictName"),
+               listed=layer(town + "Historic_Significant_Buildings_List/FeatureServer/0", "1=1", "StreetNum,StreetName,Demolished,Removed,LOC_ID"))
+    (RAW / "historic-town.json").write_text(json.dumps(doc, separators=(",", ":")))
+    print({k: len(v) for k, v in doc.items()})
+
+
+JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json"), "town-streets": (town_streets, "town-streets.json"), "zoning": (zoning, "zoning.json"), "historic-town": (historic_town, "historic-town.json")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or JOBS:
