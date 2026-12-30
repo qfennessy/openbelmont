@@ -98,6 +98,17 @@ for (const place of places) {
     await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    // The place bar names the street the walker is on, in full, and clear of the buttons above it.
+    const bar = await page.evaluate(() => {
+      const el = document.querySelector("#vicinity b"), box = document.querySelector("#placeBar").getBoundingClientRect(), next = document.querySelector("#nextPlace"), mv = belmontWalk.modules.movement, street = mv.street();
+      const above = Math.max(...[...document.querySelectorAll("header .card, #views>summary")].map(e => e.getBoundingClientRect()).filter(r => r.height && r.height < 60).map(r => r.bottom));
+      return {street, near: mv.away() > 60, place: document.querySelector("#vicinity small")?.textContent || "", text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
+    });
+    // A phone shortens the last words, such as "Street" to "St".
+    const short = {Street: "St", Avenue: "Ave", Road: "Rd", Square: "Sq", Parkway: "Pkwy", Boulevard: "Blvd", Drive: "Dr", Lane: "Ln", Place: "Pl", Terrace: "Ter", Court: "Ct"};
+    const wanted = (bar.near ? "Near " : "") + (width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street);
+    if (bar.street ? bar.text !== wanted : bar.place) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
+    if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
     if (place === "belmont-center") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
