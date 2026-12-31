@@ -4,7 +4,7 @@
 // Checks the place pages and the files for search engines and agents.
 // Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
 // fails on a page error, a missing file, or a request to another site.
-// The place `walks` checks the three guided walks, stop by stop.
+// The place `walks` checks the three guided walks, stop by stop, and `walks:waverley-square` only that one.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker.
 import {mkdir, readFile} from "node:fs/promises";
@@ -583,10 +583,11 @@ async function stationChecks(page, problems, name, illustrated) {
 
 // The guided walks (walks.mjs): each opens from its link, every stop stands on the map, outside every building, with a
 // card that shows its source and covers nothing else, and Next, Back and close work.
-async function walkChecks() {
+async function walkChecks(only) {
   const {walks} = JSON.parse(await readFile(new URL("../data/walk/walks.json", import.meta.url), "utf8"));
   if (walks.length !== 3 || walks.some(w => w.stops.length < 5 || w.stops.length > 8)) failed++, console.log("FAIL walks: there should be three, of 5 to 8 stops");
-  for (const walk of walks) {
+  if (only && !walks.some(w => w.key === only)) failed++, console.log("FAIL walks: there is no walk " + only);
+  for (const walk of walks.filter(w => !only || w.key === only)) {
     const {page, problems} = await open();
     try {
       await page.goto(`${origin}/walk/?walk=${walk.key}${options.mode === "geometry" ? "&mode=geometry" : ""}`);
@@ -681,8 +682,8 @@ async function walkChecks() {
   }
 }
 
-if (places.includes("walks")) await walkChecks();
-for (const place of places.filter(p => p !== "walks")) {
+for (const p of places) if (/^walks(:|$)/.test(p)) await walkChecks(p.slice(6));
+for (const place of places.filter(p => !/^walks(:|$)/.test(p))) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
@@ -796,11 +797,12 @@ for (const place of places.filter(p => p !== "walks")) {
           modules.movement.goTo(x, y, (Math.atan2(q.x - x, q.y - y) * 180 / Math.PI + 360) % 360);
           return q;
         });
-        await page.waitForTimeout(1500);
-        const spot = await page.evaluate(q => {
+        // Once the walker has turned to it, which takes many slow frames without a graphics card.
+        const spot = await page.waitForFunction(q => {
           const {ctx} = belmontWalk, v = new ctx.THREE.Vector3(q.x, ctx.data.terrain.surface(q.x, q.y) + 5, -q.y).project(ctx.camera);
-          return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
-        }, pole);
+          return Math.abs(v.x) < 0.1 && v.z < 1 && [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+        }, pole, {timeout: 15000 * SLOW}).then(h => h.jsonValue()).catch(() => [0, 0]);
+        await page.waitForTimeout(500);
         await page.mouse.click(...spot);
         await page.waitForFunction(() => /^\W*Trapelo Rd at Church St/.test(document.querySelector("#info").innerText), null, {timeout: 5000 * SLOW}).catch(async () => problems.push("a tap on a bus stop's pole does not open its card: " + spot + " " + (await page.locator("#info").innerText()).slice(0, 120)));
         await page.screenshot({path: join(options.out, `stop-${options.size}.jpg`), type: "jpeg", quality: 80});

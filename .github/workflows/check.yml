@@ -46,7 +46,9 @@ jobs:
           - {name: "phone, Center", args: "--size 390x844 belmont-center"}
           - {name: "phone, Cushing Square", args: "--size 390x844 cushing-square"}
           - {name: "records only", args: "--mode geometry belmont-center cushing-square"}
-          - {name: "guided walks", args: "walks"}
+          - {name: "guided walk, Center", args: "walks:belmont-center"}
+          - {name: "guided walk, trees", args: "walks:trees-and-water"}
+          - {name: "guided walk, Waverley", args: "walks:waverley-square"}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
