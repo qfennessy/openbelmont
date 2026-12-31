@@ -28,7 +28,7 @@ mkdirSync(walk, {recursive: true});
 writeFileSync(resolve(walk, "app.js"), result.outputFiles[0].text);
 for (const [from, to] of [["belmont/walk/walk.css", "walk.css"], ["data", "data"], ["LICENSE", "LICENSE.txt"]])
   cpSync(resolve(root, from), resolve(walk, to), {recursive: true});
-for (const f of ["evsedan24", "suv90", "fastback24"]) cpSync(resolve(root, `tour/traffic/${f}.glb`), resolve(walk, `tour/traffic/${f}.glb`));
+cpSync(resolve(root, "belmont/cars"), resolve(walk, "cars"), {recursive: true, filter: f => !f.endsWith(".md")});
 cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true, filter: f => !f.endsWith(".py")});
 // Smaller copies of what the first view loads most of (pack.mjs). Only ground, outlines and lines: the same numbers.
 const manifest = JSON.parse(read("data/walk/manifest.json"));
