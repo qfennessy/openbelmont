@@ -153,7 +153,7 @@ export function styleNote(look) {
  * is not copied or published. The wall also covers the garage.
  */
 export const GIVEN = {
-  "34 Palfrey Rd": {finish: "boards", kind: "wood", wall: "#cfd2d6", trim: "#f4f3ef", stone: "#f4f3ef", accent: "#7a2f27", door: "#f1f0ec", group: "one", panes: [[1, 1], [1, 1]], roofTint: [0.33, 0.33, 0.35]},
+  "34 Palfrey Rd": {finish: "boards", kind: "wood", wall: "#cfd2d6", trim: "#f4f3ef", stone: "#f4f3ef", accent: "#7a2f27", door: "#8e2b2f", group: "one", panes: [[1, 1], [1, 1]], roofTint: [0.33, 0.33, 0.35]},
 };
 
 /**
