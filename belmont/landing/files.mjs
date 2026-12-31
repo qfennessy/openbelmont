@@ -5,7 +5,7 @@ import {cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} f
 import {resolve} from "node:path";
 import {unproject} from "../walk/src/vehicles.mjs";
 
-const EDITED = "2026-12-30"; // the last change to the words on these pages, for the site map
+const EDITED = "2026-12-31"; // the last change to the words on these pages, for the site map
 const NEAR = 500; // ft: a place page describes what is this close
 const REPO = "https://github.com/qfennessy/openbelmont";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
@@ -23,6 +23,7 @@ const DATA = [
   ["walk/heights.json", "Building heights", "USGS lidar of 2021, else Overture Maps and " + OSM, "https://www.usgs.gov/3d-elevation-program", ODBL, "Measured rows are public domain. The others are ODbL 1.0", "rows: building, height in feet above its ground, source, then for a measured row the height it replaced and its source"],
   ["walk/levels.json", "Roof levels of large buildings", "USGS lidar of 2021", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "Roof heights in feet above sea level (NAVD88). Outlines in tenths of a foot from the origin"],
   ["walk/roofs/", "The shape of each roof, as the flat faces it is made of", "USGS lidar of 2021", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "shapes: building, its highest point in feet above the ground, a first corner, then corners and faces. A face is at c + a*dx + b*dy: c in tenths of a foot above sea level (NAVD88), a and b in thousandths. flat: buildings with one flat roof"],
+  ["walk/roof-colors.json", "The color of each roof as seen in the State's aerial pictures of spring 2025", "MassGIS", "https://www.arcgis.com/home/item.html?id=a3bbd504c80746ac9aedc7b5ca4e0d00", null, "No restrictions, says the picture's own page", "rows: building, color of its pitched roof, color of its flat roof, as rrggbb or empty. usual: the middle color of all of each kind"],
   ["walk/bridges.json", "Where the railway meets a street: bridges, cuttings and the level crossing", "USGS lidar of 2021, and " + OSM, "https://www.usgs.gov/3d-elevation-program", ODBL, "Measurements are public domain. Outlines, crossing and clearance are ODbL 1.0", "Feet from the origin. Heights in feet above sea level (NAVD88)"],
   ["walk/rail-bed.json", "The railway’s own bed and banks between its bridges and cuttings", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "A cross section every 20 ft. Feet from the origin. Heights in feet above sea level (NAVD88)"],
   ["walk/stations.json", "Platforms, stairs, ramps and benches of the two commuter rail stations", OSM + ", and USGS lidar of 2021 for heights", OSM_PAGE, ODBL, "ODbL 1.0. Heights are public domain", "Feet from the origin. Heights in feet above sea level (NAVD88)"],

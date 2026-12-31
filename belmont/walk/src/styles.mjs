@@ -69,6 +69,36 @@ const INVENTORY = [[/English|French Eclectic|Tudor/, "english"], [/Spanish|Missi
   [/Italianate|Second Empire|Gothic|Octagon/, "victorian"], [/Greek|Federal|Georgian|First Period/, "early"], [/^Cape/, "cape"], [/Colonial|Classical|Traditional/, "colonial"],
   [/International|Contemporary|Modern/, "modern"], [/Ranch|Suburban/, "ranch"], [/Triple/, "twofamily"]];
 
+// ---------- roof colors, seen from the air ----------
+
+const USUAL = {pitched: [0.45, 0.44, 0.44], flat: [0.73, 0.73, 0.73]}; // the paint of a roof of the usual color
+const linear = hex => [1, 3, 5].map(k => parseInt(("#" + hex).slice(k, k + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+
+/** A word for a color in the aerial pictures. The usual roof is gray there, so a tint is told against it. */
+export function roofWord(hex) {
+  const [r, g, b] = [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16)), light = 0.3 * r + 0.59 * g + 0.11 * b, tint = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(light, 1);
+  const shade = light > 215 ? "white" : light > 165 ? "light gray" : light > 125 ? "gray" : "dark gray";
+  if (tint < 0.16) return shade;
+  if (g >= r && g >= b) return "green";
+  if (b > r) return tint < 0.24 ? "blue-gray" : "blue";
+  return r - g > 0.24 * light ? "red-brown" : light > 150 ? "tan" : "brown";
+}
+
+/**
+ * Building -> {look, color}, from data/walk/roof-colors.json. A picture has its own light, so a color is taken against
+ * the usual roof in the same pictures: a roof twice as light as that is drawn twice as light as the usual paint.
+ */
+export function roofPaint({usual, rows}) {
+  const paint = (hex, k) => {
+    const c = linear(hex), u = linear(usual[k]), of = k ? USUAL.flat : USUAL.pitched;
+    return of.map((v, i) => Math.min(1.15, Math.max(0.1, v * c[i] / u[i])));
+  };
+  return new Map(rows.map(([row, pitched, flat]) => [row, {
+    look: {...(pitched && {roofTint: paint(pitched, 0)}), ...(flat && {flatTint: paint(flat, 1)})},
+    color: [...new Set([pitched, flat].filter(Boolean).map(roofWord))].join(" and "),
+  }]));
+}
+
 /** A number from 0 to 1 out of bits of a seed. */
 const share = (seed, shift) => ((Math.imul(seed ^ (shift * 0x9e3779b1), 0x85ebca6b) >>> 8) % 4096) / 4096;
 function weigh(table, u) {
