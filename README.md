@@ -28,7 +28,10 @@ node tools/check.mjs                  # landing page, place pages, Belmont Cente
 node tools/check.mjs --size 390x844   # the same on a phone
 node tools/snap.mjs                   # the photo app
 node tools/floors.mjs                 # every shopfront and window against the ground
+node tools/data.mjs                   # no private details in the data, and terms for every layer
 ```
+
+GitHub runs all of these on every pull request and after every merge (`.github/workflows/check.yml`). `SLOW=4` makes the browser check wait four times as long, for a busy computer.
 
 `node tools/pictures.mjs` retakes the landing page's pictures. Add names to retake only some.
 
