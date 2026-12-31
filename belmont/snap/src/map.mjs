@@ -1,9 +1,11 @@
 // The small map on which a person confirms what is in the picture. The way the phone faced is up.
 // createMap(canvas, tapped) -> {show({town, x, y, heading, choices, done}), choose(building or null, pin), zoom(by)}
+import {houseNumber, labelSpot} from "./place.mjs";
+
 const SCALE = 1.5, MIN = 0.3, MAX = 6; // pixels to a foot
 
 export function createMap(canvas, tapped) {
-  let s = null, k = SCALE, cx = 0, cy = 0, turn = 0, chosen = null, pin = null;
+  let s = null, k = SCALE, cx = 0, cy = 0, turn = 0, chosen = null, pin = null, numbers = [];
   const size = () => [canvas.clientWidth, canvas.clientHeight];
   const foot = () => size()[1] * 0.62; // the phone's own spot is below the middle: what it faces matters more
   const to = (x, y) => {
@@ -35,8 +37,10 @@ export function createMap(canvas, tapped) {
     o.lineWidth = Math.max(3, 26 * k);
     const streets = s.town.streets.filter(t => near(t.line));
     for (const t of streets) o.beginPath(), path(t.line), o.stroke();
+    const shown = [];
     for (const b of s.town.buildings) {
       if (b.box[0] > cx + reach || b.box[2] < cx - reach || b.box[1] > cy + reach || b.box[3] < cy - reach) continue;
+      shown.push(b);
       o.beginPath();
       b.rings.forEach(path);
       o.fillStyle = b === chosen ? "#97402b" : s.done.has(b.row) ? "#7fb0a4" : "#bcc6cc";
@@ -82,6 +86,34 @@ export function createMap(canvas, tapped) {
       o.strokeStyle = "#fff";
       o.lineWidth = 3;
       o.stroke();
+    }
+    // Street numbers, the likeliest buildings first. One is left out where it would not fit or would cover another
+    // label, the phone's dot, the north arrow or the zoom buttons. Zooming in brings it back.
+    const box = (x, y, across, high) => [x - across / 2, y - high / 2, x + across / 2, y + high / 2];
+    const taken = [box(26, 28, 52, 56), [w - 64, 0, w, 126]];
+    if (s.here) taken.push(box(...to(s.x, s.y), 22, 22));
+    o.font = "600 13px -apple-system,sans-serif";
+    for (const [name, p] of named) {
+      const long = o.measureText(name).width, c = Math.abs(Math.cos(p.a)), n = Math.abs(Math.sin(p.a));
+      taken.push(box(p.x, p.y, long * c + 14 * n, long * n + 14 * c));
+    }
+    numbers = [];
+    const rank = b => b === chosen ? -1 : (s.choices.indexOf(b) + 99) % 99;
+    for (const b of shown.sort((p, q) => rank(p) - rank(q))) {
+      const text = houseNumber(b), likely = b === chosen || s.choices.includes(b);
+      if (!text) continue;
+      const font = `${likely ? "800 16px" : "600 13px"} -apple-system,sans-serif`;
+      o.font = font;
+      const mine = (x, y) => box(x, y, o.measureText(text).width + 6, likely ? 20 : 16);
+      const free = (x, y) => {
+        const m = mine(x, y);
+        return m[0] >= 0 && m[2] <= w && !taken.some(t => m[0] < t[2] && m[2] > t[0] && m[1] < t[3] && m[3] > t[1]);
+      };
+      const spot = labelSpot(b.rings.map(g => g.flatMap((_, i) => i % 2 ? [] : to(g[i], g[i + 1]))), [0, 0, w, h], free);
+      if (!spot || spot[2] < (likely ? 5 : 8)) continue;
+      taken.push(mine(...spot));
+      numbers.push({text, row: b.row, x: spot[0], y: spot[1]});
+      label(text, spot[0], spot[1], 0, font);
     }
     if (pin) {
       const [x, y] = to(...pin);
@@ -155,5 +187,6 @@ export function createMap(canvas, tapped) {
     },
     zoom,
     toScreen: to,
+    numbers: () => numbers, // for tools/snap.mjs
   };
 }

@@ -3,6 +3,17 @@
 // The guess is only a start: a phone can be 30 ft or more out, so the person always confirms it.
 
 export const DECLINATION = -14; // degrees: a compass in Belmont points about 14 degrees west of true north (2026)
+
+/**
+ * How far to turn an iPhone's compass, in degrees, to get the way its camera faces. The compass follows the top edge
+ * of the phone, so with the phone held sideways it is a quarter turn off. `beta` and `gamma` are the tilts that come
+ * with it, and x and y are how far the phone's right and top edges point at the sky.
+ */
+export function sideways(beta, gamma) {
+  const r = Math.PI / 180, x = -Math.cos(beta * r) * Math.sin(gamma * r), y = Math.sin(beta * r);
+  return Math.abs(x) < 0.35 || Math.abs(x) < Math.abs(y) ? 0 : x > 0 ? 90 : -90;
+}
+
 const REACH = 400, SHED = 150; // ft to look, and sq ft under which a building is never guessed
 
 export function inside(x, y, rings) {
@@ -89,17 +100,38 @@ export function readTown(json) {
   };
   return {
     snapshot: json.snapshot,
-    buildings: json.buildings.map(([row, record, address, shops, g]) => {
+    buildings: json.buildings.map(([row, record, address, shops, g, second]) => {
       const rings = g.map(line), all = rings.flat(), xs = all.filter((_, i) => i % 2 === 0), ys = all.filter((_, i) => i % 2);
-      return {row, record, address, shops, rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]};
+      return {row, record, address, shops, second: !!second, rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]};
     }),
     streets: json.streets.map(([name, g]) => ({name, line: line(g)})),
     parks: json.parks.map(([name, g]) => ({name, line: line(g)})),
   };
 }
 
+/** A building's street number, or "": only the main building on a lot has one, so a garage does not repeat the house's. */
+export const houseNumber = b => b.second ? "" : /^\d[^\s;]*/.exec(b.address)?.[0] || "";
+
+/**
+ * The best place inside a building for a label, as [x, y, room], where room is how far the walls are. Only the part
+ * inside the frame [left, top, right, bottom] counts, so a long building is labeled where it shows, and
+ * only where `free(x, y)` says that nothing is in the way. Null if there is no such place.
+ */
+export function labelSpot(rings, [left, top, right, bottom], free) {
+  const all = rings.flat(), xs = all.filter((_, i) => i % 2 === 0), ys = all.filter((_, i) => i % 2), N = 9;
+  const x0 = Math.max(left, Math.min(...xs)), x1 = Math.min(right, Math.max(...xs)), y0 = Math.max(top, Math.min(...ys)), y1 = Math.min(bottom, Math.max(...ys));
+  let best = null;
+  if (x0 < x1 && y0 < y1) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = x0 + (x1 - x0) * (i + 0.5) / N, y = y0 + (y1 - y0) * (j + 0.5) / N;
+    if (!inside(x, y, rings) || !free(x, y)) continue;
+    const room = Math.min(x - left, right - x, y - top, bottom - y, ...rings.map(r => nearest(x, y, r)[0]));
+    if (!best || room > best[2]) best = [x, y, room];
+  }
+  return best;
+}
+
 /** What to call a building: its address, then its shops, or how many when there are more than two. */
 export function title(b) {
   const shops = b.shops.length > 2 ? b.shops.length + " shops" : b.shops.map(s => s[0]).join(", ");
-  return [b.address || (shops ? "" : "Building with no address"), shops].filter(Boolean).join(": ");
+  return [(b.address && b.address + (b.second ? ", garage or other building" : "")) || (shops ? "" : "Building with no address"), shops].filter(Boolean).join(": ");
 }

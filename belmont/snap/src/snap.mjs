@@ -4,7 +4,7 @@
 // Safari takes the location out of a picture taken through a web page, so the page reads the phone's place and compass
 // itself, at the press of the button.
 import {project, unproject} from "../../walk/src/vehicles.mjs";
-import {DECLINATION, faced, inside, likely, readTown, shopsFrom, title} from "./place.mjs";
+import {DECLINATION, faced, inside, likely, readTown, shopsFrom, sideways, title} from "./place.mjs";
 import {createMap} from "./map.mjs";
 import {cards, file, remove, save, update} from "./store.mjs";
 import {zip} from "./zip.mjs";
@@ -14,6 +14,7 @@ const BATCH = 40; // photos in one .zip: a phone runs short of memory with many 
 const STALE = 60000; // ms: a place older than this is not where the person stands now
 const CENTER = [805, 918]; // Belmont Center, when the phone's place is not known
 const VIEWS = {front: "Straight on", corner: "Corner", detail: "Close-up", wide: "Wide view"};
+const FULL = "Not saved: the phone is out of space for this app. Send your photos to the computer and delete them here, then try again.";
 const phone = {fix: null, compass: null};
 let town = null, list = [], draft = null, ready = null;
 
@@ -36,7 +37,7 @@ async function start() {
       addEventListener("deviceorientation", e => {
         if (!Number.isFinite(e.webkitCompassHeading)) return;
         const first = phone.compass === null;
-        phone.compass = (e.webkitCompassHeading + DECLINATION + 360) % 360;
+        phone.compass = (e.webkitCompassHeading + sideways(e.beta, e.gamma) + DECLINATION + 360) % 360;
         if (first) status();
       });
   } catch { /* no compass: the guess is the nearest building */ }
@@ -79,27 +80,58 @@ $("#camera").onchange = async e => {
   const picture = e.target.files[0];
   if (!picture) return;
   try {
-    const {fix, heading} = pressed, [x, y] = fix ? project(fix.lon, fix.lat) : CENTER, b = town.bounds;
-    const here = !!fix && x > b[0] && x < b[2] && y > b[1] && y < b[3], at = here ? [x, y] : CENTER;
-    draft = {id: `${Date.now()}`, bytes: await picture.arrayBuffer(), type: picture.type, thumb: await small(picture), taken: new Date().toISOString(), fix, heading, building: null, pin: null, spot: null};
-    const choices = here ? likely(town, ...at, heading) : [];
-    $("#thumb").src = draft.thumb;
-    $("#note").value = $("#what").value = "";
-    document.querySelector("[name=view][value=front]").checked = true;
-    screen("confirm");
-    $("#ask").textContent = choices.length ? "Is this the right building?" : "Which building is this?";
-    $("#help").textContent = here ? "If not, choose another below or press it on the map. For a bench, sign or tree, press its spot on the ground."
-      : (fix ? "You are outside Belmont, so the map starts at Belmont Center. " : "Your location wasn't found, so the map starts at Belmont Center. ") + "Move the map and press the building.";
-    map.show({town, x: at[0], y: at[1], here, heading: here ? heading : null, choices, done: new Set(list.map(c => c.building?.row))});
-    Object.assign(draft, {choices, from: at, facing: here ? heading : null});
-    choose(choices[0] || null);
-    $("#ask").focus();
+    const photo = {id: `${Date.now()}`, bytes: await picture.arrayBuffer(), type: picture.type, thumb: await small(picture), taken: new Date().toISOString(), ...pressed};
+    if ($("#burst").checked) await keep(photo);
+    else ask(photo);
   } catch (err) {
     draft = null;
     screen("home");
-    say(`That picture could not be opened (${err.message || err.name}). Please take it again.`);
+    say(err?.name === "QuotaExceededError" ? FULL : `That picture could not be kept (${err.message || err.name}). Please take it again.`);
   }
 };
+
+// Keeps a photo with where the phone was and which way it faced, to be sorted later.
+async function keep({bytes, ...photo}) {
+  await save({...photo, sent: false, unsorted: true}, bytes);
+  draft = null;
+  screen("home");
+  await refresh();
+  say("Saved on this phone, to sort later.");
+  $("#take").focus();
+}
+
+// Asks what a photo shows: one just taken, which still has its bytes, or one kept to be sorted.
+function ask(photo) {
+  const {fix, heading} = photo, [x, y] = fix ? project(fix.lon, fix.lat) : CENTER, b = town.bounds;
+  const here = !!fix && x > b[0] && x < b[2] && y > b[1] && y < b[3], at = here ? [x, y] : CENTER;
+  draft = {...photo, building: null, pin: null, spot: null};
+  const choices = here ? likely(town, ...at, heading) : [], left = list.filter(c => c.unsorted).length;
+  $("#thumb").src = draft.thumb;
+  $("#thumb").alt = photo.bytes ? "The photo you just took" : "The photo to sort";
+  $("#left").textContent = photo.bytes ? "" : `${plural(left, "photo")} to sort`;
+  $("#note").value = $("#what").value = "";
+  document.querySelector("[name=view][value=front]").checked = true;
+  screen("confirm");
+  $("#ask").textContent = choices.length ? "Is this the right building?" : "Which building is this?";
+  $("#help").textContent = here ? "If not, press the right number on the map, or choose another below. For a bench, sign or tree, press its spot on the ground."
+    : (fix ? "You are outside Belmont, so the map starts at Belmont Center. " : "Your location wasn't found, so the map starts at Belmont Center. ") + "Move the map and press the building.";
+  map.show({town, x: at[0], y: at[1], here, heading: here ? heading : null, choices, done: new Set(list.map(c => c.building?.row))});
+  Object.assign(draft, {choices, from: at, facing: here ? heading : null});
+  choose(choices[0] || null);
+  $("#ask").focus();
+}
+
+// The next photo to sort, the oldest first, or the first screen when none is left.
+async function next(done) {
+  draft = null;
+  await refresh();
+  const photo = list.findLast(c => c.unsorted);
+  if (photo) return ask(photo);
+  screen("home");
+  say(done);
+  $("#take").focus();
+}
+$("#sort").onclick = () => next("");
 
 // ---------- confirming the place ----------
 
@@ -143,19 +175,34 @@ $("#save").onclick = async () => {
   };
   $("#save").disabled = true;
   try {
-    await save(card, d.bytes);
+    await (d.bytes ? save(card, d.bytes) : update([card]));
   } catch (err) {
     $("#save").disabled = false;
-    return void ($("#help").textContent = err?.name === "QuotaExceededError" ? "Not saved: the phone is out of space for this app. Send your photos to the computer and delete them here, then try again." : `Not saved (${err?.message || "unknown error"}). Please try again.`);
+    return void ($("#help").textContent = err?.name === "QuotaExceededError" ? FULL : `Not saved (${err?.message || "unknown error"}). Please try again.`);
   }
+  if (!d.bytes) return next("All sorted.");
   draft = null;
   screen("home");
   await refresh();
   say("Saved on this phone.");
   $("#take").focus();
 };
-$("#drop").onclick = () => {
+$("#later").onclick = async () => {
+  try {
+    if (draft.bytes) return await keep(draft);
+  } catch (err) {
+    return void ($("#help").textContent = err?.name === "QuotaExceededError" ? FULL : `Not saved (${err?.message || "unknown error"}). Please try again.`);
+  }
+  draft = null;
+  screen("home");
+  $("#take").focus();
+};
+$("#drop").onclick = async () => {
   if (!confirm("Throw this photo away?")) return;
+  if (!draft.bytes) {
+    await remove([draft.id]);
+    return next("Thrown away.");
+  }
   draft = null;
   screen("home");
   $("#take").focus();
@@ -163,14 +210,17 @@ $("#drop").onclick = () => {
 
 // ---------- the list, and sending it ----------
 
-const cardTitle = c => c.building ? c.building.shop || c.building.address || "Building with no address" : c.thing;
+const cardTitle = c => c.unsorted ? "Not sorted yet" : c.building ? c.building.shop || c.building.address || "Building with no address" : c.thing;
 
 async function refresh() {
   list = (await cards()).sort((a, b) => b.id - a.id);
-  const fresh = list.filter(c => !c.sent), sent = list.length - fresh.length;
+  const fresh = list.filter(c => !c.sent && !c.unsorted), sent = list.filter(c => c.sent).length, unsorted = list.filter(c => c.unsorted).length;
   ready = null;
   $("#count").textContent = list.length ? `${plural(list.length, "photo")} on this phone` : "No photos yet";
   $("#empty").hidden = !!list.length;
+  $("#sort").hidden = !unsorted;
+  $("#sort").textContent = `Sort ${plural(unsorted, "photo")}`;
+  $("#sort").disabled = !town;
   $("#pack").hidden = !fresh.length;
   $("#pack").disabled = false;
   $("#pack").textContent = fresh.length > BATCH ? `Get the first ${BATCH} ready to send` : `Get ${plural(fresh.length, "photo")} ready to send`;
@@ -202,7 +252,7 @@ $("#pack").onclick = async () => {
   $("#pack").disabled = true;
   say("Getting your photos ready…");
   try {
-    const batch = list.filter(c => !c.sent).reverse().slice(0, BATCH), now = new Date(), two = v => String(v).padStart(2, "0");
+    const batch = list.filter(c => !c.sent && !c.unsorted).reverse().slice(0, BATCH), now = new Date(), two = v => String(v).padStart(2, "0");
     const folder = `belmont-photos-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`, files = [], about = [];
     for (const [i, c] of batch.entries()) {
       const {thumb, sent, id, type, ...facts} = c, ext = {"image/png": "png", "image/heic": "heic", "image/heif": "heic", "image/webp": "webp"}[type] || "jpg";
@@ -263,6 +313,8 @@ function screen(name) {
   scrollTo(0, 0);
 }
 $("#start").onclick = start;
+$("#burst").checked = localStorage.getItem("sort-later") === "yes";
+$("#burst").onchange = e => localStorage.setItem("sort-later", e.target.checked ? "yes" : "no");
 
 async function open() {
   try {
@@ -273,7 +325,7 @@ async function open() {
     town = readTown(await r.json());
     const boxes = town.buildings.map(b => b.box), edge = (i, f) => boxes.reduce((a, b) => f(a, b[i]), boxes[0][i]);
     town.bounds = [edge(0, Math.min) - 500, edge(1, Math.min) - 500, edge(2, Math.max) + 500, edge(3, Math.max) + 500];
-    $("#take").disabled = false;
+    $("#take").disabled = $("#sort").disabled = false;
     $("#take").textContent = "Take a photo";
   } catch (err) {
     $("#take").textContent = "Not ready";
