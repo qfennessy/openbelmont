@@ -149,10 +149,10 @@ async function keyboardChecks(page, problems) {
   await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000})
     .catch(() => problems.push("the search results are not told to a screen reader"));
   await page.keyboard.press("Escape");
-  // Said once after a move, politely.
-  await page.evaluate(() => belmontWalk.goTo(597.5, -4858.7, 0));
-  await page.waitForFunction(() => /Cushing Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000})
-    .catch(() => problems.push("a move to Cushing Square is not announced"));
+  // Said once after a move, politely. To Waverley Square, where no earlier check leaves the walker.
+  await page.evaluate(() => belmontWalk.goTo(-2544.4, -2738.5, 0));
+  await page.waitForFunction(() => /Waverley Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000})
+    .catch(() => problems.push("a move to Waverley Square is not announced"));
   // Letter keys off: M opens no map and W walks nowhere.
   await page.evaluate(() => document.querySelector("#letters").click());
   await page.locator("#scene").focus();
