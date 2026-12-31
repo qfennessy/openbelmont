@@ -11,6 +11,7 @@
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
 import {roofTable} from "./roofs.mjs";
+import {packed, unpack} from "./pack.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {standClear, streetSection} from "./streets.mjs";
@@ -22,6 +23,9 @@ async function getJSON(path) {
   if (!res.ok) throw new Error(path + " " + res.status);
   return res.json();
 }
+
+// The smaller copy of a data file (pack.mjs), with its numbers put back.
+const getPacked = (kind, path) => getJSON(packed(path)).then(d => unpack(kind, d));
 
 /**
  * The terrain in the shape viewer/terrain.js drapes against: {enabled, data.grid.west/north,
@@ -58,7 +62,7 @@ export function createData(ctx) {
   data.load = async () => {
     data.manifest = await getJSON("data/walk/manifest.json");
     const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
-    data.terrain = terrain(await getJSON(layers.terrain.path));
+    data.terrain = terrain(await getPacked("terrain", layers.terrain.path));
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     return data;
   };
@@ -68,7 +72,7 @@ export function createData(ctx) {
     const items = new Map(), raw = {};
     let boundary = null, stations = [], heights = null, levels = null, trees = [];
     const tasks = m.osm.layers.map(async ref => {
-      const d = await getJSON(ref.path);
+      const d = await getPacked("features", ref.path);
       if (ref.key === "boundary") return void (boundary = d.features.flatMap(f => f.g));
       raw["osm:" + ref.key] = d.features;
       const lines = d.features.filter(f => f.kind === "line" && (ref.key === "water" || ref.key === "crossings"));
@@ -100,7 +104,7 @@ export function createData(ctx) {
     tasks.push(getJSON("data/walk/islands.json").then(d => bucket((raw["state:islands"] = d.features), items, "state:islands")));
     if (city && m.city) {
       tasks.push(...m.city.layers.map(async ref => {
-        const features = (await getJSON(ref.path)).features;
+        const features = (await getPacked("features", ref.path)).features;
         raw["city:" + ref.key] = features;
         // The Town's pavement is drawn by part, each its own layer (style.mjs).
         if (ref.key === "pavement") for (const part of ["road", "edge", "rest", "verge"]) bucket(features.filter(f => f.p.part === part), items, "city:pavement-" + part);
@@ -127,7 +131,7 @@ export function createData(ctx) {
     if (data.tiles.has(key)) return data.tiles.get(key);
     const entry = data.manifest.tiles.find(t => tileKey(...t.tile) === key);
     // The measured roofs of a file of tiles come with it.
-    const load = file => Promise.all([getJSON("data/walk/" + file), getJSON("data/walk/" + file.replace("tiles/", "roofs/"))]).then(([pack, roofs]) => {
+    const load = file => Promise.all([getPacked("tiles", "data/walk/" + file), getJSON("data/walk/" + file.replace("tiles/", "roofs/"))]).then(([pack, roofs]) => {
       for (const [row, r] of roofTable(roofs)) data.roofs.set(row, r);
       return pack;
     });

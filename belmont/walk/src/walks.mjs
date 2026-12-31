@@ -204,7 +204,7 @@ export function createWalks(ctx) {
     });
     // The walks, in the Places menu above the places.
     const list = Object.assign(document.createElement("div"), {id: "walkList"});
-    list.innerHTML = `<h3>Guided walks</h3>`;
+    list.innerHTML = `<h2>Guided walks</h2>`;
     for (const w of WALKS.walks) {
       const b = Object.assign(document.createElement("button"), {type: "button", textContent: w.title});
       b.dataset.walk = w.key;

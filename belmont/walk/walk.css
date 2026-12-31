@@ -13,6 +13,8 @@ button:hover,a:hover,summary:hover{background:#dceae3}
 button.on,.pine{background:var(--pine);color:#fff}
 button.on:hover,.pine:hover{background:var(--ink)}
 :focus-visible{outline:3px solid var(--pine);outline-offset:1px}
+/* Read by a screen reader, not shown (access.mjs). */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button:active{transform:translateY(1px)}
 [hidden]{display:none!important}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
@@ -24,17 +26,17 @@ button:active{transform:translateY(1px)}
 /* header: search, places, drawing toggle, display */
 .bar{position:fixed;left:20px;right:20px;top:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;z-index:6}
 .bar>*{pointer-events:auto}
-#searchbox{width:min(380px,36vw);min-width:170px;position:relative}
+#searchbox{width:min(380px,36vw);min-width:170px;position:relative;z-index:3}
 #searchbox .back{border-right:1px solid var(--edge);border-radius:9px 0 0 9px;padding:10px;color:var(--pine)}
 #search{min-width:0;flex:1;padding:10px 6px 10px 10px;border:0;background:none;font-size:15px;font-weight:650;outline:none}
 #search{text-overflow:ellipsis}
-#search::placeholder{color:#62817a;font-weight:600}
+#search::placeholder{color:var(--quiet);font-weight:600}
 #results{position:absolute;left:0;right:0;top:calc(100% + 8px);background:var(--paper);box-shadow:var(--shade);border-radius:12px;max-height:52vh;overflow:auto}
 #results:empty{display:none}
 #results button{width:100%;justify-content:space-between;text-align:left;white-space:normal;border-bottom:1px solid #e1e9e4;border-radius:0}
 #results button[aria-selected=true]{background:#dceae3}
-#results small{color:#62817a;font-weight:600;flex:none}
-#results p{padding:11px 14px;color:#62817a;font-weight:600}
+#results small{color:var(--quiet);font-weight:600;flex:none}
+#results p{padding:11px 14px;color:var(--quiet);font-weight:600}
 #views{position:relative;margin-right:auto}
 #views>summary{background:var(--ink);color:#fff;height:50px;padding:0 15px;border-radius:14px;box-shadow:var(--shade)}
 #views>summary:hover,#views[open]>summary{background:#33476a}
@@ -75,7 +77,7 @@ body[data-mode=geometry] #lightBar{display:none}
 #displayPanel label{display:flex;gap:8px;align-items:center;padding:6px 2px;cursor:pointer;font-weight:550}
 #displayPanel input[type=checkbox]{width:17px;height:17px;accent-color:var(--pine);margin:0}
 #displaySwitches{display:grid;gap:4px}
-#displayPanel h3{margin:6px 2px 0;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#52716b}
+#displayPanel h2{margin:6px 2px 0;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#47625d}
 #displaySwitches:empty{display:none}
 #illustration{background:#fff1da;border:1px solid #c4521f40;padding:8px 10px;border-radius:10px;font-size:12.5px}
 .legend summary{padding:8px 2px;justify-content:flex-start;font-size:13px}
@@ -84,26 +86,26 @@ body[data-mode=geometry] #lightBar{display:none}
 .legend li{margin:5px 0}.legend li b{display:block;font-size:12px}
 .legend li span{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1px solid #0002}
-.legend .note{font-size:12px;color:var(--rust)}
+.legend .note{font-size:12px;color:#9c3f17}
 .legend p a,#info a{display:inline;padding:0;color:var(--pine);white-space:normal;text-decoration:underline;text-underline-offset:2px}
 
 /* inspector */
 #info{position:fixed;left:20px;top:84px;width:330px;max-height:calc(100dvh - 290px);overflow:auto;display:block;padding:16px 18px 14px;z-index:5}
 #info h2{font:normal 24px/1.12 Georgia,serif;letter-spacing:-.4px;margin:4px 26px 10px 0}
 #info .close{position:absolute;right:8px;top:8px;padding:6px 10px;font-size:18px;line-height:1}
-#info dl{margin:0;font-size:13.5px}#info dt{font-weight:650;margin-top:8px;color:#52716b;font-size:12.5px}#info dd{margin:2px 0 0}
+#info dl{margin:0;font-size:13.5px}#info dt{font-weight:650;margin-top:8px;color:#47625d;font-size:12.5px}#info dd{margin:2px 0 0}
 #info ul{margin:4px 0;padding-left:18px}
 #info .links{margin-top:10px}
 #info .illus{background:#fff1da;border-radius:8px;padding:6px 8px;margin-top:4px;display:block}
 #info p.small{margin-top:10px}
 #info .what{font-size:14px;font-weight:600;color:#3d5a55;margin:-4px 0 6px}
-#info .sub{font-size:12.5px;color:#52716b;margin:-6px 0 10px}
+#info .sub{font-size:12.5px;color:#47625d;margin:-6px 0 10px}
 #info .act{margin:0 0 10px}#info a.primary{display:block;text-align:center;text-decoration:none;background:var(--pine);color:#fff;border-radius:10px;padding:9px 12px;font-weight:650}
 #info dl.facts{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:5px;border-top:1px solid var(--edge);padding-top:8px}
 #info dl.facts dt{margin:0;font-size:12.5px}#info dl.facts dd{margin:0;text-align:right}
-#info dl.height{margin-top:6px}#info dl.height small{display:block;margin-top:4px;font-size:12px;color:#52716b}
+#info dl.height{margin-top:6px}#info dl.height small{display:block;margin-top:4px;font-size:12px;color:#47625d}
 #info .fold{margin-top:10px;border-top:1px solid var(--edge);padding-top:4px}
-#info .fold summary{padding:6px 0;justify-content:flex-start;font-size:13px;color:#52716b}
+#info .fold summary{padding:6px 0;justify-content:flex-start;font-size:13px;color:#47625d}
 #info .fold summary:before{content:"▸";margin-right:4px}#info .fold[open] summary:before{content:"▾"}
 
 /* where you are, and the next place on the tour */
@@ -114,7 +116,7 @@ body[data-mode=geometry] #lightBar{display:none}
 #hereName{min-width:0}
 #vicinity b,#vicinity small{display:block;overflow:hidden;text-overflow:ellipsis}
 #vicinity b{font-size:19px;font-weight:750;color:var(--pine)}
-#vicinity small{font-size:12.5px;font-weight:600;color:#52716b}
+#vicinity small{font-size:12.5px;font-weight:600;color:#47625d}
 #placeBar:has(#hereMenu:not([hidden])){z-index:6}
 #hereMenu{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);display:grid;gap:2px;width:min(270px,calc(100vw - 20px));padding:8px;max-height:calc(100dvh - var(--head,70px) - 90px);overflow:auto}
 #hereMenu [role=menuitem]{justify-content:space-between;text-align:left}
@@ -215,6 +217,8 @@ a[data-here=photo][aria-disabled=true],a[data-here=photo][aria-disabled=true]:ho
 #trainPanel button{justify-content:flex-start;padding:8px 9px;color:var(--pine)}
 #trainPanel #trainNote:empty{display:none}
 body:has(#info:not([hidden])) #trains,body:has(#display[open]) #trains{display:none}
+/* The list of turns is as wide as a phone allows: the train button would lie on it. */
+@media (max-width:790px){body:has(#turns:not([hidden])) #trains{display:none}}
 @media (max-width:1050px){#trains{left:12px;bottom:calc(var(--foot,24px) + 154px + var(--years,0px))}}
 @media (max-width:790px){#trains{left:11px;bottom:calc(var(--foot,24px) + 188px + var(--years,0px));font-size:12px;max-width:min(230px,calc(100vw - 150px))}#trainNext{padding:6px 10px}}
 @media (max-height:530px){#trains{bottom:calc(var(--foot,24px) + 108px);left:12px}}
@@ -227,14 +231,14 @@ body:has(#info:not([hidden])) #trains,body:has(#display[open]) #trains{display:n
 #turnPlan{display:grid;grid-template-columns:auto auto}
 #turnPlan #direction{grid-column:1/-1;font-weight:600;padding:5px 9px;overflow-wrap:anywhere}
 #turns{display:block;max-height:min(320px,55dvh);overflow:auto;overscroll-behavior:contain}
-.turnHeading{padding:6px 9px;font-weight:600;color:#52716b;border-bottom:1px solid var(--edge)}
+.turnHeading{padding:6px 9px;font-weight:600;color:#47625d;border-bottom:1px solid var(--edge)}
 #turns button{display:flex;justify-content:flex-start;width:100%;white-space:normal;text-align:left}
 #turns .browse{display:flex;border-top:1px solid var(--edge)}
 #turns .browse button{flex:1 1 auto;justify-content:center;font-size:12px;padding-inline:6px}
 
 /* attribution: always visible, one short line in the corner; every source is listed in Display */
 .foot{position:fixed;right:0;bottom:0;padding:2px 10px calc(2px + env(safe-area-inset-bottom));display:flex;justify-content:flex-end;
-  font-size:10.5px;line-height:1.35;color:#263752;background:#fcf4e5c4;border-top-left-radius:8px;z-index:2;pointer-events:none;max-width:100%}
+  font-size:10.5px;line-height:1.35;color:#263752;background:#fcf4e5eb;border-top-left-radius:8px;z-index:2;pointer-events:none;max-width:100%}
 .foot a,.foot button{pointer-events:auto;padding:0;display:inline;font-weight:600;color:var(--pine);font-size:inherit;border-radius:0}
 .foot button{text-decoration:underline;text-underline-offset:2px}
 .foot button:hover{background:none}
@@ -267,7 +271,7 @@ body:has(#info:not([hidden])) #trains,body:has(#display[open]) #trains{display:n
 
 /* Geometry: a short key on the view */
 #geoKey{position:fixed;right:20px;top:84px;z-index:3;display:flex;flex-wrap:wrap;gap:3px 12px;max-width:430px;padding:7px 11px;font-size:12px;border-radius:12px}
-#geoKey b{width:100%;font-size:12px;color:#52716b}
+#geoKey b{width:100%;font-size:12px;color:#47625d}
 #geoKey span{display:inline-flex;align-items:center;gap:5px}
 #geoKey i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0002}
 #geoKey i.line{height:4px;width:16px;border:0}
@@ -295,6 +299,16 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
 #ageKey,.ageKey{list-style:none;display:flex;flex-wrap:wrap;gap:3px 12px;margin:2px 0 6px;padding:0;font-size:12px}
 #ageKey i,.ageKey i{display:inline-block;width:13px;height:13px;border-radius:3px;border:1px solid #0003;margin-right:5px;vertical-align:-2px}
 #years .small{line-height:1.35}
+
+/* Keyboard focus that shows over the picture too: the buttons that stand on it have a white ring outside a dark one,
+   the view a frame round the window, and the search box a ring of its own. */
+#views>summary:focus-visible,#display>summary:focus-visible,#yearsButton:focus-visible,#sfx:focus-visible,#map:focus-visible,#trainNext:focus-visible{outline-color:var(--ink);box-shadow:0 0 0 6px #fff}
+#scene:focus-visible~#backdrop{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 7px var(--ink)}
+#searchbox:has(#search:focus-visible){outline:3px solid var(--pine);outline-offset:1px}
+#info:focus-visible{outline-offset:-3px}
+/* A taller target for the two buttons in the credits, without moving the line. */
+.foot button{padding-block:5px}
+@media (prefers-reduced-motion:reduce){#cover{transition:none}button:active{transform:none}}
 
 /* first load */
 #cover{position:fixed;inset:0;display:grid;place-items:center;z-index:30;background:var(--paper);text-align:center;padding:20px;pointer-events:none;transition:opacity .18s ease}
@@ -379,6 +393,14 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #nav #bike svg{display:none}
   #nav #faster{min-width:70px;font-size:12px;padding-inline:4px}
   #style button{padding-inline:6px}
+}
+/* A short, narrow phone has no room above the years panel: the round map, Turn and the next train wait until it closes. */
+@media (max-width:790px) and (max-height:720px){
+  body:has(#years:not([hidden])) :is(#map,#junction,#trains){display:none}
+}
+/* A short, narrow window, such as a desktop one at 200% zoom: the next train stands beside the round map, not on it. */
+@media (max-width:790px) and (max-height:530px){
+  #trains{left:102px;bottom:calc(var(--foot,24px) + 74px + var(--years,0px));max-width:min(230px,calc(100vw - 230px))}
 }
 @media (max-height:530px){
   #info{max-height:calc(100dvh - 130px)}
@@ -514,7 +536,7 @@ body[data-riding] #nav,body[data-riding] #junction,body[data-riding] #placeBar{d
 
 /* a guided walk (walks.mjs): the card sits above the Turn button, and on a phone above the walk bar */
 #walkList{display:grid;gap:2px;border-bottom:1px solid var(--edge);padding:4px 0 6px}
-#walkList h3{margin:4px 13px 2px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#52716b}
+#walkList h2{margin:4px 13px 2px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#47625d}
 #walkList button{justify-content:flex-start;width:100%;white-space:normal;text-align:left;color:var(--pine)}
 #walkCard{position:fixed;right:20px;bottom:calc(var(--foot,24px) + 76px);z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:0;width:320px;max-height:calc(100dvh - var(--foot,24px) - 180px);padding:8px 12px 10px}
 .walkTop{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:#52716b}

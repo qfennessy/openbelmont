@@ -327,6 +327,7 @@ export function createTrains(ctx) {
       `<button type="button" class="card" id="trainNext" aria-expanded="false" aria-controls="trainPanel"></button>`;
     document.body.append(chip);
     const open = on => {
+      if (!on && $("#trainPanel").contains(document.activeElement)) $("#trainNext").focus({preventScroll: true});
       $("#trainPanel").hidden = !on;
       $("#trainNext").setAttribute("aria-expanded", String(on));
       note = "";

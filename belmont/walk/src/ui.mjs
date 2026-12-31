@@ -42,11 +42,14 @@ export function createUI(ctx) {
     const n = $("#notice");
     n.textContent = text;
     n.hidden = false;
+    ctx.emit("say", text);
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => (n.hidden = true), ms);
   }
 
   // ---------- menus ----------
+
+  const keyed = holder => holder.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
 
   // The menu on the street name, and the same buttons at the foot of a building's card (here.mjs).
   const here = createHere(ctx, {
@@ -60,7 +63,11 @@ export function createUI(ctx) {
 
   function closeMenus(except) {
     if (except !== "here") here.close();
-    for (const d of [$("#views"), $("#display")]) if (d !== except) d.open = false;
+    for (const d of [$("#views"), $("#display")]) if (d !== except && d.open) {
+      // A keyboard's place in a menu that closes goes to the menu's button, not to the top of the page.
+      if (keyed(d)) d.firstElementChild.focus({preventScroll: true});
+      d.open = false;
+    }
     if (except !== "search") $("#results").replaceChildren();
   }
 
@@ -84,11 +91,11 @@ export function createUI(ctx) {
   }
 
   // Go to something the search or the city map found: {kind: "Address" | "Place" | "Street", name, x, y}.
-  function goFound(it) {
+  function goFound(it, byKey) {
     closeTurns();
     if (it.kind === "Address") {
       mv().goAddress(it.x, it.y);
-      return showAddress(it);
+      return showAddress(it, byKey);
     }
     if (it.kind === "Place") mv().goPlace(it.x, it.y, 0);
     else mv().goStreet(it.x, it.y);
@@ -123,10 +130,10 @@ export function createUI(ctx) {
         list.replaceChildren(p);
       }
     }
-    function choose(it) {
-      q.blur();
+    function choose(it, byKey) {
+      ctx.renderer.domElement.focus({preventScroll: true});
       list.replaceChildren();
-      goFound(it);
+      goFound(it, byKey);
       show();
     }
     q.addEventListener("focus", () => {
@@ -159,7 +166,7 @@ export function createUI(ctx) {
         render();
       } else if (e.key === "Enter") {
         e.preventDefault();
-        if (items[active]) choose(items[active]);
+        if (items[active]) choose(items[active], true);
       } else if (e.key === "Escape") {
         q.value = "";
         list.replaceChildren();
@@ -176,6 +183,16 @@ export function createUI(ctx) {
     stroll.checked = mv().pace() === "stroll";
     stroll.addEventListener("change", () => mv().setPace(stroll.checked ? "stroll" : 1));
     $("#capture").addEventListener("change", e => mv().setCapture(e.target.checked));
+    // Letter keys can be turned off, for speech input; kept in this browser only.
+    const letters = $("#letters");
+    try {
+      letters.checked = localStorage.getItem("belmontWalk.letters") !== "off";
+    } catch {}
+    letters.addEventListener("change", () => {
+      try {
+        localStorage.setItem("belmontWalk.letters", letters.checked ? "on" : "off");
+      } catch {}
+    });
     // Generic switches a walker uses, as in Cambridge's Display menu.
     addSwitch({id: "life", label: "Street life",
       title: "People, vehicles and curbside furniture: drawn and simulated, not observed", onChange: on => (lifeOn = on, showLife())});
@@ -233,7 +250,7 @@ export function createUI(ctx) {
       const on = mv().walking(), riding = mv().riding();
       walk.classList.toggle("on", on && !riding);
       walk.setAttribute("aria-pressed", String(on && !riding));
-      walk.innerHTML = on && !riding ? "Ⅱ&nbsp; Pause" : "▶&nbsp; Walk";
+      walk.innerHTML = on && !riding ? `<span aria-hidden="true">Ⅱ&nbsp; </span>Pause` : `<span aria-hidden="true">▶&nbsp; </span>Walk`;
       bike.classList.toggle("on", riding);
       bike.setAttribute("aria-pressed", String(riding));
       bike.lastChild.textContent = riding ? "Stop" : "Bike";
@@ -331,6 +348,7 @@ export function createUI(ctx) {
     });
   }
   function closeTurns() {
+    if (keyed($("#turns"))) $("#nextTurn").focus({preventScroll: true});
     $("#turns").hidden = true;
     $("#nextTurn").setAttribute("aria-expanded", "false");
   }
@@ -381,7 +399,7 @@ export function createUI(ctx) {
     $("#openMap").addEventListener("click", open);
     addEventListener("keydown", e => {
       if (e.code !== "KeyM" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || ctx.W.covered) return;
-      if (e.target.closest && e.target.closest("input, select, textarea")) return;
+      if (!$("#letters").checked || e.target.closest && e.target.closest("input, select, textarea")) return;
       e.preventDefault();
       open();
     });
@@ -451,6 +469,8 @@ export function createUI(ctx) {
     $("#vicinity").title = name;
     $("#nextPlace").innerHTML = esc(next.name) + " <span aria-hidden=\"true\">→</span>";
     $("#nextPlace").title = "Go to " + next.name;
+    $("#nextPlace").setAttribute("aria-label", "Next place: " + next.name);
+    ctx.emit("vicinity", {street: name, place});
     $("#nextPlace").onclick = () => {
       hideInfo();
       closeTurns();
@@ -522,7 +542,9 @@ export function createUI(ctx) {
     $("#info").addEventListener("click", e => {
       if (e.target.closest(".close")) hideInfo();
     });
-    ctx.on("pick", ({x, y}) => pick(x, y));
+    ctx.on("pick", ({x, y, key}) => (key ? pickAhead() : pick(x, y)));
+    // Arrows scroll an open card or Display, and do not walk (walking would close the card being read).
+    for (const id of ["#info", "#displayPanel"]) $(id).addEventListener("keydown", e => /^(Arrow|Page|Home|End|Space)/.test(e.code) && e.stopPropagation());
     ctx.on("moved", () => {
       if (!$("#info").hidden && ctx.W.selected && !ctx.W.selected.keep) hideInfo();
     });
@@ -662,6 +684,7 @@ export function createUI(ctx) {
     if (!(settled && W.compiledFrom >= settledAt) && now - coverAt < 15000) return;
     coverDone = true;
     W.covered = 0;
+    ctx.emit("shown");
     const c = $("#cover");
     // The address list (for search and the inspector's headings) loads once the walk is showing.
     setTimeout(() => search && search.warm(), 1500);
@@ -675,13 +698,25 @@ export function createUI(ctx) {
   // ---------- inspector ----------
 
   const close = `<button type="button" class="close" aria-label="Close">×</button>`;
+  // What had the keyboard when a card opened: it gets it back when a card that holds it closes.
+  let opener = null;
   function hideInfo() {
-    $("#info").hidden = true;
+    const box = $("#info"), had = box.contains(document.activeElement);
+    box.hidden = true;
     ctx.W.selected = null;
+    if (had) (opener?.checkVisibility?.({visibilityProperty: true}) ? opener : ctx.renderer.domElement).focus({preventScroll: true});
   }
-  function showInfo(html) {
-    $("#info").innerHTML = close + html;
-    $("#info").hidden = false;
+  // byKey: opened from the keyboard, so the keyboard goes into the card; otherwise it is only announced.
+  function showInfo(html, byKey) {
+    const box = $("#info");
+    if (!box.contains(document.activeElement)) opener = document.activeElement;
+    box.innerHTML = close + html;
+    box.hidden = false;
+    const text = s => box.querySelector(s)?.textContent || "";
+    const said = [text("h2"), text(".sub"), text(".real")].filter(Boolean).join(". ").replace(/\.\./g, ".");
+    box.setAttribute("aria-label", text("h2") || "Record");
+    if (byKey) box.focus({preventScroll: true});
+    else ctx.emit("card", said);
   }
 
   // A structure: its site address first (the MassGIS parcel it stands on), then what the assessor says,
@@ -753,7 +788,7 @@ export function createUI(ctx) {
       (around ? `<details class="fold"><summary>Around this building</summary><dl>${around}</dl>` +
         `<p class="small">State and federal records for the parcel, not only this building. Not an official flood determination.</p></details>` : "");
   }
-  function showBuilding(rec) {
+  function showBuilding(rec, byKey) {
     const m = data.manifest;
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
     const storeys = rec.drawnFrom || rec.storeys;
@@ -807,7 +842,7 @@ export function createUI(ctx) {
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
       ${assessor}${illustrated}</dl>
       <p class="small">Use, style, storeys and year come from the Town assessor's 2024 record of the parcel the building stands on;
-      the footprint is the outline's area. Records can be out of date or wrong.</p></details>` + here.foot());
+      the footprint is the outline's area. Records can be out of date or wrong.</p></details>` + here.foot(), byKey);
     here.sync();
     cardFacts().then(d => {
       const box = $("#cardFacts");
@@ -833,13 +868,13 @@ export function createUI(ctx) {
       (illustration ? `<p class="small illus">You tapped ${esc(illustration)}: drawn, not recorded. The record below is the ground under it.</p>` : ""));
   }
 
-  function showAddress(it) {
+  function showAddress(it, byKey) {
     ctx.W.selected = {address: it.name, loc: it.loc, keep: true};
     showInfo(`<h2>${esc(it.name)}</h2><dl>
       <dt>Parcel LOC_ID</dt><dd>${esc(it.loc)}</dd>
       <dt>Where</dt><dd>You face a point inside the parcel, ${it.x.toFixed(0)} ft east and ${it.y.toFixed(0)} ft north of the map origin,
       from the nearest mapped street.</dd></dl>
-      <p class="small">Address from the Town assessor's table. The point is not a surveyed door; parcel lines are for planning only.</p>`);
+      <p class="small">Address from the Town assessor's table. The point is not a surveyed door; parcel lines are for planning only.</p>`, byKey);
     // The next move closes it, as with any other record.
     setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
   }
@@ -902,6 +937,20 @@ export function createUI(ctx) {
         if (h && h.distance < first.distance + 80) return structureOf(h);
       }
     return null;
+  }
+
+  // Enter on the view: the building nearest the middle of it, for a visitor who cannot point at one.
+  function pickAhead() {
+    const r = ctx.renderer.domElement.getBoundingClientRect();
+    ctx.world.updateMatrixWorld();
+    closeMenus();
+    for (const u of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9])
+      for (const v of [0.48, 0.38]) {
+        const hit = castAt(r.left + r.width * u, r.top + r.height * v, r, ctx.world.children)[0], rec = hit && structureOf(hit);
+        if (rec) return showBuilding((ctx.W.selected = rec), true);
+      }
+    hideInfo();
+    ctx.emit("say", "No building in view. Turn with the left and right arrows, then press Enter again.");
   }
 
   function pick(cx, cy) {
