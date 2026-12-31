@@ -215,8 +215,29 @@ a[data-here=photo][aria-disabled=true],a[data-here=photo][aria-disabled=true]:ho
 #credits{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 4px}
 #credits>:not(:last-child):after{content:"·";margin-left:4px;color:var(--quiet);font-weight:400;display:inline-block;text-decoration:none}
 #credits .notice{color:#8a3b14;font-weight:600}
-#credits .illus{color:#754417}
-body[data-mode=geometry] #credits .illus{display:none}
+#credits #realLink{color:#754417}
+
+/* "What is real?" (real.mjs), and the card's line in the same words */
+/* It stops above the walk bar, and on a phone above the round map and Turn too. */
+#whatIsReal{width:min(560px,calc(100vw - 20px));margin:12px auto auto;max-height:calc(100dvh - var(--foot,24px) - 100px);padding:12px 18px 14px;border:0;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 18px 60px #0a23287a;overflow:auto}
+#whatIsReal::backdrop{background:#12283099}
+.realTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.realTop h2{font:normal 24px/1.2 Georgia,serif}
+#realClose{width:44px;height:44px;padding:0;margin-right:-10px;font-size:25px;line-height:1}
+#realMode{width:100%;white-space:normal;margin-top:6px}
+#whatIsReal>p{margin-top:8px}
+#whatIsReal h3{margin:14px 0 0;font-size:16px;color:var(--pine)}
+#whatIsReal section>p{font-size:13px;color:var(--quiet)}
+#whatIsReal ul{margin:5px 0 0;padding-left:18px}
+#whatIsReal details{margin-top:6px;font-size:13px}
+#whatIsReal summary{padding:6px 0;justify-content:flex-start;color:var(--quiet)}
+#whatIsReal summary:before{content:"▸";margin-right:2px}#whatIsReal details[open] summary:before{content:"▾"}
+#whatIsReal a{display:inline;padding:0;color:var(--pine);white-space:normal;text-decoration:underline}
+#illustration button{display:inline;padding:0;color:var(--pine);text-decoration:underline;border-radius:0}
+.legend li em{font-weight:650;font-style:normal;margin-right:4px}
+.legend li span span{display:block}
+#info p.real{margin:0 0 10px;padding:6px 9px;border-radius:8px;background:#e9efe6;font-size:12.5px;line-height:1.4}
+#info .est{font-weight:700;color:#754417}
 
 /* Geometry: a short key on the view */
 #geoKey{position:fixed;right:20px;top:84px;z-index:3;display:flex;flex-wrap:wrap;gap:3px 12px;max-width:430px;padding:7px 11px;font-size:12px;border-radius:12px}
@@ -299,7 +320,7 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #toolbar{position:relative}
   #display{position:static}
   #displayPanel{left:0;right:auto;width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 140px)}
-  #info{top:158px;left:10px;width:min(330px,calc(100% - 20px));max-height:calc(100dvh - 370px - var(--years,0px));z-index:5}
+  #info{top:max(158px,calc(var(--head,150px) + 8px));left:10px;width:min(330px,calc(100% - 20px));max-height:calc(100dvh - 370px - var(--years,0px));z-index:5}
   #info h2{font-size:21px}
   #notice{top:calc(var(--head,150px) + 66px)}
   #placeBar{top:calc(var(--head,150px) + 8px);left:10px;right:10px;transform:none;font-size:13px;justify-content:space-between}
@@ -307,6 +328,7 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #vicinity b{font-size:17px}
   #nextPlace{max-width:46%;white-space:normal;line-height:1.2;padding-block:5px}
   #nav{bottom:calc(var(--foot,24px) + 8px)}
+  #whatIsReal{max-height:calc(100dvh - var(--foot,24px) - 200px)}
   #map{left:11px;bottom:calc(var(--foot,24px) + 74px + var(--years,0px));width:104px;height:104px}
   #junction{bottom:calc(var(--foot,24px) + 74px + var(--years,0px));right:10px;max-width:min(250px,calc(100vw - 132px))}
   #turns{max-height:min(290px,46dvh)}
@@ -319,7 +341,6 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   .card{padding:4px;border-radius:13px}
   .foot{font-size:9.5px;padding:1px 8px calc(1px + env(safe-area-inset-bottom));left:0;border-radius:0;justify-content:center}
   #credits{justify-content:center;line-height:1.3}
-  #credits .illus{display:none}
   body:has(#info:not([hidden])) #placeBar{visibility:hidden}
   #credits .notice{font-weight:600}
   #search{font-size:15px}

@@ -12,6 +12,7 @@
 //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
 import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
+import {WORDS as REAL_WORDS, cardLine, drawnNote, isEstimate} from "./real.mjs";
 import {createCityMap} from "./citymap.mjs";
 import {createMinimap} from "./minimap.mjs";
 import {createSearch} from "./search.mjs";
@@ -177,7 +178,7 @@ export function createUI(ctx) {
     $("#capture").addEventListener("change", e => mv().setCapture(e.target.checked));
     // Generic switches a walker uses, as in Cambridge's Display menu.
     addSwitch({id: "life", label: "Street life",
-      title: "People, vehicles and kerbside furniture: illustration, simulated, not observed", onChange: on => (lifeOn = on, showLife())});
+      title: "People, vehicles and curbside furniture: drawn and simulated, not observed", onChange: on => (lifeOn = on, showLife())});
     addSwitch({id: "showMap", label: "Round map", onChange: on => ($("#map").hidden = !on)});
     for (const d of [$("#views"), $("#display")]) {
       d.addEventListener("toggle", () => {
@@ -386,6 +387,27 @@ export function createUI(ctx) {
     });
   }
 
+  // What is real? A panel with the four lists (real.mjs, filled in by the build) and the way to Geometry.
+  function openReal() {
+    closeMenus();
+    closeTurns();
+    mv().setWalking(false);
+    $("#realMode").textContent = ctx.state.mode === "geometry" ? "Back to Illustrated" : "Show Geometry: nothing drawn";
+    $("#whatIsReal").showModal();
+  }
+  function wireReal() {
+    const box = $("#whatIsReal");
+    // The walk listens for its keys on the window: none of the panel's keys may move the walker.
+    box.addEventListener("keydown", e => e.stopPropagation());
+    box.addEventListener("click", e => e.target === box && box.close());
+    $("#realClose").addEventListener("click", () => box.close());
+    $("#realMode").addEventListener("click", () => {
+      box.close();
+      switchMode(ctx.state.mode === "geometry" ? "illustrated" : "geometry");
+    });
+    $("#illustration button").addEventListener("click", openReal);
+  }
+
   // The nearest named place, and the next one on a tour of the manifest's places.
   let near = null;
   // A phone's place bar has room for about twenty letters.
@@ -484,6 +506,7 @@ export function createUI(ctx) {
     wireDisplay();
     wireNav();
     wireMap();
+    wireReal();
     here.wire();
     // The light looks (light.mjs puts its picker in Display) sit on the bar, as in Cambridge.
     const look = $("#lightLook");
@@ -541,9 +564,9 @@ export function createUI(ctx) {
     const color = layer => (st.passes.find(p => p.layer === layer) || {}).color || "#888";
     const city = state.city && data.manifest.city;
     const sw = (c, text, line) => `<span><i class="${line ? "line" : ""}" style="background:${c}"></i>${text}</span>`;
-    key.innerHTML = `<b>Records only</b>` +
-      sw(st.building.wall, "building, measured or estimated height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
-      sw("#a9aba4", "detected tree crown") +
+    key.innerHTML = `<b>Recorded and estimated. Nothing drawn.</b>` +
+      sw(st.building.wall, "building, recorded or estimated height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
+      sw("#a9aba4", "tree crown, estimated") +
       sw(color("osm:streets"), "street centreline", 1) +
       (city ? sw(color("city:sidewalks"), "sidewalk") + sw(color("city:pavement-edge"), "edge of the pavement", 1) : "") + sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1);
   }
@@ -553,7 +576,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Pavement, sidewalks, crosswalks and street islands: Town of Belmont GIS, 2021", "Brick street islands: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Zoning: Town of Belmont GIS and Zoning By-Law, copied December 30, 2026", "Historic districts and significant buildings: Town of Belmont GIS and General By-Laws, copied December 30, 2026", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: drawn, after the inventory, the assessor's style and year, and the Town's historic survey", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Pavement, sidewalks, crosswalks and street islands: Town of Belmont GIS, 2021", "Brick street islands: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Zoning: Town of Belmont GIS and Zoning By-Law, copied December 30, 2026", "Historic districts and significant buildings: Town of Belmont GIS and General By-Laws, copied December 30, 2026", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Public trees: the Town of Belmont's public tree map, copied December 30, 2026",
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
@@ -562,7 +585,8 @@ export function createUI(ctx) {
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `State and Town layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>State and Town layers ${m.city ? "off" : "not in this build"}</span>`) +
-      `<span class="illus">Illustrated where no record</span><button type="button" id="allSources">Sources</button>`;
+      `<button type="button" id="realLink" aria-haspopup="dialog">What is real?</button><button type="button" id="allSources">Sources</button>`;
+    $("#realLink").onclick = openReal;
     $("#allSources").onclick = () => {
       $("#display").open = true;
       $("#legend").open = true;
@@ -571,7 +595,7 @@ export function createUI(ctx) {
     $("#sources").textContent = "Sources: " + all.join(" · ");
     // The sound effects (sound.mjs): illustration, with the clips' model, licence and prompts listed.
     $("#sources").insertAdjacentHTML("beforeend", " · Sound effects: AI-generated clips (Stable Audio 3 Small SFX) and sounds " +
-      `synthesized in the browser, illustration, not recordings of Belmont; <a href="${SFX_SOURCES}">sound sources and licence</a>`);
+      `synthesized in the browser, made up, not recordings of Belmont; <a href="${SFX_SOURCES}">sound sources and licence</a>`);
     here.credit($("#sources"));
     $("#city").checked = !!city;
     $("#city").disabled = !m.city;
@@ -589,19 +613,20 @@ export function createUI(ctx) {
       if (seen.get(p.source).some(row => row.includes(`</i>${LAYER_NAMES[name] || name}`))) continue;
       seen.get(p.source).push(`<i style="background:${p.color}"></i>${LAYER_NAMES[name] || name}${p.illustration ? " *" : ""}`);
     }
-    const rows = [`<li><b>${SOURCES.MassGIS}</b><span><i style="background:${st.building.wall || st.building.walls[0]}"></i>building: drawn to its recorded height` +
+    const rows = [`<li><b>What is real?</b><span>${Object.values(REAL_WORDS).map(([name, meaning]) => `<span><em>${name}:</em> ${meaning}</span>`).join("")}</span></li>`,
+      `<li><b>${SOURCES.MassGIS}</b><span><i style="background:${st.building.wall || st.building.walls[0]}"></i>building: drawn to its recorded or estimated height` +
       `<i style="background:${st.building.slab};border:2px solid ${st.building.slabEdge}"></i>structure with no height mapped: ` +
       `a pale low marker with a dark outline in Geometry. Its height is unknown.</span></li>`];
     if (state.city && data.manifest.city)
       rows.push(`<li><b>Bridges</b><span><i style="background:${st.name === "geometry" ? "#0d4f6b88" : "#8d8a84"};border:2px solid #0d4f6b"></i>` +
         `Bridge outline, drawn on the ground with a dark blue edge. The deck height is not mapped.</span></li>`);
     if (st.name === "illustrated")
-      rows.push(`<li><b>Street section *</b><span>${state.city && data.manifest.city ? "Near you: the Town's outlines of its pavement, sidewalks and crosswalks. Outside them, streets from OpenStreetMap at a usual width. Lane paint, crosswalk bars, the height of a kerb and the grass beside a street are illustration." : "Near you: asphalt on OpenStreetMap street centerlines, widened to a usual width for that kind of street, and OpenStreetMap sidewalk lines drawn 5 ft wide. Lane paint and kerbs are illustration."}</span></li>`);
+      rows.push(`<li><b>Street section *</b><span>${state.city && data.manifest.city ? "Near you: the Town's outlines of its pavement, sidewalks and crosswalks. Outside them, streets from OpenStreetMap, at the State's width, or at a usual width (estimated) where the State gives none. Lane paint, crosswalk bars, curb height and the grass beside a street are drawn." : "Near you: asphalt on OpenStreetMap street centerlines, at the State's width, or at a usual width (estimated) where the State gives none, and OpenStreetMap sidewalk lines drawn 5 ft wide. Lane paint and curbs are drawn."}</span></li>`);
     for (const [k, v] of seen) rows.push(`<li><b>${SOURCES[k]}</b><span>${v.join("")}</span></li>`);
     rows.push(`<li><b>Map</b><span>The round map shows State building outlines and parcels, OpenStreetMap street centrelines and the town line. ` +
       `It is drawn from records only.</span></li>`);
     $("#legend-list").innerHTML = rows.join("") +
-      (st.name === "illustrated" ? `<li class="note">* illustration: ${st.illustrations.join(", ")}.</li>` : "");
+      (st.name === "illustrated" ? `<li class="note">* ${drawnNote()}</li>` : "");
   }
 
   let statusAt = 0;
@@ -733,14 +758,14 @@ export function createUI(ctx) {
     const storeys = rec.drawnFrom || rec.storeys;
     let h;
     if (rec.height !== null && rec.height !== undefined)
-      h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, ${rec.surveyed ? "measured by laser from the air" : "from the drawings filed with the Town. It is newer than the laser survey"}. ` : ""}Source: ${esc(rec.heightSource)}.` +
-        `${rec.was ? ` ${esc(rec.wasSource)}: ${rec.was} ft${rec.levels ? " for the whole building" : ""}.` : ""}</small>`;
+      h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft${isEstimate(rec.heightSource) ? ` <b class="est">estimated</b>` : ""}<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, ${rec.surveyed ? "measured by laser from the air" : "from the drawings filed with the Town. It is newer than the laser survey"}. ` : ""}Source: ${esc(rec.heightSource)}.${isEstimate(rec.heightSource) ? " Many of these are a computer's reading of pictures." : ""}` +
+        `${rec.was ? ` ${esc(rec.wasSource)}${isEstimate(rec.wasSource) ? ", estimated" : ""}: ${rec.was} ft${rec.levels ? " for the whole building" : ""}.` : ""}</small>`;
     else if (storeys && ctx.style().name === "illustrated")
-      h = `<span class="illus">Height not recorded; drawn from ${storeys} storeys as illustration.</span>` +
+      h = `<span class="illus">Not recorded. Drawn from ${storeys} storeys: <b>estimated</b>.</span>` +
         `<small>Storeys: Town assessor or OpenStreetMap record. In Geometry it stays a low marker.</small>`;
     // [gauntlet buildings] a small outbuilding with no height and no storeys, drawn as a shed or garage
     else if (rec.drawnAs && ctx.style().name === "illustrated")
-      h = `<span class="illus">Height not recorded and no assessor storeys; drawn as ${esc(rec.drawnAs)} as illustration.</span>` +
+      h = `<span class="illus">Height not recorded and no assessor storeys; drawn as ${esc(rec.drawnAs)}.</span>` +
         `<small>In Geometry it stays a low marker.</small>`;
     else h = "Height not recorded. Drawn as a low marker. No height is invented.";
     const f = rec.front;
@@ -750,19 +775,20 @@ export function createUI(ctx) {
     const assessor = f ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
       `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +
       `${f.use ? "; " + esc(f.use) : ""}${f.main ? "" : ". Not the largest structure on the parcel."}</dd>` : "";
-    const illustrated = rec.illustration ? `<dt>Illustration</dt><dd>${esc(rec.illustration)}</dd>` : "";
+    const illustrated = rec.illustration ? `<dt>Drawn</dt><dd>${esc(rec.illustration)}</dd>` : "";
     const loc = parcelOf(rec);
     // [gauntlet buildings] The rank 1 parcel's assessor site address titles the card when there is one;
     // otherwise the parcel, renamed once the address list is in. [gauntlet feel r3] IDs sit in Record details.
     const title = rec.name ? esc(rec.name) : rec.address ? esc(titleCase(rec.address)) : loc ? "Structure on parcel " + esc(loc) : "Structure";
     showInfo(`<h2 id="infoTitle">${title}</h2>` +
       `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${/^OpenStreetMap/.test(rec.struct) ? "OpenStreetMap record" : "State and Town records"}</p>` +
+      `<p class="real">${cardLine(rec, ctx.style().name === "illustrated")}</p>` +
       `<dl class="facts">` +
       row("Use", f && f.use ? esc(useOf(f.use)) : "") +
       row("Style", f && f.style ? esc(plain(f.style)) : "") +
       // The kind of front, from the parcel's use on record (fronts.mjs TRADES)
       row("Front", f && f.trade && ctx.style().name === "illustrated" ?
-        `<span class="illus">Drawn as ${/^[aeiou]/.test(f.trade) ? "an" : "a"} ${esc(f.trade)}, from the use on record, as illustration.</span>` : "") +
+        `<span class="illus">Drawn as ${/^[aeiou]/.test(f.trade) ? "an" : "a"} ${esc(f.trade)}, from the use on record.</span>` : "") +
       row("Address", rec.name && rec.address ? esc(titleCase(rec.address)) : "") +
       row("Walls", rec.walls ? esc(plain(rec.walls)) : "") +
       row("Roof shape", rec.roofFaces ? (rec.roofHigh ? `${rec.roofFaces} ${rec.roofFaces === 1 ? "face" : "faces"}, up to ${Math.round(rec.roofHigh)} ft above the ground.` : "Flat.") + ` Measured by laser in ${rec.roofSurvey}` : "") +
@@ -803,7 +829,7 @@ export function createUI(ctx) {
       <dt>Parcel LOC_ID</dt><dd>${lots.length ? `<ul>${lots.join("")}</ul>` : "No parcel here (street, water or outside the town)."}</dd></dl>
       <p class="small">Parcel lines are for planning, not legal or surveyed boundaries.</p>` +
       // [integration r1] A tap on an illustrated object (a lamp, a car, a person, paving) names it before the ground under it.
-      (illustration ? `<p class="small illus">You tapped ${esc(illustration)}: illustration, not a record. The record below is the ground under it.</p>` : ""));
+      (illustration ? `<p class="small illus">You tapped ${esc(illustration)}: drawn, not recorded. The record below is the ground under it.</p>` : ""));
   }
 
   function showAddress(it) {
@@ -887,8 +913,8 @@ export function createUI(ctx) {
     for (let o = hit.object; o && o !== ctx.world; o = o.parent)
       if (o.userData.transit) {
         ctx.W.selected = {transit: true};
-        return showInfo(`<h2>MBTA bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Illustration. The route is from the MBTA's schedule. ` +
-          `The bus, its place and its timing are drawn, not live.</p>`);
+        return showInfo(`<h2>MBTA bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Drawn. The route is from the MBTA's schedule. ` +
+          `The bus, its place and its timing are made up, not live.</p>`);
       }
     const near = structureNear(cx, cy, r, hits);
     if (near) {
@@ -923,6 +949,8 @@ export function createUI(ctx) {
 
   return {
     wire,
+    // For tools/check.mjs: the card of a given record.
+    card: rec => (ctx.W.selected = rec, showBuilding(rec)),
     mode,
     credits,
     legend,

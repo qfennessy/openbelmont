@@ -3,6 +3,7 @@
 import {cpSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {siteFiles} from "./files.mjs";
+import {CREDIT, drawnNote, estimatedNote, isEstimate, listHTML} from "../walk/src/real.mjs";
 
 // The public address, for sharing tags and the site map. Set SITE_URL where the site is built.
 const SITE = (process.env.SITE_URL || "http://localhost:8000").replace(/\/$/, "");
@@ -15,6 +16,9 @@ export function buildLanding(root, dist) {
   const day = s => new Date(s).toLocaleDateString("en-US", {year: "numeric", month: "long", day: "numeric", timeZone: "UTC"});
   const m = json("walk/manifest.json"), heights = json("walk/heights.json"), routes = json("layers/bus-routes.json");
   const layer = (set, key) => m[set].layers.find(l => l.key === key).count;
+  // Buildings by where their height comes from: measured roof levels stand over any other height (buildings.mjs).
+  const levelRows = new Set(json("walk/levels.json").rows.map(r => r[0])), tall = new Set([...levelRows, ...heights.rows.map(r => r[0])]);
+  const overture = heights.rows.filter(r => !levelRows.has(r[0]) && isEstimate(heights.sources[r[2]])).length;
   const extra = siteFiles({root, dist, site: SITE, json, esc, n, day});
   const values = {
     SITE, STRUCTURED: extra.home, PLACE_LINKS: extra.placeLinks,
@@ -29,7 +33,10 @@ export function buildLanding(root, dist) {
     CROSSWALKS: n(layer("city", "crosswalks")),
     SIDEWALKS: n(layer("osm", "sidewalks")), STREETS: n(layer("osm", "streets")),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),
+    OVERTURE: n(overture), NOHEIGHT: n(m.counts.buildings - tall.size),
+    SIGNS: n(json("walk/signs.json").signs.length), EYE: n(json("walk/islands.json").features.filter(f => f.by !== "Town").length),
   };
+  Object.assign(values, {REAL: listHTML(values), REAL_CREDIT: CREDIT, NOTE: `${drawnNote()} ${estimatedNote()}`});
   // The home page, and the few lines of the walk's page that search engines and link previews read.
   for (const [from, to] of [[resolve(here, "index.html"), "index.html"], [resolve(here, "../walk/index.html"), "walk/index.html"]])
     writeFileSync(resolve(dist, to), readFileSync(from, "utf8").replace(/\{\{(\w+)\}\}/g, (_, key) => {

@@ -59,7 +59,7 @@ export const ILLUSTRATION = {
   markings: "paint line width",
   footpaths: "path width",
   walksFromLines: "sidewalk width from OpenStreetMap lines",
-  townRoads: "street width only outside the Town's pavement outline",
+  townRoads: "paving of streets outside the Town's outline",
   townCurbs: "a kerb along the Town's pavement edge where it maps a sidewalk",
   townCrossings: "bars inside the Town's crosswalk outlines (the pattern is illustration)",
 };

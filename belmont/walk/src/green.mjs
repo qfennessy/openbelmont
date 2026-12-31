@@ -554,17 +554,17 @@ export function createGreen(ctx) {
     const sized = t.height ? `<p>Meta and World Resources Institute canopy height map v2: crown top ${esc(t.height)} ft above the ground, ` +
       `crown about ${esc(t.crown)} ft across, as detected.</p>` : "";
     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
-      `<p>Estimated from satellite images, so its height and place are approximate; a crown over a street is moved to the street edge. Illustration: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
+      `<p>Estimated from satellite images, so its height and place are approximate; a crown over a street is moved to the street edge. Drawn: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
     if (t.town) {
       const tall = t.from && t.to ? `${t.from} to ${t.to} ft` : t.to ? `under ${t.to} ft` : t.from ? `over ${t.from} ft` : "not recorded";
       return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` + (t.sci ? `<p><i>${esc(t.sci)}</i></p>` : "") +
         `<p>On the Town of Belmont's list of public trees, number ${esc(t.id)}. Trunk: ${t.dbh ? `${esc(t.dbh)} in across` : "not recorded"}. Height: ${tall}.</p>` + sized +
-        `<p>Illustration: the branches and leaves are drawn, not recorded. The shape follows the kind of tree.${t.moved ? ` It is drawn ${esc(t.moved)} ft from its recorded place, to stand clear of the drawn street.` : ""}</p>`};
+        `<p>Drawn: the branches and leaves. The shape follows the kind of tree.${t.moved ? ` It is drawn ${esc(t.moved)} ft from its recorded place, to stand clear of the drawn street.` : ""}</p>`};
     }
     return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` +
       `<p>Mapped in OpenStreetMap, node ${esc(t.id)}. ` +
       "Trunk diameter not recorded; drawn at 11 in." +
-      `</p>` + (sized && sized.replace("as detected.</p>", "as detected; the crown found within 20 ft of this record.</p>")) + `<p>Illustration: ${t.height ? "the branches" : "the height, branches"} and leaves are drawn, not recorded; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
+      `</p>` + (sized && sized.replace("as detected.</p>", "as detected; the crown found within 20 ft of this record.</p>")) + `<p>Drawn: ${t.height ? "the branches" : "the height, branches"} and leaves; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
   }
 
   let blob = null;
