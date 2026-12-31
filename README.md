@@ -26,6 +26,7 @@ You need Google Chrome.
 npm ci --prefix tools
 node tools/check.mjs                  # landing page, place pages, Belmont Center and Cushing Square
 node tools/check.mjs --size 390x844   # the same on a phone
+node tools/snap.mjs                   # the photo app
 node tools/floors.mjs                 # every shopfront and window against the ground
 ```
 
@@ -51,6 +52,16 @@ In the walk, press the street name for a link to the spot, a street photo and a 
 A street photo opens Google Street View in a new tab. Looking is fine. Copying is not. Nobody may copy from Street View, trace it or measure from it for this map, whether a picture, a name or a size. [Google's guidelines](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) forbid it. The same goes for anyone helping to build the map, person or program.
 
 Mistake reports go to GitHub issues, which are public. The form is in `.github/ISSUE_TEMPLATE/mistake.yml`.
+
+## Photo app
+
+`/snap/` is a page for a phone, for photographing buildings on a walk. It reads the phone's place and compass, guesses the building, and asks you to confirm it on a small map. For a bench or a sign, you press its spot on the ground. The photos stay on the phone until you send them to a computer as one `.zip`. Nothing is uploaded.
+
+1. On an iPhone, open https://openbelmontma.org/snap/ in Safari, press Share, then Add to Home Screen. Use it from there: the icon and Safari each keep their own photos.
+2. After the walk, press "Get photos ready to send", then Send, and choose AirDrop.
+3. On the Mac, open the `.zip` and move its folder into `raw/photos/`, which stays off GitHub and the website. `photos.json` in it says what each photo shows.
+
+Photos are a guide for drawing by hand. None goes into the walk. The code is in `belmont/snap/`, and `node tools/snap.mjs` checks it.
 
 ## Rebuild the data
 
