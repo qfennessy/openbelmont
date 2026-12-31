@@ -246,6 +246,7 @@ for (const place of places) {
     await menu(page, problems);
     await page.keyboard.press("Escape");
     if (place === "belmont-center") {
+      const opening = await standing(page);
       await spotChecks(page, problems);
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
@@ -270,8 +271,13 @@ for (const place of places) {
       await page.locator("#info").evaluate(e => e.scrollTo(0, 0));
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
       // The Town's list: on Leonard Street one side is on it in part, and the other is not. Each card says what the data says.
+      await page.evaluate(a => belmontWalk.goTo(a.x, a.y, a.heading), opening); // the spot menu's check turned the walker
+      // A tap goes by the last picture drawn, and on a busy computer the next one can take seconds.
+      await page.waitForFunction(() => Math.cos(belmontWalk.ctx.camera.rotation.y + belmontWalk.modules.movement.position().yaw) > 0.9999, null, {timeout: 30000});
       const town = JSON.parse(await (await fetch(origin + "/walk/data/walk/card-facts.json")).text()).town, seen = {};
-      for (const [u, v] of [[0.95, 0.42], [0.85, 0.46], [0.05, 0.46], [0.15, 0.46], [0.1, 0.4]]) {
+      // Traffic can stand in the way, so tap along each side until both kinds are found.
+      for (const [u, v] of [0.95, 0.05, 0.85, 0.15, 0.1, 0.2, 0.25, 0.3].flatMap(u => [0.46, 0.42, 0.36].map(v => [u, v]))) {
+        if (seen.part && seen.none) break;
         const row = await page.evaluate(([x, y]) => (belmontWalk.pick(x, y), document.querySelector("#info").hidden ? null : belmontWalk.selected?.row), [width * u, height * v]);
         if (!row || !await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) continue;
         const t = town[row] || {}, text = await page.evaluate(() => document.querySelector("#cardFacts").textContent);
