@@ -4,5 +4,6 @@ __pycache__/
 /raw/
 shots/
 /venv/
+/venv-models/
 .vercel
 .env*

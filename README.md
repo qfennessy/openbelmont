@@ -27,6 +27,7 @@ npm ci --prefix tools
 node tools/check.mjs                  # landing page, place pages, Belmont Center and Cushing Square
 node tools/check.mjs --size 390x844   # the same on a phone
 node tools/snap.mjs                   # the photo app
+venv-models/bin/python building-models/test_gather.py   # the building models, after the setup in building-models/README.md
 node tools/floors.mjs                 # every shopfront and window against the ground
 ```
 
@@ -61,7 +62,7 @@ Mistake reports go to GitHub issues, which are public. The form is in `.github/I
 2. After the walk, press "Get photos ready to send", then Send, and choose AirDrop.
 3. On the Mac, open the `.zip` and move its folder into `raw/photos/`, which stays off GitHub and the website. `photos.json` in it says what each photo shows.
 
-Photos are a guide for drawing by hand. None goes into the walk. The code is in `belmont/snap/`, and `node tools/snap.mjs` checks it.
+Photos are a guide for drawing by hand, or for measuring a building with [building-models](building-models/README.md), which takes the `.zip` as it is. None goes into the walk. The code is in `belmont/snap/`, and `node tools/snap.mjs` checks it.
 
 ## Rebuild the data
 
