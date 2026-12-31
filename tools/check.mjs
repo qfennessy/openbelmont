@@ -170,6 +170,17 @@ async function keyboardChecks(page, problems) {
   await page.keyboard.up("w");
   if (await page.locator("#cityMap").isVisible() || await at() !== from) problems.push("letter keys still act when turned off");
   await page.evaluate(() => document.querySelector("#letters").click());
+  // Page Down and minus look more steeply down and go further off in the Rooftops view.
+  await page.evaluate(() => belmontWalk.modules.movement.setView("roof"));
+  await page.locator("#scene").focus();
+  await page.waitForTimeout(400);
+  for (const [key, what] of [["PageDown", "looks down"], ["-", "goes further off"]]) {
+    const was = await page.evaluate(() => belmontWalk.camera.position.y);
+    await page.keyboard.down(key);
+    await page.waitForFunction(z => belmontWalk.camera.position.y > z + 10, was, {timeout: 15000}).catch(() => problems.push(`from the rooftops, ${key} no longer ${what}`));
+    await page.keyboard.up(key);
+  }
+  await page.evaluate(() => belmontWalk.modules.movement.setView("street"));
 }
 async function report(name, page, problems) {
   failed += problems.length;

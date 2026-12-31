@@ -42,7 +42,9 @@ const SIDE = 2.5;                // ft: the walked point keeps within this of th
 const KEEP = 8;                  // ft: walking a main street on a phone, the eye keeps this far right of the centreline
 const ROOF = {range: 260, angle: 38 * RAD, near: 110, far: 750, low: 16 * RAD, high: 80 * RAD}; // the Rooftops view, as in Cambridge
 const KEYS = {KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown",
-  ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", KeyQ: "q", KeyE: "e"};
+  ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", KeyQ: "q", KeyE: "e",
+  PageUp: "PageUp", PageDown: "PageDown", Equal: "+", NumpadAdd: "+", Minus: "-", NumpadSubtract: "-"};
+const LOOKS = new Set(["ArrowLeft", "ArrowRight", "q", "e", "PageUp", "PageDown", "+", "-"]); // keys that look, and do not walk
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const ang = (dx, dy) => Math.atan2(dx, dy);
 
@@ -575,11 +577,11 @@ export function createMovement(ctx) {
     }
     if (e.code === "ShiftLeft" || e.code === "ShiftRight") held.add("Shift");
     const k = KEYS[e.code];
-    if (k) {
+    if (k && !(!roof && (k === "+" || k === "-"))) { // plus and minus zoom from the rooftops only
       e.preventDefault();
       if (!e.repeat) {
         held.add(k);
-        if (k !== "ArrowLeft" && k !== "ArrowRight" && k !== "q" && k !== "e") setWalking(false);
+        if (!LOOKS.has(k)) setWalking(false);
       }
     }
     if (e.code === "Space" && (e.target === el || e.target === document.body)) {
@@ -688,6 +690,11 @@ export function createMovement(ctx) {
     if (held.has("ArrowLeft") || held.has("q")) yaw -= 1.25 * dt;
     if (held.has("ArrowRight") || held.has("e")) yaw += 1.25 * dt;
     if (held.has("ArrowLeft") || held.has("q") || held.has("ArrowRight") || held.has("e")) shownYaw = yaw;
+    // Page Up looks up and Page Down looks down; from the rooftops plus comes nearer and minus goes further.
+    const nod = (held.has("PageUp") ? 1 : 0) - (held.has("PageDown") ? 1 : 0), near = (held.has("+") ? 1 : 0) - (held.has("-") ? 1 : 0);
+    if (nod && roof) angle = Math.min(ROOF.high, Math.max(ROOF.low, angle - nod * 0.6 * dt));
+    else if (nod) shownTilt = tilt = Math.min(1.32, Math.max(-1.05, tilt + nod * 0.6 * dt));
+    if (near && roof) zoom(Math.exp(near * 1.2 * dt));
     const dir = bearing(held, yaw);
     // From the rooftops held keys cover ground three times as fast: a block a few seconds.
     if (dir) roam(dir, dt * walkRate({pace, light: ""}, 0) * (held.has("Shift") ? 3 : 1) * (roof ? 3 : 1));
