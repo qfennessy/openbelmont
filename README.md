@@ -65,6 +65,7 @@ venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks 
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
 venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
+venv/bin/python build/stations.py raw data    # platforms, stairs, ramps and benches of the two stations. Run after bridges.py
 venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map, zoning and the Town's historic districts and list for the cards
 venv/bin/python build/views.py                # where each place's visitor stands
 ```

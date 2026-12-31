@@ -25,6 +25,7 @@ import {createLife} from "./life.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createTime} from "./time.mjs";
+import {createStations} from "./stations.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -262,6 +263,7 @@ async function start() {
   modules.buildings = createBuildings(ctx);
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);
+  modules.stations = createStations(ctx); // platforms and stairs (stations.mjs)
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);

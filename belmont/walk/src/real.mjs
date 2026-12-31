@@ -21,6 +21,8 @@ export const ITEMS = [
   ["recorded", "{SIGNS} business names from OpenStreetMap, for shop signs"],
   ["recorded", "What is on file for a parcel: its address, use, year built, zoning, historic district and more"],
   ["recorded", "Parks, water, bus routes, rail lines and the shape of the ground"],
+  ["recorded", "Where the station platforms, stairs and ramps are, from OpenStreetMap"],
+  ["estimated", "The height of a station platform: level with the rails", "platform heights"],
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
   ["estimated", "In Illustrated, a height from the assessor’s number of storeys, where none is on record"],
   ["estimated", "{CROWNS} tree crowns, read from satellite pictures", "tree crowns"],
@@ -31,6 +33,7 @@ export const ITEMS = [
   ["drawn", "The shape of every tree, and every bush", "the shape of trees"],
   ["drawn", "Curb height, lane paint, crosswalk bars and the grass beside a street", "curbs and lane paint"],
   ["drawn", "People, cars, buses, street lamps and signals", "people, cars"],
+  ["drawn", "Station edges, treads, railings and benches, and the walls of the old Belmont Center station", "station details"],
   ["drawn", "The sky, the light and the sounds", "the sky"],
   ["missing", "{NOHEIGHT} buildings with no height on record"],
   ["missing", "Buildings finished after April 2025"],
@@ -85,6 +88,7 @@ export function cardParts(rec, illustrated) {
       if (rec.drawnAs) drawn.push("garage shape");
       else if (s.roof !== "measured") drawn.push("roof shape");
       if (s.special === "townHall") drawn.push("arch", "carvings", "doors");
+      if (s.special === "oldStation") drawn.push("stone and timber", "arches", "columns", "windows", "doors");
       if (s.windows) drawn.push("windows");
       if (s.doors) drawn.push("doors");
       if (s.shops) drawn.push("shopfronts");
