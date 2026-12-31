@@ -14,6 +14,7 @@ import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
 import {WORDS as REAL_WORDS, cardLine, drawnNote, isEstimate} from "./real.mjs";
 import {createCityMap} from "./citymap.mjs";
+import {LAYERS} from "./maplayers.mjs";
 import {createMinimap} from "./minimap.mjs";
 import {createSearch} from "./search.mjs";
 import {createHere} from "./here.mjs";
@@ -596,7 +597,7 @@ export function createUI(ctx) {
     const sw = (c, text, line) => `<span><i class="${line ? "line" : ""}" style="background:${c}"></i>${text}</span>`;
     key.innerHTML = `<b>Recorded and estimated. Nothing drawn.</b>` +
       sw(st.building.wall, "building, recorded or estimated height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
-      sw("#a9aba4", "tree crown, estimated") +
+      sw("#a9aba4", "tree crown") +
       sw(color("osm:streets"), "street centreline", 1) +
       (city ? sw(color("city:sidewalks"), "sidewalk") + sw(color("city:pavement-edge"), "edge of the pavement", 1) : "") + sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1);
   }
@@ -613,6 +614,7 @@ export function createUI(ctx) {
       // --- end green.mjs ---
       "Bus routes and stops, rail lines, stations and commuter train times (from the schedule, not live): MassDOT and MBTA, under the MassDOT Developers License Agreement",
       "Railway tracks and platforms: OpenStreetMap contributors (ODbL). The trains and the crossing's lights and arms are drawn",
+      ...new Set(LAYERS.map(l => `Town map layers: ${l.source} (${l.licence})`)),
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `State and Town layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>State and Town layers ${m.city ? "off" : "not in this build"}</span>`) +

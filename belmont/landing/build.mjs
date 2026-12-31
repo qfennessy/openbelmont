@@ -34,6 +34,8 @@ export function buildLanding(root, dist) {
     WIDTHS: n(json("osm/streets.json").features.filter(f => f.tags.pavement_ft).length),
     CROSSWALKS: n(layer("city", "crosswalks")),
     SIDEWALKS: n(layer("osm", "sidewalks")), STREETS: n(layer("osm", "streets")),
+    LAYERS: n(json("maplayers/index.json").layers.length),
+    MAP_LAYERS: json("maplayers/index.json").layers.map(l => `<tr><th scope="row">${esc(l.title)}</th><td>${l.count ? n(l.count) + " " + esc(l.unit) : "Whole town"}</td><td><a href="${esc(l.url)}">${esc(l.source)}</a>. A layer of the town map.</td><td>${esc(l.licence)}</td></tr>`).join("\n          "),
     ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length), TRAINS: n(json("walk/trains.json").trains.length),
     OVERTURE: n(overture), NOHEIGHT: n(m.counts.buildings - tall.size),
     SIGNS: n(json("walk/signs.json").signs.length), EYE: n(json("walk/islands.json").features.filter(f => f.by !== "Town").length),

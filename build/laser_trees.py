@@ -37,9 +37,14 @@ def ground(x, y):
     return ndi.map_coordinates(g, [np.asarray(r) - 0.5, np.asarray(c) - 0.5], order=1, mode="nearest")
 
 
-def main():
+def outline():
+    """The town, in feet on the walk's grid."""
     rings = [f["g"][0] for f in json.load(open(DATA / "osm/boundary.json"))["features"]]
-    town = shapely.union_all([Polygon(np.asarray(r).reshape(-1, 2) / 10) for r in rings]).buffer(150)
+    return shapely.union_all([Polygon(np.asarray(r).reshape(-1, 2) / 10) for r in rings])
+
+
+def tops(town):
+    """The highest tree echo above the ground in each 3 ft square: (feet, west edge, north edge)."""
     x0, y0, x1, y1 = town.bounds
     x, y = np.meshgrid(np.arange(x0 // 20 * 20 + 10, x1 + 20, 20), np.arange(y0 // 20 * 20 + 10, y1 + 20, 20))
     m = shapely.contains_xy(town, x, y)
@@ -57,6 +62,13 @@ def main():
     np.maximum.at(tall, k[good], up[good].astype("f4"))
     tall = tall.reshape(H, W)
     print("points", len(p), "squares with a tree", int((tall > 0).sum()))
+    return tall, west, north
+
+
+def main():
+    town = outline().buffer(150)
+    tall, west, north = tops(town)
+    H, W = tall.shape
 
     ras = lambda gs: rasterize(((g, 1) for g in gs), (H, W), transform=from_origin(west, north, C, C), dtype="uint8").astype(bool)  # noqa: E731
     feet = lambda g: np.asarray(g).reshape(-1, 2) / 10  # noqa: E731

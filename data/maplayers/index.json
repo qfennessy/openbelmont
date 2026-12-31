@@ -1,0 +1,606 @@
+{
+ "schema": 1,
+ "layers": [
+  {
+   "name": "photo-2025",
+   "group": "From the air",
+   "title": "Air photo, 2025",
+   "kind": "squares",
+   "folder": "photo-2025/",
+   "date": "2025",
+   "key": [],
+   "note": "Taken for the State in spring 2025, before the leaves were out. Buildings, streets and trees may have changed since.",
+   "source": "MassGIS, 2025 Aerial Imagery",
+   "url": "https://www.arcgis.com/home/item.html?id=a3bbd504c80746ac9aedc7b5ca4e0d00",
+   "licence": "No restrictions apply to these data"
+  },
+  {
+   "name": "tree-height",
+   "group": "Trees and ground",
+   "title": "Height of the trees, 2021",
+   "kind": "picture",
+   "date": "2021",
+   "say": "Trees {0}",
+   "key": [
+    [
+     "#b7dba1",
+     "10 to 25 ft tall"
+    ],
+    [
+     "#74b566",
+     "25 to 50 ft tall"
+    ],
+    [
+     "#2f8045",
+     "50 to 75 ft tall"
+    ],
+    [
+     "#0d4a2b",
+     "over 75 ft tall"
+    ]
+   ],
+   "note": "Measured by laser from the air in spring 2021, in squares of 9 ft. Trees planted or cut down since are wrong.",
+   "source": "US Geological Survey, 3D Elevation Program",
+   "url": "https://www.usgs.gov/3d-elevation-program",
+   "licence": "Public domain",
+   "picture": {
+    "file": "tree-height.png",
+    "west": -8763,
+    "north": 7461,
+    "cell": 9,
+    "width": 1759,
+    "height": 1612
+   }
+  },
+  {
+   "name": "ground-height",
+   "group": "Trees and ground",
+   "title": "Height of the ground",
+   "kind": "picture",
+   "date": "2021",
+   "say": "{0} above the sea",
+   "key": [
+    [
+     "#4b8f8c",
+     "Under 25 ft"
+    ],
+    [
+     "#8fbf9f",
+     "25 to 50 ft"
+    ],
+    [
+     "#c9dca6",
+     "50 to 100 ft"
+    ],
+    [
+     "#f1dc9a",
+     "100 to 150 ft"
+    ],
+    [
+     "#e3ae6b",
+     "150 to 200 ft"
+    ],
+    [
+     "#c57f4d",
+     "200 to 250 ft"
+    ],
+    [
+     "#96563f",
+     "250 to 300 ft"
+    ],
+    [
+     "#6b3a35",
+     "Over 300 ft"
+    ]
+   ],
+   "note": "The bare ground, without buildings and trees, in squares of 20 ft.",
+   "source": "US Geological Survey, 3D Elevation Program",
+   "url": "https://www.usgs.gov/3d-elevation-program",
+   "licence": "Public domain",
+   "picture": {
+    "file": "ground-height.png",
+    "west": -8840,
+    "north": 7520,
+    "cell": 20,
+    "width": 796,
+    "height": 731
+   }
+  },
+  {
+   "name": "public-trees",
+   "group": "Trees and ground",
+   "title": "Public trees, by kind",
+   "kind": "dots",
+   "unit": "trees",
+   "dot": 2.6,
+   "date": "2026",
+   "key": [
+    [
+     "#d1495b",
+     "Maple"
+    ],
+    [
+     "#8a5a2b",
+     "Oak"
+    ],
+    [
+     "#edae49",
+     "Linden"
+    ],
+    [
+     "#d58bc0",
+     "Cherry, plum or pear"
+    ],
+    [
+     "#6aa84f",
+     "Honeylocust"
+    ],
+    [
+     "#5b7db1",
+     "Ash"
+    ],
+    [
+     "#2a9d8f",
+     "Elm or zelkova"
+    ],
+    [
+     "#a3a39a",
+     "Another kind"
+    ]
+   ],
+   "say": "{0}. Trunk {1} in across, {2} ft tall",
+   "note": "The Town's own list of the trees along streets and in parks. It gives a range for the height, not a measurement.",
+   "source": "Town of Belmont, public tree map",
+   "url": "https://belmontma.treekeepersoftware.com/",
+   "licence": "No terms stated",
+   "file": "public-trees.json",
+   "count": 8137
+  },
+  {
+   "name": "zoning",
+   "group": "Rules and records",
+   "title": "Zoning",
+   "kind": "areas",
+   "unit": "areas",
+   "date": "2026",
+   "key": [
+    [
+     "#f6dd8a",
+     "One-family homes"
+    ],
+    [
+     "#eeb35c",
+     "One and two-family homes"
+    ],
+    [
+     "#cf7a3a",
+     "Apartments"
+    ],
+    [
+     "#d9546b",
+     "Shops and offices"
+    ],
+    [
+     "#8f7ac0",
+     "McLean district"
+    ],
+    [
+     "#5b9bb5",
+     "Belmont Uplands"
+    ]
+   ],
+   "say": "{0}. {1}{2}",
+   "note": "In short, not the full rule. Ask the Town before you plan anything.",
+   "source": "Town of Belmont, zoning map",
+   "url": "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/OpenGov_Flags/FeatureServer",
+   "licence": "No terms stated",
+   "file": "zoning.json",
+   "count": 518
+  },
+  {
+   "name": "zoning-extra",
+   "group": "Rules and records",
+   "title": "Extra zoning for homes and shops",
+   "kind": "areas",
+   "unit": "areas",
+   "date": "2026",
+   "key": [
+    [
+     "#f2b544",
+     "Several homes on a lot"
+    ],
+    [
+     "#c8652b",
+     "Apartment buildings"
+    ],
+    [
+     "#c2417c",
+     "Homes above shops"
+    ],
+    [
+     "#4d78b8",
+     "Belmont Center"
+    ],
+    [
+     "#5f9e77",
+     "Another extra rule"
+    ]
+   ],
+   "marks": 3,
+   "say": "{0}{1}",
+   "note": "Areas where the By-Law lets an owner choose a second set of rules. In short, not the full rule. Ask the Town before you plan anything.",
+   "source": "Town of Belmont, zoning map",
+   "url": "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/OpenGov_Flags/FeatureServer",
+   "licence": "No terms stated",
+   "file": "zoning-extra.json",
+   "count": 79
+  },
+  {
+   "name": "historic-districts",
+   "group": "Rules and records",
+   "title": "Historic districts",
+   "kind": "areas",
+   "unit": "districts",
+   "date": "2026",
+   "key": [
+    [
+     "#8c3b2e",
+     "The Town's own, with rules for the outside of buildings"
+    ],
+    [
+     "#d99a3d",
+     "On the National Register, a list of honor"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Where the two overlap, a tap names the Town's.",
+   "source": "Town of Belmont, and the Massachusetts Historical Commission through MassGIS",
+   "url": "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/Historic_District_Zones/FeatureServer",
+   "licence": "Town: no terms stated. MassGIS: public domain",
+   "file": "historic-districts.json",
+   "count": 8
+  },
+  {
+   "name": "historic-buildings",
+   "group": "Rules and records",
+   "title": "Historic buildings",
+   "kind": "buildings",
+   "unit": "buildings",
+   "date": "2026",
+   "key": [
+    [
+     "#c8502e",
+     "On the Town's list of significant buildings"
+    ],
+    [
+     "#e0a030",
+     "In the State's historic inventory"
+    ]
+   ],
+   "say": "{0}",
+   "note": "The Town can ask an owner to wait before a building on its list is torn down. The inventory is a survey, and brings no rule. Names of homes are left out.",
+   "source": "Town of Belmont, and the Massachusetts Historical Commission through MassGIS",
+   "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory",
+   "licence": "Town: no terms stated. MassGIS: public domain",
+   "file": "historic-buildings.json",
+   "count": 777
+  },
+  {
+   "name": "flood",
+   "group": "Rules and records",
+   "title": "Flood areas",
+   "kind": "areas",
+   "unit": "areas",
+   "date": "2026",
+   "key": [
+    [
+     "#1c5fa8",
+     "1 in 100 chance each year"
+    ],
+    [
+     "#7fb2e5",
+     "1 in 500 chance each year"
+    ]
+   ],
+   "say": "{0}",
+   "note": "From the federal flood maps. Not an official flood determination.",
+   "source": "FEMA, National Flood Hazard Layer",
+   "url": "https://www.fema.gov/flood-maps/national-flood-hazard-layer",
+   "licence": "Public domain",
+   "file": "flood.json",
+   "count": 52
+  },
+  {
+   "name": "precincts",
+   "group": "Rules and records",
+   "title": "Voting precincts, 2022",
+   "kind": "areas",
+   "unit": "precincts",
+   "date": "2022",
+   "key": [
+    [
+     "#e07a5f",
+     "Precinct 1"
+    ],
+    [
+     "#3d8b8b",
+     "Precinct 2"
+    ],
+    [
+     "#e9b44c",
+     "Precinct 3"
+    ],
+    [
+     "#7b6fb0",
+     "Precinct 4"
+    ],
+    [
+     "#81b29a",
+     "Precinct 5"
+    ],
+    [
+     "#c75d8a",
+     "Precinct 6"
+    ],
+    [
+     "#5a8fc7",
+     "Precinct 7"
+    ],
+    [
+     "#a3794f",
+     "Precinct 8"
+    ]
+   ],
+   "say": "Precinct {0}",
+   "note": "Belmont elects its Town Meeting members by precinct. Ask the Town Clerk where you vote.",
+   "source": "MassGIS, 2022 Wards and Precincts",
+   "url": "https://www.mass.gov/info-details/massgis-data-2022-wards-subprecincts",
+   "licence": "Public domain",
+   "file": "precincts.json",
+   "count": 8
+  },
+  {
+   "name": "open-space",
+   "group": "Rules and records",
+   "title": "Public open space",
+   "kind": "areas",
+   "unit": "places",
+   "date": "2026",
+   "key": [
+    [
+     "#4f9d55",
+     "Open to all"
+    ],
+    [
+     "#b5a642",
+     "Open in part, or at some hours"
+    ]
+   ],
+   "say": "{0}",
+   "note": "Private land is left out. Look for the rules at the gate.",
+   "source": "MassGIS, Protected and Recreational OpenSpace",
+   "url": "https://www.mass.gov/info-details/massgis-data-protected-and-recreational-openspace",
+   "licence": "Public domain",
+   "file": "open-space.json",
+   "count": 23
+  },
+  {
+   "name": "built",
+   "group": "Buildings",
+   "title": "When buildings went up",
+   "kind": "buildings",
+   "unit": "buildings",
+   "date": "2026",
+   "key": [
+    [
+     "#5e2a5b",
+     "Before 1900"
+    ],
+    [
+     "#a23b5b",
+     "1900 to 1919"
+    ],
+    [
+     "#e0704f",
+     "1920 to 1939"
+    ],
+    [
+     "#f2b35e",
+     "1940 to 1959"
+    ],
+    [
+     "#a9cf9b",
+     "1960 to 1999"
+    ],
+    [
+     "#3f8fb0",
+     "2000 and later"
+    ]
+   ],
+   "say": "Built {0}, by the assessors",
+   "note": "The assessors' year, often a round guess for an old house. Sheds and garages take the year of the main building.",
+   "source": "MassGIS, Property Tax Parcels, with the records of the Town of Belmont's assessors",
+   "url": "https://www.mass.gov/info-details/massgis-data-property-tax-parcels",
+   "licence": "Public domain",
+   "file": "built.json",
+   "count": 9416
+  },
+  {
+   "name": "kinds",
+   "group": "Buildings",
+   "title": "What buildings are used for",
+   "kind": "buildings",
+   "unit": "buildings",
+   "date": "2026",
+   "key": [
+    [
+     "#f3d58a",
+     "House, for one or two families"
+    ],
+    [
+     "#eba456",
+     "Three-family house"
+    ],
+    [
+     "#cc6b3d",
+     "Apartments"
+    ],
+    [
+     "#d1495b",
+     "Shop"
+    ],
+    [
+     "#5b7db1",
+     "Office"
+    ],
+    [
+     "#7a7a72",
+     "Industry or storage"
+    ],
+    [
+     "#6a9f6e",
+     "School, church, Town or the like"
+    ]
+   ],
+   "say": "{0}",
+   "note": "From the assessors' class for each parcel. Sheds, garages and buildings with no class are left out.",
+   "source": "MassGIS, Property Tax Parcels, with the records of the Town of Belmont's assessors",
+   "url": "https://www.mass.gov/info-details/massgis-data-property-tax-parcels",
+   "licence": "Public domain",
+   "file": "kinds.json",
+   "count": 7194
+  },
+  {
+   "name": "heights",
+   "group": "Buildings",
+   "title": "Height of buildings, 2021",
+   "kind": "buildings",
+   "unit": "buildings",
+   "date": "2021",
+   "key": [
+    [
+     "#f6e3a8",
+     "Under 15 ft"
+    ],
+    [
+     "#efb95f",
+     "15 to 25 ft"
+    ],
+    [
+     "#dc7f45",
+     "25 to 35 ft"
+    ],
+    [
+     "#b1434a",
+     "35 to 50 ft"
+    ],
+    [
+     "#5b2352",
+     "50 ft or more"
+    ]
+   ],
+   "say": "{0} ft to the top of the roof, by laser",
+   "note": "Only heights measured by laser from the air are shown. Buildings with an estimated height, or none, are left out.",
+   "source": "US Geological Survey, 3D Elevation Program",
+   "url": "https://www.usgs.gov/3d-elevation-program",
+   "licence": "Public domain",
+   "file": "heights.json",
+   "count": 8870
+  },
+  {
+   "name": "bus-service",
+   "group": "Getting around",
+   "title": "How often a bus comes",
+   "kind": "dots",
+   "unit": "stops",
+   "dot": [
+    5,
+    7,
+    9,
+    12
+   ],
+   "date": "2027",
+   "key": [
+    [
+     "#9ecae1",
+     "Under 20 buses on a weekday"
+    ],
+    [
+     "#5b9bd0",
+     "20 to 49"
+    ],
+    [
+     "#2468a8",
+     "50 to 79"
+    ],
+    [
+     "#0b2f63",
+     "80 or more"
+    ]
+   ],
+   "say": "{0}, route {1}: {2} buses on a weekday",
+   "note": "By the MBTA's winter schedule for a Wednesday, January 6, 2027. Not live.",
+   "source": "MassDOT and MBTA, GTFS",
+   "url": "https://www.mbta.com/developers/gtfs",
+   "licence": "MassDOT Developers License Agreement",
+   "file": "bus-service.json",
+   "count": 71
+  },
+  {
+   "name": "sidewalks",
+   "group": "Getting around",
+   "title": "Which streets have sidewalks",
+   "kind": "lines",
+   "unit": "pieces of street",
+   "wide": [
+    3,
+    3,
+    3
+   ],
+   "date": "2026",
+   "key": [
+    [
+     "#2f8f5b",
+     "On both sides"
+    ],
+    [
+     "#e2a72e",
+     "On one side"
+    ],
+    [
+     "#c8402f",
+     "On neither side"
+    ]
+   ],
+   "say": "{0}: a sidewalk on {1}",
+   "note": "The State's road inventory. It can be out of date, and it does not say what state a sidewalk is in.",
+   "source": "MassDOT, Road Inventory",
+   "url": "https://www.mass.gov/info-details/massgis-data-massachusetts-department-of-transportation-massdot-roads",
+   "licence": "Public domain",
+   "file": "sidewalks.json",
+   "count": 1369
+  },
+  {
+   "name": "crosswalks",
+   "group": "Getting around",
+   "title": "Crosswalks",
+   "kind": "dots",
+   "unit": "crosswalks",
+   "dot": 4,
+   "date": "2026",
+   "key": [
+    [
+     "#d1495b",
+     "A painted crosswalk"
+    ]
+   ],
+   "say": "A crosswalk",
+   "note": "From the Town's map of its streets. Paint fades, and streets are paved again, so look before you count on one.",
+   "source": "Town of Belmont, street map",
+   "url": "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/",
+   "licence": "No terms stated",
+   "file": "crosswalks.json",
+   "count": 515
+  }
+ ]
+}

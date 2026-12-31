@@ -160,12 +160,16 @@
     <div class="cityNotes">
       <div id="cityYears" hidden></div>
       <p id="cityOldKey" hidden>March 1922. Pink: brick. Yellow: wood. Blue: stone or cement. Purple: today’s streets. Only 7 of 24 sheets could be placed, round Cushing Square, Waverley Square and Concord Avenue. Belmont Center has none.</p>
+      <details id="cityLayerKey" hidden></details>
     </div>
-    <button id="cityOld" type="button" aria-pressed="false">1922 map</button>
+    <div class="cityTools">
+      <button id="cityOld" type="button" aria-pressed="false">1922 map</button>
+      <select id="cityLayer" aria-label="Show a layer of records on the map"><option value="">Show a layer</option></select>
+    </div>
     <p class="cityCredit"><span id="cityOldCredit" hidden><a href="https://www.loc.gov/item/sanborn03690_004/" target="_blank" rel="noopener">1922: Sanborn map, Library of Congress</a> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · MassGIS</p>
   </div>
   <div class="cityBar">
-    <p id="cityPick" role="status">Tap a street or a place.</p>
+    <div><p id="cityPick" role="status">Tap a street or a place.</p><p id="cityRecord" role="status"></p></div>
     <button id="cityGo" type="button" class="pine" hidden>Go here</button>
   </div>
 </dialog>

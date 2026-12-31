@@ -28,6 +28,7 @@ import {createSound} from "./sound.mjs";
 import {createTime} from "./time.mjs";
 import {createStations} from "./stations.mjs";
 import {createStops} from "./stops.mjs";
+import {createMapLayers} from "./maplayers.mjs";
 import {createAccess} from "./access.mjs";
 import {createWalks} from "./walks.mjs";
 
@@ -269,6 +270,7 @@ async function start() {
   modules.life = createLife(ctx);
   modules.trains = createTrains(ctx); // after life: they are hidden with it
   modules.stations = createStations(ctx); // platforms and stairs (stations.mjs)
+  modules.maplayers = createMapLayers(ctx); // the layers of the town map (maplayers.mjs)
   modules.stops = createStops(ctx); // the cards of the stations and bus stops (stops.mjs)
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
   modules.sound = W.sound = createSound(ctx);

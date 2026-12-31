@@ -149,7 +149,11 @@ ${body}
     const s = statSync(resolve(root, "data", p));
     return s.isDirectory() ? readdirSync(resolve(root, "data", p)).reduce((t, f) => t + statSync(resolve(root, "data", p, f)).size, 0) : s.size;
   };
-  const files = DATA.map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
+  const layers = json("maplayers/index.json").layers.map(l => ["maplayers/" + (l.file || (l.folder ? l.folder + "index.json" : l.picture.file)), `${l.title}, a layer of the town map. ${l.note}`, l.source, l.url, l.licence === "Public domain" ? PUBLIC : null, l.licence,
+    l.folder ? "Feet from the origin. The list names square WebP pictures in five sizes, in the same folder" : l.picture ? "A picture. west and north in maplayers/index.json are feet from the origin to its top left corner, and each pixel is " + l.picture.cell + " ft"
+      : l.kind === "buildings" ? "No positions: each row names a building by its number in walk/tiles" : "Whole feet from the origin. In a line or ring, every point after the first is the step from the one before it"]);
+  layers.unshift(["maplayers/index.json", "The layers of the town map: names, colors, notes, sources and what the facts in each layer's file mean", "Open Belmont. Each layer names its own source", REPO, null, "Each layer names its own", "A row starts with the number of its line in key, and its last facts fill {0}, {1} in say"]);
+  const files = [...DATA, ...layers].map(([path, holds, source, page, licence, terms, units]) => ({url: base + (path.endsWith("/") ? "walk/manifest.json" : path), path: "walk/data/" + path, holds, source, source_url: page, licence: terms, licence_url: licence, units, bytes: bytes(path),
     ...(path.endsWith("/") ? {note: "The url is the list of tiles. Each tile's file is relative to walk/data/walk/."} : {})}));
   write("data/index.json", JSON.stringify({title: "Open Belmont data files", home: site + "/", put_together: m.snapshot, code: REPO,
     coordinates: {crs: m.crs, name: "NAD83 / Massachusetts Mainland, US survey feet", origin: m.origin, how: "Turn a position into feet from the origin, using the units given with each file. Then add the origin to get EPSG:2249 east and north."},
