@@ -582,6 +582,7 @@ body:has(#years:not([hidden])) #walkCard{display:none}
   #walkFold{display:block;flex:none;min-height:40px;margin:-4px 0;padding:0 8px;font-size:12px;font-weight:600;color:var(--pine)}
   #walkMore>summary{display:inline-block;padding:7px 0 5px;font-size:12px;font-weight:600;color:var(--pine);cursor:pointer}
   .walkFolded #walkBody>:not(h2){display:none}
+  #walkMap{float:right;margin:4px 0 0 8px;padding:6px 10px;font-size:12px}
   .walkSteps{margin-top:4px}
 }
 @media (orientation:landscape) and (max-height:530px){
