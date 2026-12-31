@@ -4,6 +4,7 @@
 // Checks the place pages and the files for search engines and agents.
 // Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
 // fails on a page error, a missing file, or a request to another site.
+// The place `walks` checks the three guided walks, stop by stop.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker.
 import {mkdir, readFile} from "node:fs/promises";
@@ -188,8 +189,9 @@ async function report(name, page, problems) {
   await named(page, problems, "the landing page");
   // The walk is not needed to check where a link goes, so it is not loaded.
   await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
+  if (await page.locator('#walks a[href^="walk/?walk="]').count() !== 3) problems.push("the landing page does not offer the three walks");
   const keys = await page.evaluate(() => [...document.querySelectorAll(".places a:not(.about)")].map(a => a.hash));
-  for (const old of ["#-300.0,900.0,20", "#to=-300,900", "#at=42.3958,-71.1765,90", "?mode=geometry#belmont-center", ...keys]) {
+  for (const old of ["#-300.0,900.0,20", "#to=-300,900", "#at=42.3958,-71.1765,90", "?mode=geometry#belmont-center", "?walk=trees-and-water", ...keys]) {
     await page.goto("about:blank");
     await page.goto(origin + "/" + old);
     await page.waitForURL(origin + "/walk/" + old, {timeout: 5000}).catch(() => problems.push("old link not sent on: " + old));
@@ -537,7 +539,74 @@ async function stationChecks(page, problems, name, illustrated) {
   if (name === "Belmont" && illustrated && !seen.old) problems.push("the old Belmont Center station is not drawn by hand");
 }
 
-for (const place of places) {
+// The guided walks (walks.mjs): each opens from its link, every stop stands on the map, outside every building, with a
+// card that shows its source and covers nothing else, and Next, Back and close work.
+async function walkChecks() {
+  const {walks} = JSON.parse(await readFile(new URL("../data/walk/walks.json", import.meta.url), "utf8"));
+  if (walks.length !== 3 || walks.some(w => w.stops.length < 6 || w.stops.length > 8)) failed++, console.log("FAIL walks: there should be three, of 6 to 8 stops");
+  for (const walk of walks) {
+    const {page, problems} = await open();
+    try {
+      await page.goto(`${origin}/walk/?walk=${walk.key}${options.mode === "geometry" ? "&mode=geometry" : ""}`);
+      await page.waitForFunction(() => window.belmontWalk?.ready && document.querySelector("#cover").hidden, null, {timeout: 240000, polling: 500});
+      const there = async k => {
+        const stop = walk.stops[k], name = `stop ${k + 1}`;
+        // There, and the tile under it is in, so that its walls are known.
+        await page.waitForFunction(([x, y]) => {
+          const W = belmontWalk, s = W.modules.movement.position();
+          return !W.modules.walks.open()?.gliding && Math.hypot(s.x - x, s.y - y) < 1 && W.tiles.has(Math.floor(x / 1000) + "_" + Math.floor(y / 1000));
+        }, stop.at, {timeout: 120000, polling: 300});
+        const seen = await page.evaluate(([x, y]) => {
+          const W = belmontWalk, b = W.ground.bounds, card = document.querySelector("#walkCard"), r = card.getBoundingClientRect();
+          const covered = ["#placeBar", "#nav .card", "#trains", "#info"].filter(q => {
+            const e = document.querySelector(q)?.getBoundingClientRect();
+            return e && e.width && r.left < e.right - 1 && r.right > e.left + 1 && r.top < e.bottom - 1 && r.bottom > e.top + 1;
+          });
+          const next = document.querySelector("#walkNext").getBoundingClientRect();
+          return {inside: W.inside(x, y), off: x < b.west || x > b.east || y < b.south || y > b.north, covered,
+            out: !r.width || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight || document.elementFromPoint(next.x + next.width / 2, next.y + next.height / 2)?.id !== "walkNext",
+            text: card.innerText, links: [...card.querySelectorAll("#walkSource a")].map(a => a.href)};
+        }, stop.at);
+        if (seen.inside) problems.push(name + " is inside a building");
+        if (seen.off) problems.push(name + " is off the map");
+        if (seen.covered.length) problems.push(`${name}'s card covers ${seen.covered}`);
+        if (seen.out) problems.push(name + "'s card is out of view or its Next is covered");
+        if (!stop.sources?.length || stop.sources.some(s => !s.name || !/^https:\/\//.test(s.url)) || seen.links.length !== stop.sources.length) problems.push(name + " does not show a source");
+        if (!seen.text.includes(stop.text) || !seen.text.includes(`Stop ${k + 1} of ${walk.stops.length}`)) problems.push(name + "'s card has the wrong words");
+      };
+      for (let k = 0; k < walk.stops.length; k++) {
+        if (k) await page.locator("#walkNext").click();
+        await there(k);
+        await page.screenshot({path: join(options.out, `walk-${walk.key}-${k + 1}-${options.size}.jpg`), type: "jpeg", quality: 70});
+      }
+      // Back goes a stop back, by keyboard too, and the close button and Escape end the walk.
+      await page.locator("#walkBack").focus();
+      await page.keyboard.press("Enter");
+      await there(walk.stops.length - 2);
+      if (walk.stops.some(s => s.map1922)) {
+        await page.locator("#walkNext").click();
+        await page.locator("#walkMap").click();
+        if (await page.locator("#cityOld").getAttribute("aria-pressed") !== "true") problems.push("the walk's button does not open the map of 1922");
+        await page.locator("#cityClose").click();
+      }
+      await page.locator("#walkClose").click();
+      if (await page.locator("#walkCard").isVisible()) problems.push("close does not end the walk");
+      // And it starts again from the Places menu.
+      await page.locator("#views>summary").click();
+      await page.locator(`#walkList [data-walk=${walk.key}]`).click();
+      if (!await page.locator("#walkCard").isVisible()) problems.push("the Places menu does not start the walk");
+      await there(0);
+      await page.keyboard.press("Escape");
+      if (await page.locator("#walkCard").isVisible()) problems.push("Escape does not end the walk");
+    } catch (e) {
+      problems.push(e.message.split("\n")[0]);
+    }
+    await report("walk " + walk.key, page, problems);
+  }
+}
+
+if (places.includes("walks")) await walkChecks();
+for (const place of places.filter(p => p !== "walks")) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);

@@ -24,6 +24,7 @@ export function buildLanding(root, dist) {
     SITE, STRUCTURED: extra.home, PLACE_LINKS: extra.placeLinks,
     PLACE_KEYS: JSON.stringify(m.places.map(p => p.key)),
     PLACES: m.places.map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a><a class="about" href="places/${esc(p.key)}/" aria-label="Facts about ${esc(p.name)}">Facts</a></li>`).join("\n      "),
+    WALKS: json("walk/walks.json").walks.map(w => `<li><a href="walk/?walk=${esc(w.key)}">${esc(w.title)}</a><p>${esc(w.about)} ${w.stops.length} stops.</p></li>`).join("\n      "),
     SNAPSHOT: day(m.snapshot), OSM_DATE: day(m.osm.extract_timestamp),
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees), HEIGHTS: n(heights.rows.length),
     MEASURED: n(heights.rows.filter(r => /lidar/.test(heights.sources[r[2]])).length), HISTORIC: n(Object.keys(json("walk/card-facts.json").buildings).length), TOWN_HISTORIC: n(Object.keys(json("walk/card-facts.json").town).length),

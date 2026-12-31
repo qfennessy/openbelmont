@@ -9,7 +9,7 @@
   var places = {{PLACE_KEYS}};
   function forward() {
     var hash = location.hash;
-    if (/^#(to=|at=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
+    if (/^#(to=|at=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view|walk)=/.test(location.search))
       location.replace("walk/" + location.search + hash);
   }
   addEventListener("hashchange", forward);
@@ -68,6 +68,14 @@
       {{PLACES}}
     </ul>
     <p class="hint">Pictures are from the walk. Facades, tree shapes, cars and people are drawn, not recorded.</p>
+  </section>
+
+  <section id="walks" class="wrap">
+    <h2>Take a guided walk</h2>
+    <p class="lead">A few stops each, with a line or two at every one. Go at your own pace, and wander off whenever you like.</p>
+    <ul class="links">
+      {{WALKS}}
+    </ul>
   </section>
 
   <section id="records" class="wrap">
