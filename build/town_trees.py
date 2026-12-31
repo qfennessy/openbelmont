@@ -1,7 +1,7 @@
 """The Town's public trees: python3 build/town_trees.py <raw> <data>
 
-Run it after build_data.py. The Town's list gives each tree's place, species, trunk and a range for its height. The
-crowns seen from space (walk/canopy.json) are older and name no species. So each crown near a listed tree is tied to
+Run it after laser_trees.py. The Town's list gives each tree's place, species, trunk and a range for its height. The
+crowns that the laser survey measured (walk/canopy.json) name no species. So each crown near a listed tree is tied to
 that tree, and the list decides where the trunk stands and what kind of tree it is.
 
   data/city/trees.json    the Town's trees, then the OpenStreetMap trees that the Town does not list
@@ -111,4 +111,4 @@ dump = lambda p, v: (OUT / p).write_text(json.dumps(v, separators=(",", ":"), en
 dump("walk/canopy.json", canopy)
 dump("city/trees.json", dict(source=f"{TOWN}, and OpenStreetMap natural=tree (ODbL) for {len(kept)} more", town=town, fields=FIELDS, strings=strings, trees=trees))
 print("Town trees", town, "sites without a tree", skipped, "from OpenStreetMap", len(kept), "of", len(old["trees"]))
-print("trees with a crown seen from space", len(tied), "crowns tied", sum(1 for r in rows if r[4]), "of", len(rows), "no species", sum(1 for t in trees[:town] if t[3] is None))
+print("trees with a measured crown", len(tied), "crowns tied", sum(1 for r in rows if r[4]), "of", len(rows), "no species", sum(1 for t in trees[:town] if t[3] is None))

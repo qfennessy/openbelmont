@@ -544,63 +544,9 @@ dump("layers/service-shapes.json", dict(feed=info["feed_version"], routes=[dict(
 dump("layers/bus-routes.json", dict(feed=info["feed_version"], routes=[bus[k] for k in sorted(bus, key=lambda k: (len(k), k))], stops=list(bstops.values())))
 print("rail", len(rail), sorted(stations), "bus", sorted(bus), "stops", len(bstops))
 
-# ---------- tree crowns ----------
-chm = np.load(SRC / "chm.npy").astype("f4") * 3.28084      # 3 ft cells, metres above ground
-X0, Y1, C = 728000 - ox, 2981000 - oy, 3.0
-# The satellite tree map lies about 30 ft too far west and 6 ft too far north all over Belmont. Moved back, 91% of the laser
-# survey's tree points of 2021 fall under its trees. As it came, 60% did.
-chm = np.roll(chm, (round(6 / C), round(30 / C)), axis=(0, 1))
-H, W = chm.shape
-from rasterio.features import rasterize  # noqa: E402
-from rasterio.transform import from_origin  # noqa: E402
-tr = from_origin(X0, Y1, C, C)
-ras_of = lambda gs: rasterize(((g, 1) for g in gs), (H, W), transform=tr, dtype="uint8").astype(bool)  # noqa: E731
-bld = ras_of([b["g"] for b in B])
-hard = ras_of([LineString(np.asarray(g).reshape(-1, 2) / 10).buffer(9 if f["tags"].get("highway") == "service" else 14) for f in L["streets"] for g in f["g"]]
-              + [Polygon(np.asarray(f["g"][0]).reshape(-1, 2) / 10) for f in json.load(open(OUT / "city/parking.json"))["features"]])
-clear = ndi.distance_transform_edt(~bld).astype("f4") * C
-inarea = ras_of([AREA.buffer(150)])
-chm[clear < 4] = 0
-s = ndi.gaussian_filter(chm, 1.1)
-top = np.zeros_like(bld)
-for r, lo, hi in ((2, 13, 26), (3, 26, 46), (4, 46, 66), (5, 66, 999)):
-    band = (s >= lo) & (s < hi)
-    top |= band & (s >= ndi.maximum_filter(s, 2 * r + 1))
-top &= inarea
-ti, tj = np.nonzero(top)
-order = np.argsort(-s[ti, tj], kind="stable")
-taken, out = np.zeros_like(bld), []
-moved = dropped = 0
-for i, j in zip(ti[order].tolist(), tj[order].tolist()):
-    if taken[max(0, i - 2):i + 3, max(0, j - 2):j + 3].any():
-        continue
-    taken[i, j] = True
-    h, rad = float(s[i, j]) * 1.06, 0.0
-    for di, dj in ((0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)):
-        last, d = s[i, j], 0
-        for q in range(1, 11):
-            a, b = i + di * q, j + dj * q
-            if not (0 <= a < H and 0 <= b < W) or s[a, b] < 0.5 * h or s[a, b] > last + 1.2:
-                break
-            last, d = min(last, s[a, b]), q
-        rad += d * C * math.hypot(di, dj) + C / 2
-    w = 2 * rad / 8
-    if hard[i, j]:
-        # The satellite canopy hangs over the street: the trunk stands beside it.
-        w0 = hard[max(0, i - 5):i + 6, max(0, j - 5):j + 6]
-        fi, fj = np.nonzero(~w0 & ~bld[max(0, i - 5):i + 6, max(0, j - 5):j + 6])
-        if not len(fi):
-            dropped += 1
-            continue
-        fi, fj = fi + max(0, i - 5), fj + max(0, j - 5)
-        q = np.argmin((fi - i) ** 2 + (fj - j) ** 2)
-        i, j = int(fi[q]), int(fj[q])
-        moved += 1
-    x, y = X0 + (j + 0.5) * C, Y1 - (i + 0.5) * C
-    out.append([round(x * 10), round(y * 10), round(h * 10), round(max(8, min(w, 60)) * 10), 0, round(min(60, float(clear[i, j])) * 10)])
-out.sort()
-
-# Trees mapped one by one in OpenStreetMap. Each takes the height and width of the nearest free crown within 20 ft.
+# ---------- trees ----------
+# Tree crowns come from the laser survey (laser_trees.py), which also puts their number in the manifest.
+# Trees mapped one by one in OpenStreetMap.
 mapped, names = [], []
 for e in EL:
     t = tags(e)
@@ -614,21 +560,8 @@ for e in EL:
     if name and name not in names:
         names.append(name)
     mapped.append([e["id"], round(x * 10), round(y * 10), names.index(name) if name else None, 0])
-crowns = shapely.STRtree([Point(r[0] / 10, r[1] / 10) for r in out])
-pairs = []
-for m, t in enumerate(mapped):
-    p = Point(t[1] / 10, t[2] / 10)
-    pairs += [(p.distance(crowns.geometries[i]), m, int(i)) for i in crowns.query(p, "dwithin", distance=20)]
-used_t, used_c = set(), set()
-for _, m, i in sorted(pairs):
-    if m not in used_t and i not in used_c:
-        used_t.add(m)
-        used_c.add(i)
-        out[i][4] = mapped[m][0]
-print("mapped trees", len(mapped), "with a crown", len(used_t))
-dump("walk/canopy.json", dict(rows=out, city_clear=[], source="Meta and World Resources Institute, Canopy Height Maps v2 (CC BY 4.0). The pictures are some years old, so some trees are gone and some are missing."))
+print("mapped trees", len(mapped))
 dump("city/trees.json", dict(source="OpenStreetMap natural=tree (ODbL)", fields=["OBJECTID", "east", "north", "Common_Name", "Diameter_at_Breast_Height"], strings=names, trees=mapped))
-print("tree crowns", len(out), "moved off paving", moved, "dropped", dropped)
 
 # ---------- places and the manifest ----------
 pl = []
@@ -638,7 +571,7 @@ for key, name, lon, lat, *_ in PLACES:
 (OUT / "walk").mkdir(exist_ok=True)
 (OUT / "walk/manifest.json").write_text(json.dumps(dict(
     schema=1, title="Belmont Walk", snapshot=DATE, crs="EPSG:2249", origin=ORIGIN, unit="0.1 US survey foot", tile_ft=TILE,
-    counts=dict(buildings=len(B), parcels=len(P), tiles=len(entries), trees=len(out)), start=dict(place="belmont-center", heading_deg=20, eye_ft=5.5), places=pl,
+    counts=dict(buildings=len(B), parcels=len(P), tiles=len(entries), trees=0), start=dict(place="belmont-center", heading_deg=20, eye_ft=5.5), places=pl,
     osm=dict(attribution="© OpenStreetMap contributors", license="ODbL 1.0", extract_timestamp=STAMP, copyright_url="https://www.openstreetmap.org/copyright", layers=orefs),
     city=dict(notice=NOTICE, credit=CREDIT, heights=dict(path="data/walk/heights.json", levels="data/walk/levels.json", basis="USGS lidar, else OpenStreetMap or Overture Maps"), trees=dict(path="data/city/trees.json"), layers=refs),
     layers=[dict(key="terrain", path="data/layers/terrain.json"), dict(key="service-shapes", path="data/layers/service-shapes.json"), dict(key="bus-routes", path="data/layers/bus-routes.json")],
