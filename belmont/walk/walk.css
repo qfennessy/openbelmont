@@ -215,7 +215,8 @@ body[data-mode=geometry] #lightBar{display:none}
 #whatIsReal summary:before{content:"▸";margin-right:2px}#whatIsReal details[open] summary:before{content:"▾"}
 #whatIsReal a{display:inline;padding:0;color:var(--pine);white-space:normal;text-decoration:underline}
 #illustration button{display:inline;padding:0;color:var(--pine);text-decoration:underline;border-radius:0}
-.legend li em{font-weight:650;font-style:normal}
+.legend li em{font-weight:650;font-style:normal;margin-right:4px}
+.legend li span span{display:block}
 #info p.real{margin:0 0 10px;padding:6px 9px;border-radius:8px;background:#e9efe6;font-size:12.5px;line-height:1.4}
 #info .est{font-weight:700;color:#754417}
 

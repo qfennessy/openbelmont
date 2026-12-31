@@ -12,7 +12,7 @@
 //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
 import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
-import {WORDS, cardLine, drawnNote, isEstimate} from "./real.mjs";
+import {WORDS as REAL_WORDS, cardLine, drawnNote, isEstimate} from "./real.mjs";
 import {createCityMap} from "./citymap.mjs";
 import {createMinimap} from "./minimap.mjs";
 import {createSearch} from "./search.mjs";
@@ -599,7 +599,7 @@ export function createUI(ctx) {
       if (seen.get(p.source).some(row => row.includes(`</i>${LAYER_NAMES[name] || name}`))) continue;
       seen.get(p.source).push(`<i style="background:${p.color}"></i>${LAYER_NAMES[name] || name}${p.illustration ? " *" : ""}`);
     }
-    const rows = [`<li><b>What is real?</b><span>${Object.values(WORDS).map(([name, meaning]) => `<span><em>${name}:</em> ${meaning}</span>`).join("")}</span></li>`,
+    const rows = [`<li><b>What is real?</b><span>${Object.values(REAL_WORDS).map(([name, meaning]) => `<span><em>${name}:</em> ${meaning}</span>`).join("")}</span></li>`,
       `<li><b>${SOURCES.MassGIS}</b><span><i style="background:${st.building.wall || st.building.walls[0]}"></i>building: drawn to its recorded or estimated height` +
       `<i style="background:${st.building.slab};border:2px solid ${st.building.slabEdge}"></i>structure with no height mapped: ` +
       `a pale low marker with a dark outline in Geometry. Its height is unknown.</span></li>`];

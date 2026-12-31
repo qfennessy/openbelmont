@@ -138,6 +138,9 @@ for (const place of places) {
       if (!found) problems.push("no building card opened");
       if (!await page.waitForFunction(() => (t => /Voting precinct/.test(t) && /What zoning allows/.test(t))(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) problems.push("the card has no State facts or no zoning");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // The legend gives the four words with their meanings.
+      const legend = await page.evaluate(() => document.querySelector("#legend-list").textContent);
+      if (!["Recorded: A public record", "Estimated: Worked out", "Drawn: Made up", "Missing: No record"].every(w => legend.includes(w))) problems.push("the legend does not say what the four words mean");
       // A card with an Overture height says "estimated" beside it, and in its line.
       const guessed = await page.evaluate(() => {
         const {modules, ctx} = belmontWalk, at = modules.movement.position();
