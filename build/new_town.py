@@ -126,7 +126,7 @@ for e in els:
     if e["type"] == "node" and e.get("tags", {}).get("highway") == "bus_stop" and (m := re.search(r"(?: - |@ )((?:[A-Z][a-z']+ )?[A-Z][a-z']+ Square)$", e.get("tags", {}).get("name", ""))) and inside.contains(Point(to_sp(e["lon"], e["lat"]))):
         squares[m[1].strip()].append((e["lon"], e["lat"]))
 stops = [dict(type="node", lon=float(np.mean(v, 0)[0]), lat=float(np.mean(v, 0)[1]), tags=dict(name=k, square=len(v))) for k, v in squares.items()]
-WANTED = [(lambda t: t.get("square") or t.get("place") in ("square", "suburb", "neighbourhood", "village"), 3), (lambda t: t.get("amenity") == "townhall", 1),
+WANTED = [(lambda t: t.get("square") or t.get("place") in ("square", "suburb", "neighbourhood", "village") and "District" not in t["name"], 3), (lambda t: t.get("amenity") == "townhall", 1),
           (lambda t: t.get("amenity") == "library", 1), (lambda t: t.get("railway") == "station", 1),
           (lambda t: t.get("natural") == "water" and t.get("water") != "river", 1), (lambda t: t.get("leisure") in ("park", "nature_reserve"), 2)]
 seen = []
@@ -141,9 +141,9 @@ for test, most in WANTED:
             continue
         b = e.get("bounds")
         size = (b["maxlon"] - b["minlon"]) * (b["maxlat"] - b["minlat"]) if b else 0
-        # The town's own library before a school's, a square with more stops, then the larger of two.
-        main = bool(re.search(r"Public|Free|Square|Center|" + name, t["name"]))
-        found.append((not main, -t.get("square", 0), -size, t["name"], ll))
+        # The town's own library before a school's, a real center before a school or a memorial, a square with more stops, then the larger of two.
+        main = bool(re.search(r"Public|Free|Square|Center|" + name, t["name"])) - bool(re.search(r"School|Memorial", t["name"]))
+        found.append((-main, -t.get("square", 0), -size, t["name"], ll))
     for *_, label, (lon, lat) in sorted(found)[:1 if most == 1 else None]:  # one library, not a second best
         if most and label not in [s[1] for s in seen] and all(math.dist((lon, lat), (s[2], s[3])) > 0.002 for s in seen):
             key = "-".join("".join(c if c.isalnum() else " " for c in label.lower()).split())
