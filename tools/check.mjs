@@ -28,6 +28,46 @@ async function open() {
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
   return {page, problems};
 }
+// The map of 1922 is loaded only when asked for, and its property lines lie under today's at one crossing.
+const CORNER = [[4857,-5724],[4861,-5674],[4866,-5725],[4873,-5725],[4881,-5676],[4890,-5677],[4894,-5727],[4902,-5728],[4909,-5765],[4909,-5757],[4910,-5679],[4911,-5740],[4917,-5679],[4925,-5680],[4933,-5681],[4943,-5681],[4948,-5779],[4949,-5770],[4950,-5754],[4951,-5744],[4953,-5682],[4959,-5731],[4963,-5683],[4969,-5732],[4975,-5684],[4980,-5733],[4988,-5734],[4990,-5686],[4998,-5686],[5005,-5687]];
+async function oldMap(page, problems) {
+  const asked = [];
+  const note = r => r.url().includes("/data/oldmap/") && asked.push(r.url());
+  page.on("request", note);
+  await page.locator("#map").click();
+  if (asked.length || await page.locator("#citySplit").isVisible()) problems.push("the map of 1922 loaded before it was asked for");
+  await page.locator("#cityOld").click();
+  await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().old().sheets.length, null, {timeout: 15000}).catch(() => problems.push("the map of 1922 did not load"));
+  await page.waitForTimeout(1500);
+  await page.screenshot({path: join(options.out, `map1922-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+  if (!await page.locator("#cityOldKey").isVisible()) problems.push("the map of 1922 does not say what it is");
+  // Ink under today's lines, against ink 15 ft off them: a sheet in the wrong place scores no better on than off.
+  const ink = () => page.evaluate(points => {
+    const old = belmontWalk.modules.ui.cityMap().old(), c = document.createElement("canvas"), o = c.getContext("2d", {willReadFrequently: true});
+    const [cx, cy] = [4930, -5720], k = 2, w = 320, h = 320;
+    c.width = w;
+    c.height = h;
+    old.paint(o, {cx, cy, k, w, h, dpr: 1});
+    const data = o.getImageData(0, 0, w, h).data;
+    const dark = (x, y) => {
+      for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
+        const i = 4 * (Math.round(w / 2 + (x - cx) * k + dx) + w * Math.round(h / 2 - (y - cy) * k + dy));
+        if (data[i + 3] > 200 && data[i] + data[i + 1] + data[i + 2] < 400) return 1;
+      }
+      return 0;
+    };
+    const share = (dx, dy) => points.reduce((n, [x, y]) => n + dark(x + dx, y + dy), 0) / points.length;
+    return {on: share(0, 0), off: Math.max(share(15, 15), share(-15, -15), share(15, -15), share(-15, 15)), covered: old.covers(cx, cy)};
+  }, CORNER);
+  await ink();
+  await page.waitForTimeout(1500);
+  const got = await ink();
+  if (!got.covered || got.on < 0.7 || got.on - got.off < 0.3) problems.push("the map of 1922 is not lined up at Fairview Avenue and Falmouth Street: " + JSON.stringify(got));
+  await page.locator("#cityOld").click();
+  if (await page.locator("#citySplit").isVisible()) problems.push("the map of 1922 did not close");
+  await page.locator("#cityClose").click();
+  page.off("request", note);
+}
 async function report(name, page, problems) {
   failed += problems.length;
   console.log(problems.length ? "FAIL" : "ok  ", name, [...new Set(problems)].join("; "));
@@ -481,6 +521,7 @@ for (const place of places) {
       const to = await where();
       if (Math.hypot(to[0] - FAR[0], to[1] - FAR[1]) > 1000 || Math.hypot(to[0] - from[0], to[1] - from[1]) < 5000) problems.push(`the city map went to ${to.map(Math.round)} for ${name}`);
       if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
+      await oldMap(page, problems);
     }
     if (place === "belmont-center") await trainChecks(page, problems);
     if (place === "town-hall") {
