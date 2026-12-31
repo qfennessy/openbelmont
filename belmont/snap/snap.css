@@ -18,6 +18,8 @@ button{font:inherit;font-weight:700;min-height:48px;border-radius:10px;cursor:po
 .plain{border:0;background:none;color:var(--pine);padding:0 10px;text-decoration:underline;text-underline-offset:.2em}
 button:disabled{background:#6c7687;color:#fff;border-color:#6c7687;cursor:default}
 :focus-visible{outline:3px solid var(--pine);outline-offset:3px}
+.switch{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:8px;font-weight:700}
+input[type=checkbox]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--brick)}
 
 #photos{list-style:none;margin-top:12px}
 #photos li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
@@ -45,5 +47,8 @@ input[type=radio]{flex:none;width:22px;height:22px;margin:0;accent-color:var(--b
 select{min-height:48px}
 .off{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .end{position:sticky;bottom:0;display:flex;align-items:center;gap:6px;margin:16px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--ground);border-top:1px solid var(--line)}
+.ask #left{font-weight:700;color:var(--ink)}
+#left:empty{display:none}
+.end .plain{flex:none;padding:0 6px}
 .end .first{flex:1;margin:0}
 #say:not(:empty){position:fixed;z-index:2;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:536px;margin:auto;padding:12px 16px;border-radius:10px;background:var(--ink);color:#fff}

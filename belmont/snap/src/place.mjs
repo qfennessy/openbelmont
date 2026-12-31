@@ -114,15 +114,16 @@ export const houseNumber = b => b.second ? "" : /^\d[^\s;]*/.exec(b.address)?.[0
 
 /**
  * The best place inside a building for a label, as [x, y, room], where room is how far the walls are. Only the part
- * inside the frame [left, top, right, bottom] counts, so a long building is labeled where it shows. Null if none does.
+ * inside the frame [left, top, right, bottom] counts, so a long building is labeled where it shows, and
+ * only where `free(x, y)` says that nothing is in the way. Null if there is no such place.
  */
-export function labelSpot(rings, [left, top, right, bottom]) {
+export function labelSpot(rings, [left, top, right, bottom], free) {
   const all = rings.flat(), xs = all.filter((_, i) => i % 2 === 0), ys = all.filter((_, i) => i % 2), N = 9;
   const x0 = Math.max(left, Math.min(...xs)), x1 = Math.min(right, Math.max(...xs)), y0 = Math.max(top, Math.min(...ys)), y1 = Math.min(bottom, Math.max(...ys));
   let best = null;
   if (x0 < x1 && y0 < y1) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x = x0 + (x1 - x0) * (i + 0.5) / N, y = y0 + (y1 - y0) * (j + 0.5) / N;
-    if (!inside(x, y, rings)) continue;
+    if (!inside(x, y, rings) || !free(x, y)) continue;
     const room = Math.min(x - left, right - x, y - top, bottom - y, ...rings.map(r => nearest(x, y, r)[0]));
     if (!best || room > best[2]) best = [x, y, room];
   }

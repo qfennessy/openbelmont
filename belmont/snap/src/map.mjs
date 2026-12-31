@@ -102,13 +102,16 @@ export function createMap(canvas, tapped) {
     for (const b of shown.sort((p, q) => rank(p) - rank(q))) {
       const text = houseNumber(b), likely = b === chosen || s.choices.includes(b);
       if (!text) continue;
-      const spot = labelSpot(b.rings.map(g => g.flatMap((_, i) => i % 2 ? [] : to(g[i], g[i + 1]))), [0, 0, w, h]);
-      if (!spot || spot[2] < (likely ? 5 : 8)) continue;
       const font = `${likely ? "800 16px" : "600 13px"} -apple-system,sans-serif`;
       o.font = font;
-      const mine = box(spot[0], spot[1], o.measureText(text).width + 6, likely ? 20 : 16);
-      if (mine[0] < 0 || mine[2] > w || taken.some(t => mine[0] < t[2] && mine[2] > t[0] && mine[1] < t[3] && mine[3] > t[1])) continue;
-      taken.push(mine);
+      const mine = (x, y) => box(x, y, o.measureText(text).width + 6, likely ? 20 : 16);
+      const free = (x, y) => {
+        const m = mine(x, y);
+        return m[0] >= 0 && m[2] <= w && !taken.some(t => m[0] < t[2] && m[2] > t[0] && m[1] < t[3] && m[3] > t[1]);
+      };
+      const spot = labelSpot(b.rings.map(g => g.flatMap((_, i) => i % 2 ? [] : to(g[i], g[i + 1]))), [0, 0, w, h], free);
+      if (!spot || spot[2] < (likely ? 5 : 8)) continue;
+      taken.push(mine(...spot));
       numbers.push({text, row: b.row, x: spot[0], y: spot[1]});
       label(text, spot[0], spot[1], 0, font);
     }
