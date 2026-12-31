@@ -84,6 +84,87 @@ async function narrow(page, problems, what) {
   if (wide) problems.push(`${what} at 320 wide ${wide}`);
   await page.setViewportSize(size);
 }
+// Every control a screen reader meets has a name, by Chrome's own accessibility tree.
+async function named(page, problems, what) {
+  const cdp = await page.context().newCDPSession(page);
+  const {nodes} = await cdp.send("Accessibility.getFullAXTree");
+  const bare = nodes.filter(n => !n.ignored && /^(button|link|textbox|searchbox|checkbox|combobox|slider|switch|menuitem|option|application|dialog|DisclosureTriangle)$/.test(n.role?.value) && !String(n.name?.value || "").trim());
+  for (const n of bare) {
+    const {node} = await cdp.send("DOM.describeNode", {backendNodeId: n.backendDOMNodeId});
+    problems.push(`${what}: a ${n.role.value} has no name: <${node.localName} ${(node.attributes || []).join(" ").slice(0, 80)}>`);
+  }
+  await cdp.detach();
+}
+
+// By keyboard: each dialog and card gives the focus back, the walk says where you are, and letter keys can be turned off.
+async function keyboardChecks(page, problems) {
+  const focused = () => page.evaluate(() => {
+    const e = document.activeElement;
+    return e.id || e.closest("summary")?.parentElement.id || e.dataset.here || e.tagName;
+  });
+  const press = async (selector, key = "Enter") => {
+    await page.locator(selector).focus();
+    await page.keyboard.press(key);
+  };
+  const back = async (what, want) => {
+    await page.waitForTimeout(150);
+    const got = await focused();
+    if (got !== want) problems.push(`after ${what}, the focus is on ${got}, not ${want}`);
+  };
+  await press("#realLink");
+  await named(page, problems, "What is real?");
+  await page.keyboard.press("Escape");
+  await back("What is real?", "realLink");
+  await press("#map");
+  await named(page, problems, "the town map");
+  await page.keyboard.press("Escape");
+  await back("the town map", "map");
+  await press("#views>summary");
+  await named(page, problems, "Places");
+  await press("#openMap");
+  await page.keyboard.press("Escape");
+  await back("the town map from Places", "views");
+  await press("#display>summary");
+  await named(page, problems, "Display");
+  await press("#illustration button");
+  await page.keyboard.press("Escape");
+  await back("What is real? from Display", "display");
+  await press("#hereButton");
+  await press("#hereMenu [data-here=report]");
+  await page.keyboard.press("Escape");
+  await back("the report", "hereButton");
+  await press("#nextTurn");
+  await page.keyboard.press("Escape");
+  await back("the turns", "nextTurn");
+  // Enter on the view reads the building ahead; the card takes the keyboard, and closing it gives it back.
+  await press("#scene");
+  await back("Enter on the view", "info");
+  await named(page, problems, "a building's card");
+  await page.keyboard.press("ArrowDown");
+  if (!await page.locator("#info").isVisible()) problems.push("an arrow key in the card walked and closed it");
+  await press("#info .close");
+  await back("closing the card", "scene");
+  // The search box names what it found, and which one is chosen.
+  await page.locator("#search").fill("Town Hall");
+  await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000})
+    .catch(() => problems.push("the search results are not told to a screen reader"));
+  await page.keyboard.press("Escape");
+  // Said once after a move, politely.
+  await page.evaluate(() => belmontWalk.goTo(597.5, -4858.7, 0));
+  await page.waitForFunction(() => /Cushing Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000})
+    .catch(() => problems.push("a move to Cushing Square is not announced"));
+  // Letter keys off: M opens no map and W walks nowhere.
+  await page.evaluate(() => document.querySelector("#letters").click());
+  await page.locator("#scene").focus();
+  const at = () => page.evaluate(() => JSON.stringify(belmontWalk.modules.movement.position()));
+  const from = await at();
+  await page.keyboard.press("m");
+  await page.keyboard.down("w");
+  await page.waitForTimeout(700);
+  await page.keyboard.up("w");
+  if (await page.locator("#cityMap").isVisible() || await at() !== from) problems.push("letter keys still act when turned off");
+  await page.evaluate(() => document.querySelector("#letters").click());
+}
 async function report(name, page, problems) {
   failed += problems.length;
   console.log(problems.length ? "FAIL" : "ok  ", name, [...new Set(problems)].join("; "));
@@ -104,6 +185,7 @@ async function report(name, page, problems) {
   await page.evaluate(() => scrollTo({top: 0, behavior: "instant"}));
   await page.screenshot({path: join(options.out, `landing-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
   await narrow(page, problems, "the landing page");
+  await named(page, problems, "the landing page");
   // The walk is not needed to check where a link goes, so it is not loaded.
   await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
   const keys = await page.evaluate(() => [...document.querySelectorAll(".places a:not(.about)")].map(a => a.hash));
@@ -632,6 +714,8 @@ for (const place of places) {
         if (again !== drawn) problems.push(`${again} pieces of near detail came back of ${drawn}`);
       }
     }
+    await named(page, problems, "the walk");
+    if (place === "belmont-center") await keyboardChecks(page, problems);
     await narrow(page, problems, "the walk");
   } catch (e) {
     problems.push(e.message.split("\n")[0]);

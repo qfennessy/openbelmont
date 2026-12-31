@@ -69,6 +69,7 @@ export function createMovement(ctx) {
   const el = ctx.renderer.domElement;
   const held = new Set();
   let yaw = 0, tilt = 0, shownYaw = 0, shownTilt = 0, ease = 0;
+  const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   let pos = null, foot = [0, 0], auto = false, pendingTurn = null, snapWanted = null;
   let line = null, lineHeading = null; // the smoothed walked point on a street, and the heading Walk steers by
   let pace = readPace(), lastStreet = null, captureOn = false, holding = 0;
@@ -553,6 +554,13 @@ export function createMovement(ctx) {
       return;
     }
     if (typing(e) || ride()) return;
+    if (/^Key/.test(e.code) && document.querySelector("#letters")?.checked === false) return; // Display: letter keys off
+    // Enter reads the building ahead (ui.mjs), for a visitor who cannot point at one.
+    if (e.code === "Enter" && e.target === el && !e.repeat) {
+      e.preventDefault();
+      setWalking(false);
+      return ctx.emit("pick", {x: innerWidth / 2, y: innerHeight / 2, key: true});
+    }
     if (e.code === "ShiftLeft" || e.code === "ShiftRight") held.add("Shift");
     const k = KEYS[e.code];
     if (k) {
@@ -674,7 +682,7 @@ export function createMovement(ctx) {
     else if (auto) step(dt * rate());
     else if (holding) step(holding * dt * walkRate({pace, light: ""}, 0));
     // The view eases round corners and after a jump; dragging sets it at once.
-    const k = ease > 0 ? 1 - Math.exp(-dt / Math.max(0.05, ease / 3)) : 1;
+    const k = ease > 0 && !still?.matches ? 1 - Math.exp(-dt / Math.max(0.05, ease / 3)) : 1; // at once with reduced motion
     shownYaw += wrap(yaw - shownYaw) * k;
     shownTilt += (tilt - shownTilt) * k;
     if (Math.abs(wrap(yaw - shownYaw)) < 1e-4 && Math.abs(tilt - shownTilt) < 1e-4) ease = 0;

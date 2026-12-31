@@ -61,6 +61,7 @@ export function createHere(ctx, {opened, address}) {
   function close(refocus) {
     const menu = $("#hereMenu");
     if (menu.hidden) return;
+    refocus ||= menu.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
     menu.hidden = true;
     $("#hereButton").setAttribute("aria-expanded", "false");
     if (refocus) $("#hereButton").focus({preventScroll: true});
