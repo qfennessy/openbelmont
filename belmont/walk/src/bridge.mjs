@@ -1,6 +1,7 @@
 // Railway bridges with a road underneath (data/walk/bridges.json, build/bridges.py).
 // Measured: the opening, the sides of the deck and the height of the line (USGS lidar, 2021), and the posted clearance
 // (OpenStreetMap). Illustration: the curve of the arch, the stonework and the walls that hold the bank.
+// The rest of the line (data/walk/rail-bed.json, build/rail_bed.py): the bed and the banks are measured every 20 ft.
 // Cuttings with a road above: the shape of the cutting is measured every 10 ft, and each deck's outline is OpenStreetMap's. The
 // thickness of the deck, its walls and railings, and the finish of the sides are illustration.
 // Level crossings: the place and the half barriers are OpenStreetMap's; the panels, signs and lights are illustration.
@@ -276,19 +277,33 @@ export function cutMeshes(THREE, cut, section, i, j, ground) {
     for (let m = 1; m < p.length; m++) {
       const [c, d, e, f] = [p[m - 1], p[m], q[m], q[m - 1]], run = Math.max(1, Math.abs(d[3] - c[3]), Math.abs(e[3] - f[3]));
       let steep = Math.max(Math.abs(d[2] - c[2]), Math.abs(e[2] - f[2])) / run;
-      const along = k * 10, g = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], h = [f[0] - d[0], f[1] - d[1], f[2] - d[2]];
+      const step = Math.hypot(b[0] - a[0], b[1] - a[1]), along = k * step, g = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], h = [f[0] - d[0], f[1] - d[1], f[2] - d[2]];
       const nx = g[1] * h[2] - g[2] * h[1], ny = g[2] * h[0] - g[0] * h[2], nz = Math.abs(g[0] * h[1] - g[1] * h[0]);
       // Where the cutting changes width, a side can rise along the track instead of across it.
       if (c === d || e === f) steep = Math.max(steep, Math.hypot(nx, ny) / Math.max(nz, 1e-6));
       // The courses of stone run along the face, whichever way it looks.
       const facing = Math.abs(nx * a[2] + ny * a[3]) < 0.7 * Math.hypot(nx, ny), u = (x, o) => (facing ? o : x);
-      if (steep > 1.25) hard.quad([c, d, e, f], [[u(along - 10, c[3]), c[2]], [u(along - 10, d[3]), d[2]], [u(along, e[3]), e[2]], [u(along, f[3]), f[2]]], WALL);
-      else soft.quad([c, d, e, f], [[along - 10, c[3]], [along - 10, d[3]], [along, e[3]], [along, f[3]]],
+      if (steep > 1.25 && cut.over.length) hard.quad([c, d, e, f], [[u(along - step, c[3]), c[2]], [u(along - step, d[3]), d[2]], [u(along, e[3]), e[2]], [u(along, f[3]), f[2]]], WALL);
+      else soft.quad([c, d, e, f], [[along - step, c[3]], [along - step, d[3]], [along, e[3]], [along, f[3]]],
         Math.max(Math.abs(c[3]), Math.abs(d[3])) <= 15 ? GRAVEL : GRASS[(k * 7 + m * 3) % 3]);
     }
   }
-  // Each end is closed up to the ground beyond it, so no sky shows between the two.
-  for (const r of [cut.rows[0], cut.rows[cut.rows.length - 1]]) {
+  // The drawn ground bends between two sections, so a narrow skirt runs out under it from each edge and hides the seam.
+  for (let k = 1; k < cut.rows.length; k++) {
+    const a = cut.rows[k - 1], b = cut.rows[k];
+    if (Math.floor((a[0] + b[0]) / 2 / TILE_FT) !== i || Math.floor((a[1] + b[1]) / 2 / TILE_FT) !== j) continue;
+    for (const side of [1, -1]) {
+      const at = ([x, y, nx, ny, , l, r], out, drop) => {
+        const o = side > 0 ? l + out : -r - out, px = x + nx * o, py = y + ny * o;
+        return [px, py, ground(px, py) + (deckAt([cut], px, py) ? -0.9 : drop), o];
+      };
+      const q = [at(a, 0, 0.32), at(a, 3, -0.5), at(b, 3, -0.5), at(b, 0, 0.32)];
+      soft.quad(side > 0 ? q : q.reverse(), q.map(v => [v[0], v[1]]), GRASS[0]);
+    }
+  }
+  // An end is closed up to the ground beyond it, so no sky shows between the two. Most ends carry on into the next piece.
+  const ends = cut.ends || [0, 0];
+  for (const r of [cut.rows[0], cut.rows[cut.rows.length - 1]].filter((_, k) => ends[k])) {
     if (Math.floor(r[0] / TILE_FT) !== i || Math.floor(r[1] / TILE_FT) !== j) continue;
     const p = profile(r), up = ([x, y, z, o]) => [x, y, Math.max(z, ground(x, y) + 0.32), o];
     for (let m = 1; m < p.length; m++) {

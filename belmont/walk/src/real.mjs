@@ -21,6 +21,7 @@ export const ITEMS = [
   ["recorded", "{SIGNS} business names from OpenStreetMap, for shop signs"],
   ["recorded", "What is on file for a parcel: its address, use, year built, zoning, historic district and more"],
   ["recorded", "Parks, water, bus routes, rail lines and the shape of the ground"],
+  ["recorded", "The height of the rails and the shape of the railway’s banks and cuttings, from laser surveys"],
   ["recorded", "When a commuter train is due at Belmont and Waverley, from the MBTA’s schedule (never live), and where the two tracks are"],
   ["recorded", "The fire insurance map of 1922 on the town map, where 4 of its 24 sheets could be placed. Where it was wrong, it still is"],
   ["recorded", "Where the station platforms, stairs and ramps are, from OpenStreetMap"],
