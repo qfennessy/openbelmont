@@ -15,11 +15,11 @@ const DOWN = 0.03, UP = 1.45; // the arm's turn on its post
 const DARK = 0x3a0e0b, LIT = 0xff3b25;
 const SHOWN_FT = 3200; // a train farther than this is not drawn
 
-const clockText = wall => new Date(wall * 1000).toLocaleTimeString("en-US", {timeZone: "UTC", hour: "numeric", minute: "2-digit"});
+export const clockText = wall => new Date(wall * 1000).toLocaleTimeString("en-US", {timeZone: "UTC", hour: "numeric", minute: "2-digit"});
 /** "8:42 AM", with the day when it is not today. */
-const whenText = (wall, now) => clockText(wall) + (dayOf(wall) === dayOf(now) ? "" : dayOf(wall) === dayOf(now) + 1 ? " tomorrow"
+export const whenText = (wall, now) => clockText(wall) + (dayOf(wall) === dayOf(now) ? "" : dayOf(wall) === dayOf(now) + 1 ? " tomorrow"
   : " " + new Date(wall * 1000).toLocaleDateString("en-US", {timeZone: "UTC", weekday: "long"}));
-const dateText = d => new Date(Date.UTC(+d.slice(0, 4), d.slice(4, 6) - 1, +d.slice(6))).toLocaleDateString("en-US", {timeZone: "UTC", month: "long", day: "numeric", year: "numeric"});
+export const dateText = d => new Date(Date.UTC(+d.slice(0, 4), d.slice(4, 6) - 1, +d.slice(6))).toLocaleDateString("en-US", {timeZone: "UTC", month: "long", day: "numeric", year: "numeric"});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 // ---------- the cars, in plain shapes ----------
@@ -397,6 +397,8 @@ export function createTrains(ctx) {
     covers,
     holds,
     bring,
+    /** Belmont's clock, for the cards of the stops (stops.mjs). */
+    now: wallNow,
     /** For tools/check.mjs: hold Belmont's clock at "2026-12-30T08:40:00" (or a wall time), running `rate` times as fast; null frees it. */
     setClock(value, rate = 0) {
       fixed = value === null ? null : {wall: typeof value === "number" ? value : Date.parse(value + "Z") / 1000, at: performance.now(), rate};

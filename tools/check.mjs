@@ -771,6 +771,40 @@ for (const place of places.filter(p => p !== "walks")) {
         return rec ? (modules.ui.card(rec), document.querySelector("#info").innerText) : "";
       });
       if (options.mode === "geometry" ? roof : !/Roof color[^]*aerial picture/i.test(roof) || !/Estimated: [^.]*roof color/.test(roof)) problems.push("a roof's color is not on its card: " + roof.slice(0, 200));
+      // A shop is found by its name, and choosing it leads there. A station and a bus stop say what leaves next, by the
+      // schedule and never live: here on a Wednesday morning, with the times read from the MBTA's own timetable.
+      const back = await page.evaluate(() => (belmontWalk.modules.trains.setClock("2027-01-06T08:00:00"), {...belmontWalk.ctx.state}));
+      const seek = async (text, row, card) => {
+        await page.locator("#search").fill(text);
+        await page.waitForFunction(r => new RegExp(r).test(document.querySelector("#results").innerText), row, {timeout: 8000}).catch(() => problems.push(`the search for "${text}" does not find ${row}`));
+        await page.locator("#search").press("Enter");
+        await page.waitForFunction(c => new RegExp(c).test(document.querySelector("#info").innerText), card, {timeout: 8000}).catch(async () => problems.push(`the search for "${text}" opens the wrong card: ` + (await page.locator("#info").innerText()).slice(0, 200)));
+        await page.screenshot({path: join(options.out, `found-${text.replace(/ /g, "-")}-${options.size}.jpg`), type: "jpeg", quality: 80});
+      };
+      await seek("starbucks", "Starbucks\\s+Cafe, Trapelo Road", "Starbucks[^]*OpenStreetMap");
+      await seek("belmont station", "Belmont station", "Belmont station[^]*8:00 AM in Belmont[^]*To North Station\\s+8:[^]*not live");
+      await seek("trapelo church bus stop", "Trapelo Rd at Church St", "Trapelo Rd at Church St[^]*73 to Harvard\\s+8:[^]*not live");
+      if (options.mode !== "geometry") {
+        // A tap on the thin pole of a stop opens the same card.
+        const pole = await page.evaluate(() => {
+          const {ctx, modules} = belmontWalk, s = ctx.data.transit.bus.stops.find(s => s.name === "Trapelo Rd @ Church St"), q = modules.life.stopAt(s.id);
+          document.querySelector("#info .close").click();
+          document.querySelector("#info").textContent = "";
+          const x = q.x + q.u * 22, y = q.y + q.v * 22;
+          modules.movement.goTo(x, y, (Math.atan2(q.x - x, q.y - y) * 180 / Math.PI + 360) % 360);
+          return q;
+        });
+        await page.waitForTimeout(1500);
+        const spot = await page.evaluate(q => {
+          const {ctx} = belmontWalk, v = new ctx.THREE.Vector3(q.x, ctx.data.terrain.surface(q.x, q.y) + 5, -q.y).project(ctx.camera);
+          return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+        }, pole);
+        await page.mouse.click(...spot);
+        await page.waitForFunction(() => /^\W*Trapelo Rd at Church St/.test(document.querySelector("#info").innerText), null, {timeout: 5000}).catch(async () => problems.push("a tap on a bus stop's pole does not open its card: " + spot + " " + (await page.locator("#info").innerText()).slice(0, 120)));
+        await page.screenshot({path: join(options.out, `stop-${options.size}.jpg`), type: "jpeg", quality: 80});
+      }
+      await page.evaluate(b => (belmontWalk.modules.trains.setClock(null), belmontWalk.modules.movement.goTo(b.x, b.y, b.heading)), back);
+      await page.waitForTimeout(800);
       // The panel: opens from the keyboard, keeps the keys from the walker, fits the screen, and switches the drawing.
       const panel = () => page.evaluate(() => (d => ({open: d.open, fits: d.getBoundingClientRect().right <= innerWidth && d.scrollWidth <= d.clientWidth, text: d.innerText}))(document.querySelector("#whatIsReal")));
       const open = async () => {

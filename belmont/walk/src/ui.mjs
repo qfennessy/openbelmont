@@ -90,12 +90,20 @@ export function createUI(ctx) {
     }));
   }
 
-  // Go to something the search or the city map found: {kind: "Address" | "Place" | "Street", name, x, y}.
+  // Go to something the search or the city map found: {kind: "Address" | "Place" | "Shop" | "Station" | "Bus stop" | "Street", name, x, y}.
   function goFound(it, byKey) {
     closeTurns();
     if (it.kind === "Address") {
       mv().goAddress(it.x, it.y);
       return showAddress(it, byKey);
+    }
+    if (it.kind === "Shop") {
+      mv().goAddress(it.x, it.y);
+      return showShop(it, byKey);
+    }
+    if (it.station || it.stop) {
+      mv().goAddress(it.x, it.y);
+      return showStop(it, byKey, true);
     }
     if (it.kind === "Place") mv().goPlace(it.x, it.y, 0);
     else mv().goStreet(it.x, it.y);
@@ -110,7 +118,7 @@ export function createUI(ctx) {
     const show = () => {
       if (document.activeElement !== q) q.value = "";
     };
-    const hint = () => { q.placeholder = innerWidth < 1400 && innerWidth > 790 ? "Search" : innerWidth < 791 ? "Street, place or address" : "Search a street, place or address"; };
+    const hint = () => { q.placeholder = innerWidth < 1400 && innerWidth > 790 ? "Search" : innerWidth < 791 ? "Street, shop or address" : "Search a street, place, shop or address"; };
     addEventListener("resize", hint);
     hint();
     function render() {
@@ -119,14 +127,14 @@ export function createUI(ctx) {
         b.type = "button";
         b.setAttribute("role", "option");
         b.setAttribute("aria-selected", String(k === active));
-        b.innerHTML = `<span>${esc(it.name)}</span><small>${it.kind}</small>`;
+        b.innerHTML = `<span>${esc(it.name)}</span><small>${esc(it.detail || it.kind)}</small>`;
         b.addEventListener("pointerdown", e => e.preventDefault());
         b.addEventListener("click", () => choose(it));
         return b;
       }));
       if (!items.length && q.value.trim().length > 1) {
         const p = document.createElement("p");
-        p.textContent = "No Belmont street, place or address matches.";
+        p.textContent = "No Belmont street, place, shop or address matches.";
         list.replaceChildren(p);
       }
     }
@@ -880,6 +888,22 @@ export function createUI(ctx) {
     setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
   }
 
+  function showShop(it, byKey) {
+    ctx.W.selected = {address: it.name, keep: true};
+    showInfo(`<h2>${esc(it.name)}</h2><dl>
+      <dt>What</dt><dd>${esc(it.detail || it.what)}</dd>
+      <dt>Where</dt><dd>You face the point where OpenStreetMap puts it, from the nearest mapped street.</dd></dl>
+      <p class="small">Name and kind from <a href="https://www.openstreetmap.org/${esc(it.osm)}" target="_blank" rel="noopener">OpenStreetMap</a>. A business may have moved or closed since. Tap the building for its own records.</p>`, byKey);
+    setTimeout(() => ctx.W.selected && (ctx.W.selected.keep = false), 600);
+  }
+  // A station or a bus stop, with the next ones by the schedule (stops.mjs). `keep`: a search has just moved the walker.
+  async function showStop(it, byKey, keep = false) {
+    const mine = (ctx.W.selected = {transit: true, keep});
+    if (keep) setTimeout(() => (mine.keep = false), 600);
+    const html = await ctx.get("stops").card(it);
+    if (ctx.W.selected === mine) showInfo(html, byKey);
+  }
+
   // The structure record a hit belongs to: a structures mesh face, or near relief (bays, doors, stoops,
   // porches, shopfronts) standing on or against a structure.
   function ownerOf(hit) {
@@ -971,6 +995,8 @@ export function createUI(ctx) {
         return showInfo(`<h2>MBTA bus${o.userData.route ? ", route " + esc(o.userData.route) : ""}</h2><p>Drawn. The route is from the MBTA's schedule. ` +
           `The bus, its place and its timing are made up, not live.</p>`);
       }
+    const stops = ctx.get("stops"), station = stops.stationAt(hit), stop = !station && stops.stopAlong(ray, hit.distance);
+    if (station || stop) return showStop({station, stop});
     const near = structureNear(cx, cy, r, hits);
     if (near) {
       ctx.W.selected = near;
