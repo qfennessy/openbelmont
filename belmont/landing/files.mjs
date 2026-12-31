@@ -14,7 +14,7 @@ const PARCELS = "https://www.mass.gov/info-details/massgis-data-property-tax-par
 const LIMITS = ["Facades, windows, doors, colors, tree shapes, cars, people and sounds are drawn, not recorded.",
   "Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing.",
   "Most building heights were measured by laser from the air in 2021. Others are estimated: they come from Overture Maps, where many are a computer’s reading of pictures. Some are missing.",
-  "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
+  "Train and bus times are the schedule, not live. Parcel lines are not for legal or survey use.",
   "Years built are the Town assessor's for 2024. Buildings that were torn down are missing."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
@@ -41,6 +41,7 @@ const DATA = [
   ["osm/sidewalks.json", "Mapped sidewalks", OSM, OSM_PAGE, ODBL, "ODbL 1.0", "Lines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "MBTA bus routes and stops", "MassDOT and MBTA", "https://www.mbta.com/developers/gtfs", null, "MassDOT Developers License Agreement. Read it before you reuse them.", "Positions in feet from the origin, not tenths"],
   ["walk/trains.json", "The two railway tracks and the commuter train times through town, from the schedule, not live", "MassDOT and MBTA, and " + OSM, "https://www.mbta.com/developers/gtfs", null, "Times: MassDOT Developers License Agreement. Read it before you reuse them. Tracks and platforms: ODbL 1.0", "Feet from the origin. Times in seconds from the start of the service day"],
+  ["walk/stop-times.json", "When the schedule has a bus at each stop, not live", "MassDOT and MBTA", "https://www.mbta.com/developers/gtfs", null, "MassDOT Developers License Agreement. Read it before you reuse them", "Minutes from the start of the service day. The first number of a row is a time and each one after it is the step to the next"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first"],
 ];
 

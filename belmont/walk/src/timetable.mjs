@@ -23,10 +23,14 @@ function running(s, date, weekday) {
   if (s.add.includes(date)) return true;
   return !s.drop.includes(date) && date >= s.from && date <= s.to && s.days[weekday] === "1";
 }
+/** Which services of a schedule run on one service day: [true or false]. */
+export function onDay(table, day) {
+  const date = stamp(day), weekday = (new Date(day * 864e5).getUTCDay() + 6) % 7;
+  return table.services.map(s => running(s, date, weekday));
+}
 /** The scheduled trains of one service day, by their time at Belmont. */
 export function runsOn(table, day) {
-  const date = stamp(day), weekday = (new Date(day * 864e5).getUTCDay() + 6) % 7, base = day * 86400;
-  const on = table.services.map(s => running(s, date, weekday));
+  const base = day * 86400, on = onDay(table, day);
   return table.trains.filter(t => on[t[0]]).map(([, dir, number, to, b, w, stops, speed]) =>
     ({id: day + " " + number, dir, number, to, belmont: base + b, waverley: base + w, stops, speed}));
 }

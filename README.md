@@ -2,7 +2,7 @@
 
 Created: 2026-12-29. Last edited: 2026-12-31.
 
-A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search an address, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
+A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search a street, shop or address, see the next train or bus by the schedule, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
 
 It is a copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. That project grew from [Open Medford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge).
 
@@ -82,6 +82,7 @@ venv/bin/python build/roof_colors.py raw data # the color of each roof, from aer
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
 venv/bin/python build/rail_bed.py raw data    # the railway's own bed and banks between those places. Run after bridges.py
 venv/bin/python build/stations.py raw data    # platforms, stairs, ramps and benches of the two stations. Run after bridges.py
+venv/bin/python build/stop_times.py raw data  # when each bus stop has a bus, by the schedule: 3 seconds. Run again with each new schedule
 venv/bin/python build/trains.py raw data      # the two tracks and the commuter train times. Run again when the MBTA puts out a new schedule
 venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map, zoning and the Town's historic districts and list for the cards
 venv/bin/python build/old_map.py raw data      # the fire insurance map of 1922, the sheets that could be placed (about 7 MB to download)

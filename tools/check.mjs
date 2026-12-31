@@ -13,6 +13,7 @@ import {chromium} from "playwright-core";
 import {serve} from "./serve.mjs";
 
 const args = process.argv.slice(2), options = {size: "1280x720", mode: "illustrated", out: "shots"}, places = [];
+const SLOW = Number(process.env.SLOW) || 1; // SLOW=4 waits four times as long, for a busy or a slow computer
 for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (options[args[i].slice(2)] = args[++i]) : places.push(args[i]);
 if (!places.length) places.push("belmont-center", "cushing-square");
 const [width, height] = options.size.split("x").map(Number);
@@ -25,6 +26,7 @@ await mkdir(options.out, {recursive: true});
 let failed = 0;
 async function open() {
   const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600}), problems = [];
+  page.setDefaultTimeout(30000 * SLOW);
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
@@ -39,7 +41,7 @@ async function oldMap(page, problems) {
   await page.locator("#map").click();
   if (asked.length || await page.locator("#citySplit").isVisible()) problems.push("the map of 1922 loaded before it was asked for");
   await page.locator("#cityOld").click();
-  await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().old().sheets.length, null, {timeout: 15000}).catch(() => problems.push("the map of 1922 did not load"));
+  await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().old().sheets.length, null, {timeout: 15000 * SLOW}).catch(() => problems.push("the map of 1922 did not load"));
   await page.waitForTimeout(1500);
   const has = await page.evaluate(() => {
     const old = belmontWalk.modules.ui.cityMap().old();
@@ -152,12 +154,12 @@ async function keyboardChecks(page, problems) {
   await back("closing the card", "scene");
   // The search box names what it found, and which one is chosen.
   await page.locator("#search").fill("Town Hall");
-  await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000})
+  await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000 * SLOW})
     .catch(() => problems.push("the search results are not told to a screen reader"));
   await page.keyboard.press("Escape");
   // Said once after a move, politely. To Waverley Square, where no earlier check leaves the walker.
   await page.evaluate(() => belmontWalk.goTo(-2544.4, -2738.5, 0));
-  await page.waitForFunction(() => /Waverley Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000})
+  await page.waitForFunction(() => /Waverley Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000 * SLOW})
     .catch(() => problems.push("a move to Waverley Square is not announced"));
   // Letter keys off: M opens no map and W walks nowhere.
   await page.evaluate(() => document.querySelector("#letters").click());
@@ -177,7 +179,7 @@ async function keyboardChecks(page, problems) {
   for (const [key, what] of [["PageDown", "looks down"], ["-", "goes further off"]]) {
     const was = await page.evaluate(() => belmontWalk.camera.position.y);
     await page.keyboard.down(key);
-    await page.waitForFunction(z => belmontWalk.camera.position.y > z + 10, was, {timeout: 15000}).catch(() => problems.push(`from the rooftops, ${key} no longer ${what}`));
+    await page.waitForFunction(z => belmontWalk.camera.position.y > z + 10, was, {timeout: 15000 * SLOW}).catch(() => problems.push(`from the rooftops, ${key} no longer ${what}`));
     await page.keyboard.up(key);
   }
   await page.evaluate(() => belmontWalk.modules.movement.setView("street"));
@@ -193,7 +195,7 @@ async function report(name, page, problems) {
   page.on("request", r => asked.push(new URL(r.url()).pathname));
   await page.goto(origin + "/");
   for (const img of await page.locator("img").all()) await img.scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000}).catch(() => problems.push("a picture did not load"));
+  await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000 * SLOW}).catch(() => problems.push("a picture did not load"));
   if (asked.some(p => p.startsWith("/walk/"))) problems.push("the landing page loaded part of the walk");
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push("the landing page scrolls sideways");
   // The four words of "What is real?", each with a list, and no count left unfilled.
@@ -210,7 +212,7 @@ async function report(name, page, problems) {
   for (const old of ["#-300.0,900.0,20", "#to=-300,900", "#at=42.3958,-71.1765,90", "?mode=geometry#belmont-center", "?walk=trees-and-water", ...keys]) {
     await page.goto("about:blank");
     await page.goto(origin + "/" + old);
-    await page.waitForURL(origin + "/walk/" + old, {timeout: 5000}).catch(() => problems.push("old link not sent on: " + old));
+    await page.waitForURL(origin + "/walk/" + old, {timeout: 5000 * SLOW}).catch(() => problems.push("old link not sent on: " + old));
   }
   for (const own of ["#places", "#records"]) {
     await page.goto("about:blank");
@@ -361,7 +363,7 @@ async function linkChecks() {
     try {
       await page.goto(link);
       // The streets are in, so the walker stands where the link says; the drawing itself is checked place by place.
-      await page.waitForFunction(() => window.belmontWalk?.ready, null, {timeout: 90000, polling: 500});
+      await page.waitForFunction(() => window.belmontWalk?.ready, null, {timeout: 90000 * SLOW, polling: 500});
       const back = await standing(page);
       if (Math.hypot(back.x - there.x, back.y - there.y) > 3 || turn(back.heading, there.heading) > 1) problems.push(`opens at ${JSON.stringify(back)}, not ${JSON.stringify(there)}`);
       // A spot in another town, as another city's map could send, opens at the start instead.
@@ -391,7 +393,7 @@ async function trainChecks(page, problems) {
   const trains = () => page.evaluate(() => belmontWalk.modules.trains.state());
   const clock = wall => page.evaluate(w => belmontWalk.modules.trains.setClock(w), wall);
   // Each wait is for what is asked about, not for a set time: a busy machine may draw no frame for seconds.
-  const wait = (test, what) => page.waitForFunction(test, null, {timeout: 120000, polling: 200}).catch(() => problems.push(what));
+  const wait = (test, what) => page.waitForFunction(test, null, {timeout: 120000 * SLOW, polling: 200}).catch(() => problems.push(what));
   const frames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   const stand = async name => {
     await page.evaluate(n => {
@@ -399,7 +401,7 @@ async function trainChecks(page, problems) {
       belmontWalk.goTo(s.x, s.y, s.heading);
     }, name);
     await frames();
-    await page.waitForFunction(() => belmontWalk.stats().settled, null, {timeout: 240000, polling: 1000});
+    await page.waitForFunction(() => belmontWalk.stats().settled, null, {timeout: 240000 * SLOW, polling: 1000});
   };
   const shot = name => page.screenshot({path: join(options.out, `${name}-${options.size}.jpg`), type: "jpeg", quality: 80});
   const run = await page.evaluate(() => belmontWalk.modules.trains.runs("2026-12-30").find(r => r.dir === 0 && r.stops === 3 && r.belmont % 86400 > 9 * 3600));
@@ -588,14 +590,14 @@ async function walkChecks() {
     const {page, problems} = await open();
     try {
       await page.goto(`${origin}/walk/?walk=${walk.key}${options.mode === "geometry" ? "&mode=geometry" : ""}`);
-      await page.waitForFunction(() => window.belmontWalk?.ready && document.querySelector("#cover").hidden, null, {timeout: 240000, polling: 500});
+      await page.waitForFunction(() => window.belmontWalk?.ready && document.querySelector("#cover").hidden, null, {timeout: 240000 * SLOW, polling: 500});
       const there = async k => {
         const stop = walk.stops[k], name = `stop ${k + 1}`;
         // There, and the tile under it is in, so that its walls are known.
         await page.waitForFunction(([x, y]) => {
           const W = belmontWalk, s = W.modules.movement.position();
           return !W.modules.walks.open()?.moving && Math.hypot(s.x - x, s.y - y) < 1 && W.tiles.has(Math.floor(x / 1000) + "_" + Math.floor(y / 1000));
-        }, stop.at, {timeout: 120000, polling: 300});
+        }, stop.at, {timeout: 120000 * SLOW, polling: 300});
         const seen = await page.evaluate(([x, y]) => {
           const W = belmontWalk, b = W.ground.bounds, card = document.querySelector("#walkCard"), r = card.getBoundingClientRect();
           const covered = ["#placeBar", "#nav .card", "#trains", "#info"].filter(q => {
@@ -684,7 +686,7 @@ for (const place of places.filter(p => p !== "walks")) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
-    await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000, polling: 500});
+    await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     // The place bar names the street the walker is on, in full, and clear of the buttons above it.
@@ -728,7 +730,7 @@ for (const place of places.filter(p => p !== "walks")) {
         if ((found = await page.evaluate(card))) break;
       }
       if (!found) problems.push("no building card opened");
-      if (!await page.waitForFunction(() => (t => /Voting precinct/.test(t) && /What zoning allows/.test(t))(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) problems.push("the card has no State facts or no zoning");
+      if (!await page.waitForFunction(() => (t => /Voting precinct/.test(t) && /What zoning allows/.test(t))(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000 * SLOW}).catch(() => 0)) problems.push("the card has no State facts or no zoning");
       await cardChecks(page, problems);
       if (!found) throw Error("no card");
       await page.locator("#info .cardFoot").scrollIntoViewIfNeeded();
@@ -738,13 +740,13 @@ for (const place of places.filter(p => p !== "walks")) {
       // The Town's list: on Leonard Street one side is on it in part, and the other is not. Each card says what the data says.
       await page.evaluate(a => belmontWalk.goTo(a.x, a.y, a.heading), opening); // the spot menu's check turned the walker
       // A tap goes by the last picture drawn, and on a busy computer the next one can take seconds.
-      await page.waitForFunction(() => Math.cos(belmontWalk.ctx.camera.rotation.y + belmontWalk.modules.movement.position().yaw) > 0.9999, null, {timeout: 30000});
+      await page.waitForFunction(() => Math.cos(belmontWalk.ctx.camera.rotation.y + belmontWalk.modules.movement.position().yaw) > 0.9999, null, {timeout: 30000 * SLOW});
       const town = JSON.parse(await (await fetch(origin + "/walk/data/walk/card-facts.json")).text()).town, seen = {};
       // Traffic can stand in the way, so tap along each side until both kinds are found.
       for (const [u, v] of [0.95, 0.05, 0.85, 0.15, 0.1, 0.2, 0.25, 0.3].flatMap(u => [0.46, 0.42, 0.36].map(v => [u, v]))) {
         if (seen.part && seen.none) break;
         const row = await page.evaluate(([x, y]) => (belmontWalk.pick(x, y), document.querySelector("#info").hidden ? null : belmontWalk.selected?.row), [width * u, height * v]);
-        if (!row || !await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) continue;
+        if (!row || !await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000 * SLOW}).catch(() => 0)) continue;
         const t = town[row] || {}, text = await page.evaluate(() => document.querySelector("#cardFacts").textContent);
         const want = t.listed ? `${t.part ? "Part of this building" : "Listed"}, as ${t.listed.join(" and ")}` : "";
         if (want ? !text.includes("Town demolition delay list" + want) : /demolition/.test(text)) problems.push(`building ${row}'s card is wrong about the demolition delay list`);
@@ -771,6 +773,41 @@ for (const place of places.filter(p => p !== "walks")) {
         return rec ? (modules.ui.card(rec), document.querySelector("#info").innerText) : "";
       });
       if (options.mode === "geometry" ? roof : !/Roof color[^]*aerial picture/i.test(roof) || !/Estimated: [^.]*roof color/.test(roof)) problems.push("a roof's color is not on its card: " + roof.slice(0, 200));
+      // A shop is found by its name, and choosing it leads there. A station and a bus stop say what leaves next, by the
+      // schedule and never live: here on a Wednesday morning, with the times read from the MBTA's own timetable.
+      const back = await page.evaluate(() => (belmontWalk.modules.trains.setClock("2027-01-06T08:00:00"), {...belmontWalk.ctx.state}));
+      const seek = async (text, row, card) => {
+        await page.locator("#search").fill(text);
+        await page.waitForFunction(r => new RegExp(r).test(document.querySelector("#results").innerText), row, {timeout: 8000 * SLOW}).catch(() => problems.push(`the search for "${text}" does not find ${row}`));
+        await page.locator("#search").press("Enter");
+        await page.waitForFunction(c => new RegExp(c).test(document.querySelector("#info").innerText), card, {timeout: 8000 * SLOW}).catch(async () => problems.push(`the search for "${text}" opens the wrong card: ` + (await page.locator("#info").innerText()).slice(0, 200)));
+        await page.screenshot({path: join(options.out, `found-${text.replace(/ /g, "-")}-${options.size}.jpg`), type: "jpeg", quality: 80});
+      };
+      await seek("starbucks", "Starbucks\\s+Cafe, Trapelo Road", "Starbucks[^]*OpenStreetMap");
+      await seek("belmont station", "Belmont station", "Belmont station[^]*8:00 AM in Belmont[^]*To North Station\\s+8:[^]*not live");
+      await seek("trapelo church bus stop", "Trapelo Rd at Church St", "Trapelo Rd at Church St[^]*73 to Harvard\\s+8:[^]*not live");
+      if (options.mode !== "geometry") {
+        // A tap on the thin pole of a stop opens the same card.
+        const pole = await page.evaluate(() => {
+          const {ctx, modules} = belmontWalk, s = ctx.data.transit.bus.stops.find(s => s.name === "Trapelo Rd @ Church St"), q = modules.life.stopAt(s.id);
+          document.querySelector("#info .close").click();
+          document.querySelector("#info").textContent = "";
+          const x = q.x + q.u * 22, y = q.y + q.v * 22;
+          modules.movement.goTo(x, y, (Math.atan2(q.x - x, q.y - y) * 180 / Math.PI + 360) % 360);
+          return q;
+        });
+        await page.waitForTimeout(1500);
+        const spot = await page.evaluate(q => {
+          const {ctx} = belmontWalk, v = new ctx.THREE.Vector3(q.x, ctx.data.terrain.surface(q.x, q.y) + 5, -q.y).project(ctx.camera);
+          return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+        }, pole);
+        await page.mouse.click(...spot);
+        await page.waitForFunction(() => /^\W*Trapelo Rd at Church St/.test(document.querySelector("#info").innerText), null, {timeout: 5000 * SLOW}).catch(async () => problems.push("a tap on a bus stop's pole does not open its card: " + spot + " " + (await page.locator("#info").innerText()).slice(0, 120)));
+        await page.screenshot({path: join(options.out, `stop-${options.size}.jpg`), type: "jpeg", quality: 80});
+      }
+      await page.keyboard.press("Escape");
+      await page.evaluate(b => (document.querySelector("#info .close")?.click(), belmontWalk.modules.trains.setClock(null), belmontWalk.modules.movement.goTo(b.x, b.y, b.heading)), back);
+      await page.waitForTimeout(800);
       // The panel: opens from the keyboard, keeps the keys from the walker, fits the screen, and switches the drawing.
       const panel = () => page.evaluate(() => (d => ({open: d.open, fits: d.getBoundingClientRect().right <= innerWidth && d.scrollWidth <= d.clientWidth, text: d.innerText}))(document.querySelector("#whatIsReal")));
       const open = async () => {
@@ -795,7 +832,7 @@ for (const place of places.filter(p => p !== "walks")) {
       }
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
-      await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000});
+      await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(400);
       await page.screenshot({path: join(options.out, `map-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.mouse.click(wide.x + 4, wide.y + wide.height - 40);
@@ -816,7 +853,7 @@ for (const place of places.filter(p => p !== "walks")) {
       let said = "";
       for (const [u, v] of [[0.5, 0.42], [0.4, 0.45], [0.6, 0.45], [0.5, 0.3], [0.3, 0.5], [0.7, 0.5]]) {
         await page.evaluate(([x, y]) => belmontWalk.pick(x, y), [width * u, height * v]);
-        await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 3000}).catch(() => 0);
+        await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 3000 * SLOW}).catch(() => 0);
         if (/Town historic district/.test(said = await text())) break;
       }
       if (!/Town historic districtPleasant Street Historic District/.test(said) || !/Historic District Commission's approval/.test(said)) problems.push("Town Hall's card does not give its historic district");
@@ -831,12 +868,12 @@ for (const place of places.filter(p => p !== "walks")) {
         return {gone: all.filter(r => time.gone(r.row)).length, wrong: all.filter(r => time.gone(r.row) && !(time.built(r.row) > time.year())).length, here: all.length,
           said: document.querySelector("#yearNow").textContent + " " + document.querySelector("#yearCount").textContent, life: ctx.world.getObjectByName("street life")?.visible, link: ctx.link()};
       });
-      const details = () => page.waitForFunction(() => belmontWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000}).then(h => h.jsonValue());
+      const details = () => page.waitForFunction(() => belmontWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000 * SLOW}).then(h => h.jsonValue());
       const drawn = options.mode === "geometry" ? 0 : await details();
       const before = await state();
       await page.locator("#yearsButton").click();
       await page.locator("#yearRange").fill("1920");
-      await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000});
+      await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(1500);
       const old = await state();
       if (before.gone || !old.gone || old.gone === old.here || old.wrong || old.life || !/^1920 [\d,]+ buildings/.test(old.said) || !/year=1920/.test(old.link)) problems.push("the year 1920 is wrong: " + JSON.stringify(old));
