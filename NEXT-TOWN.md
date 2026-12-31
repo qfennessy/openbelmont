@@ -16,6 +16,14 @@ TOWN_DIR=~/towns/watertown node tools/serve-town.mjs                     # look 
 
 `new_town.py` takes `--from <a raw folder>` to copy the statewide files you already have, instead of downloading them again. The `skipped:` line at the end of `town.py` says what the town does not have.
 
+To choose a town, or to see what one has before you start:
+
+```sh
+venv/bin/python build/find_sources.py raw Arlington Lexington            # or --county Middlesex, about a minute for 54 towns
+```
+
+It says which laser survey covers all of the town, its rail stations, whether it has a TreeKeeper map of its trees, and which layers of its own are open on arcgis.com. Add `--out <folder>` for the full list with links and the terms written on each. Most have no terms written: ask the town.
+
 The viewer is not the work. Finding a town's own sources, reading their terms and joining the records is the work.
 
 ## The town is one file
@@ -127,5 +135,4 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 
 1. The credits as one list, with what each is for.
 2. One package for the shared viewer, used by every town.
-3. A `find_sources.py` that searches for a town's own layers and prints what exists, with dates and terms.
-4. A faster `build_data.py`. It takes 2.5 minutes on one processor core, mostly on work that could be split.
+3. A faster `build_data.py`. It takes 2.5 minutes on one processor core, mostly on work that could be split.
