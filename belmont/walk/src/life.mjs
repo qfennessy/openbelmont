@@ -505,7 +505,7 @@ export function createLife(ctx) {
     const fittings = fittingMeshes(THREE, plan.fittingsByTile.get(t.key) || [], ground, phone);
     if (fittings) group.add(fittings);
     hider.register("tile " + t.key, fittings);
-    const track = trackMeshes(THREE, trackRuns(t.i, t.j), railGround, phone);
+    const track = trackMeshes(THREE, trackRuns(t.i, t.j), railGround, phone, (x, y) => (bridgeAt(data.bridges, x, y) ? Infinity : ground(x, y)));
     if (track) group.add(track);
     for (const b of data.bridges) if (tileKey(...tileOf((b.opening[0] + b.opening[1]) / 2, (b.sides[0] + b.sides[1]) / 2)) === t.key) group.add(bridgeMesh(THREE, b, ground));
     for (const c of data.cuts) {

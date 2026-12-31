@@ -831,7 +831,7 @@ export const TRACK = {gauge: 4.708, spacing: 0, ballast: 0.45, tie: 0.85, railTo
  * and for each of the two tracks `TRACK.spacing` apart, timber ties and two steel rails. Illustration
  * along the MBTA shapes (approximate); every mesh carries userData.illustration.
  */
-export function trackMeshes(THREE, runs, ground, phone = false) {
+export function trackMeshes(THREE, runs, ground, phone = false, land = null) {
   const group = new THREE.Group();
   group.name = "rail track";
   const bed = [], bedColor = [], rail = [], railColor = [];
@@ -858,7 +858,8 @@ export function trackMeshes(THREE, runs, ground, phone = false) {
       // Ballast: a flat top across both tracks and sloped shoulders down into the ground.
       const w = half + 5, sh = w + 2.5;
       for (const [o0, h0, o1, h1, c] of [[-w, TRACK.ballast, w, TRACK.ballast, stone], [w, TRACK.ballast, sh, -0.3, edge], [-sh, -0.3, -w, TRACK.ballast, edge]]) {
-        const a0 = at(f0, o0, h0), b0 = at(f0, o1, h1), a1 = at(f1, o0, h0), b1 = at(f1, o1, h1);
+        const foot = (f, o, h) => (h < 0 && land ? Math.min(h, land(f.x + f.nx * o, f.y + f.ny * o) - f.z - 0.3) : h); // down to the ground
+        const a0 = at(f0, o0, foot(f0, o0, h0)), b0 = at(f0, o1, foot(f0, o1, h1)), a1 = at(f1, o0, foot(f1, o0, h0)), b1 = at(f1, o1, foot(f1, o1, h1));
         push(bed, bedColor, c, a0, a1, b0, b0, a1, b1);
       }
       // Rails: a head on a web, each a narrow box section.

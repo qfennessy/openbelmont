@@ -378,7 +378,9 @@ export function createGround(ctx) {
     const greens = [0xffffff, 0xf1f6e4, 0xe6eed8, 0xfaf4e2, 0xdfe8d0, 0xf6f0dc].map(c => new THREE.Color(c));
     const yardTint = p => greens[(p[0][0] * 7 + p[0][1] * 13 >>> 0) % greens.length];
     yield* lay(yardCut.cut.map(c => c.poly), grass, 0.29, i => yardTint(yardCut.src[yardCut.cut[i].from]));
-    yield* lay(s.verge || [], grass, 0.28);
+    // The Town's outlines run straight across a railway cutting, where they would hang over the track as a lawn.
+    const verge = yield* offRoadSteps(nearOf(s.verge || []), yield* cutterIndex(cutRings(data.cuts)), 500, 4000, toTriangles);
+    yield* lay(verge.map(c => c.poly), grass, 0.28);
     yield* lay(lotCut.cut.map(c => c.poly), road, 0.3);
     yield* lay(lawnCut.cut.map(c => c.poly), grass, 0.31);
     yield* waterways();
