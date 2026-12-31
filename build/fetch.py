@@ -35,7 +35,7 @@ def save(url, path, data=None, tries=4, timeout=600):
 
 
 def massgis():
-    for name, url in (("parcels", f"l3parcels/L3_SHP_M{TOWN:03d}_{NAME.upper().replace(' ', '_')}.zip"), ("structures", f"structures/structures_poly_{TOWN}.zip"), ("towns", "state/townssurvey_shp.zip")):
+    for name, url in (("parcels", f"l3parcels/L3_SHP_M{TOWN:03d}_{NAME.upper().replace(' ', '')}.zip"), ("structures", f"structures/structures_poly_{TOWN}.zip"), ("towns", "state/townssurvey_shp.zip")):
         to = RAW / name
         if not to.exists():
             save(MASSGIS + url, RAW / f"{name}.zip")
