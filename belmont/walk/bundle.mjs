@@ -6,6 +6,8 @@ import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} fro
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
+import {isDeepStrictEqual} from "node:util";
+import {pack, packed, unpack} from "./src/pack.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
 const viewer = resolve(root, "viewer");
@@ -26,6 +28,16 @@ for (const [from, to] of [["belmont/walk/walk.css", "walk.css"], ["data", "data"
   cpSync(resolve(root, from), resolve(walk, to), {recursive: true});
 for (const f of ["evsedan24", "suv90", "fastback24"]) cpSync(resolve(root, `tour/traffic/${f}.glb`), resolve(walk, `tour/traffic/${f}.glb`));
 cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true, filter: f => !f.endsWith(".py")});
+// Smaller copies of what the first view loads most of (pack.mjs). Only ground, outlines and lines: the same numbers.
+const manifest = JSON.parse(read("data/walk/manifest.json"));
+for (const [kind, path] of [["terrain", manifest.layers.find(l => l.key === "terrain").path],
+  ...[...manifest.osm.layers, ...manifest.city.layers].map(l => ["features", l.path]),
+  ...readdirSync(resolve(root, "data/walk/tiles")).map(f => ["tiles", "data/walk/tiles/" + f])]) {
+  const out = JSON.stringify(pack(kind, JSON.parse(read(path))));
+  if (!isDeepStrictEqual(unpack(kind, JSON.parse(out)), JSON.parse(read(path)))) throw Error("packing changed " + path);
+  mkdirSync(dirname(resolve(walk, packed(path))), {recursive: true});
+  writeFileSync(resolve(walk, packed(path)), out);
+}
 // The building outlines of the city map (citymap.mjs), from the walk tiles: whole feet, each point as a step from the last.
 const rings = [], rows = [];
 for (const f of readdirSync(resolve(root, "data/walk/tiles")))
