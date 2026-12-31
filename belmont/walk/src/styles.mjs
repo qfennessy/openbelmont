@@ -156,7 +156,7 @@ export const LANDMARKS = {
   // Town Hall, 1881: red brick, dark green sash, gray slate with bands of red.
   "BLM.178": {finish: "brick", kind: "brick", wall: "#fff0e8", trim: "#2c4a3f", stone: "#a5604c", accent: "#2c4a3f", door: "#7a4a24", shape: "single", group: "one", panes: [[3, 2], [1, 1]],
     roofTint: [0.4, 0.44, 0.47], bands: {tint: [0.56, 0.33, 0.3], at: [[0.2, 0.32], [0.46, 0.58], [0.72, 0.82]]}, cap: "#5f9a88"},
-  // The old Belmont Center station, 1908: fieldstone, dark brown sash and boards, orange-red tile. Its cream upper panels are not drawn.
+  // The old Belmont Center station, 1908: fieldstone, dark brown sash and boards, orange-red tile. Its walls are drawn in stations.mjs.
   "BLM.122": {finish: "stone", kind: "stone", wall: "#d9d2c4", trim: "#3a2a24", stone: "#3a2a24", accent: "#3a2a24", door: "#3a2a24", shape: "single", group: "one", panes: [[4, 3], [4, 3]], roofTint: [0.86, 0.42, 0.27]},
   // First Church, 1890: fieldstone under red slate, as the State's inventory form for it says.
   "BLM.223": {finish: "stone", kind: "stone", wall: "#c9bfae", trim: "#5a2f28", stone: "#8c4f42", accent: "#5a2f28", door: "#5a2f28", shape: "single", group: "one", roofTint: [0.56, 0.32, 0.28]},

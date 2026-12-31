@@ -5,6 +5,7 @@
 import {eaves, topAt} from "./roofs.mjs";
 import {drawLibrary} from "./library.mjs";
 import {drawTownHall, FRONT} from "./townhall.mjs";
+import {drawOldStation} from "./stations.mjs";
 import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
@@ -279,6 +280,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur.col = paint;
     for (const w of p.steps) {
       const low = u => topAt(w.lo, u);
+      if (p.oldStation) { // plain stucco between its two roofs
+        const was = cur.col;
+        cur.col = new THREE.Color("#ddd2b4");
+        wallOver(w, low, {finish: "stucco"}, w.hi);
+        cur.col = was;
+        continue;
+      }
       wallOver(w, low, L, w.hi);
       const lo = Math.max(...w.lo.map(t => t[1])), n = Math.max(1, Math.round((w.len - 1.6) / 8.1));
       if (w.dormer) smallWindows(w, L, w.len * 0.12, w.len * 0.88, w.dormer[0] + 0.2, w.dormer[1], Math.max(1, Math.round(w.len / 5)));
@@ -323,8 +331,12 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const wood = L.kind === "wood";
     const accent = new THREE.Color(L.accent);
     const site = [cur.cx, cur.cy];
+    if (p.oldStation) {
+      drawOldStation(p, pen);
+      [cur.cx, cur.cy] = site;
+    }
     p.walls.forEach((w, wi) => {
-      if (p.townHall && wi === FRONT) return;
+      if (p.oldStation || p.townHall && wi === FRONT) return;
       const feet = (u, z) => [u / 8, (z - p.base) / 8];
       // Each wall comes down to its own ground (fronts.mjs wallRows).
       const shop = shopWalls.has(wi), {foot, rows} = wallRows(p, w);

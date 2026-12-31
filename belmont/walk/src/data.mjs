@@ -93,6 +93,7 @@ export function createData(ctx) {
     tasks.push(getJSON("data/walk/bridges.json").then(d => Object.assign(data, {bridges: d.bridges, cuts: d.cuts, levelCrossings: d.level, section: d.section})));
     // The two tracks and the train times (build/trains.py).
     tasks.push(getJSON("data/walk/trains.json").then(d => (data.trains = d)));
+    tasks.push(getJSON("data/walk/stations.json").then(d => (data.stationParts = d.stations))); // build/stations.py
     // The islands down the middle of a street (build/islands.py).
     tasks.push(getJSON("data/walk/islands.json").then(d => bucket((raw["state:islands"] = d.features), items, "state:islands")));
     if (city && m.city) {

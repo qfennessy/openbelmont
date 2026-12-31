@@ -402,6 +402,41 @@ async function trainChecks(page, problems) {
   await clock(null);
 }
 
+// The station's platforms are drawn, with the old station at Belmont Center, and nothing of either stands in a train's
+// way: within 5.5 ft of the middle of either track, at any height.
+async function stationChecks(page, problems, name, illustrated) {
+  const seen = await page.evaluate(name => {
+    const {scene, ctx, modules} = belmontWalk, tracks = ctx.data.trains.tracks;
+    const off = (x, y) => Math.min(...tracks.flatMap(line => line.slice(1).map(([bx, by], k) => {
+      const [ax, ay] = line[k], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+    })));
+    let platforms = 0, nearest = Infinity;
+    scene.traverse(o => {
+      const u = o.userData;
+      if (!o.isMesh || !(u.kind === "platforms" && u.station === name || u.kind === "station")) return;
+      if (u.kind === "platforms") platforms++;
+      o.updateWorldMatrix(true, false);
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, at = g.attributes.position, v = [0, 1, 2].map(() => new (o.position.constructor)());
+      for (let i = 0; i < at.count; i += 3) {
+        v.forEach((p, k) => p.fromBufferAttribute(at, i + k).applyMatrix4(o.matrixWorld));
+        // Points all over each face, a foot or so apart: a long face could cross the track between its corners.
+        const [a, b, c] = v, n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a))) || 1;
+        if (off((a.x + b.x + c.x) / 3, -(a.z + b.z + c.z) / 3) > n + 8) continue;
+        for (let p = 0; p <= n; p++) for (let q = 0; p + q <= n; q++) {
+          const s = p / n, t = q / n, r = 1 - s - t, x = a.x * r + b.x * s + c.x * t, y = -(a.z * r + b.z * s + c.z * t);
+          nearest = Math.min(nearest, off(x, y));
+        }
+      }
+    });
+    const here = modules.movement.position();
+    return {platforms, nearest, old: modules.buildings.near(here.x, here.y, 900).some(r => r.shown?.special === "oldStation")};
+  }, name);
+  if (!seen.platforms) problems.push("the platforms of " + name + " station are not drawn");
+  if (seen.nearest < 5.5) problems.push(`something of ${name} station stands ${seen.nearest.toFixed(1)} ft from the middle of the track`);
+  if (name === "Belmont" && illustrated && !seen.old) problems.push("the old Belmont Center station is not drawn by hand");
+}
+
 for (const place of places) {
   const {page, problems} = await open();
   try {
@@ -430,6 +465,8 @@ for (const place of places) {
     const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
     await menu(page, problems);
     await page.keyboard.press("Escape");
+    const station = {"belmont-center": "Belmont", "waverley-square": "Waverley"}[place];
+    if (station) await stationChecks(page, problems, station, options.mode !== "geometry");
     if (place === "belmont-center") {
       const opening = await standing(page);
       await spotChecks(page, problems);
