@@ -42,7 +42,7 @@ Nationwide, so the same for every town:
 | Spare heights | Overture Maps | Many are computer guesses |
 | Tree crowns | Meta and WRI canopy height | Named by map tile |
 | Flood areas | FEMA National Flood Hazard Layer | Its server drops about half the calls, so retry. Ask for simpler shapes, or 266 areas weigh 25 MB |
-| Old maps | Library of Congress, Sanborn collection | Search by town. Public domain. Do not click corners by hand: slide today’s property lines over each crossing on the sheet (`build/old_map.py` says how). The script that does this was not kept |
+| Old maps | Library of Congress, Sanborn collection | Search by town. Public domain. Do not click corners by hand: slide the outlines of buildings that already stood over the sheet’s colored shapes, in groups of neighbors (`build/old_map_place.py`). Street crossings gave false matches 40 ft out, and proved nothing past the last one |
 | Buses and trains | The transit agency's GTFS file | |
 
 For any Massachusetts town, MassGIS has the rest, and says it is public domain:

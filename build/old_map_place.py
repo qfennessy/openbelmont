@@ -327,6 +327,8 @@ def main():
     with Pool(args.jobs) as pool:
         for number, case, r in pool.imap(sheet, jobs):
             found[str(number)] = {k: v for k, v in r.items() if k not in ("at", "errors")}
+            if r["passes"]:  # where the points are, on the ground: old_map.py shows the sheet no farther from them than SPREAD
+                found[str(number)]["at"] = [[round(v) for v in p["ground"]] for p in r["at"]]
             print(f"sheet {number} {case}: {r['points']} points of {r.get('groups', 0)} groups",
                   f"middle {r['middle']} ft, largest {r['worst']} ft, scale {r['scale']:+}%, {r['quarters']} quarters, {r['share']:.0%} in reach" if "middle" in r else r.get("why", ""),
                   "PASS" if r["passes"] else "fail", flush=True)

@@ -10,7 +10,7 @@ import {createOldMap} from "./oldmap.mjs";
 
 const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
-const WAVERLEY = [-1600, -2600]; // feet: the middle of the old sheets near Waverley Square
+const CUSHING = [1550, -4700]; // feet: east of Cushing Square, the middle of the best covered ground
 const TODAY = "#7b2cbf"; // today's streets over the old map
 const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 const FINGER = 22; // px round a tap in which a named place, or a named street, wins over a nearer unnamed one
@@ -529,9 +529,9 @@ export function createCityMap(ctx, {find, go}) {
     saySplit();
     await ready;
     if (!old.on() || opening !== openings) return;
-    // Close enough to read, over the walker if a sheet reaches there, or else near Waverley Square.
+    // Close enough to read, over the walker if a sheet reaches there, or else by Cushing Square.
     const me = ctx.get("movement").position();
-    [cx, cy] = old.covers(me.x, me.y) ? [me.x, me.y] : WAVERLEY;
+    [cx, cy] = old.covers(me.x, me.y) ? [me.x, me.y] : CUSHING;
     k = Math.max(k, 0.35);
     moved();
     redraw();
