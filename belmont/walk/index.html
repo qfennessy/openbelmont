@@ -98,6 +98,7 @@
   <div class="yearTicks" aria-hidden="true"><span style="--at:0">1800</span><span style="--at:.2212">1850</span><span style="--at:.4425">1900</span><span style="--at:.6637">1950</span><span style="--at:.885">2000</span></div>
   <div class="yearRow">
     <label><input id="yearAges" type="checkbox"> Colour by age</label>
+    <button id="yearOld" type="button">1922 map</button>
     <button id="yearLink" type="button">Copy link</button>
   </div>
   <ul id="ageKey" hidden></ul>
@@ -151,8 +152,13 @@
       <button id="cityIn" type="button" aria-label="Zoom in">+</button><button id="cityOut" type="button" aria-label="Zoom out">−</button>
       <button id="cityMe" type="button" aria-label="Show where I am" title="Show where I am"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3l6 17-6-4-6 4z" fill="currentColor"/></svg></button>
     </div>
-    <div id="cityYears" hidden></div>
-    <p class="cityCredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · MassGIS</p>
+    <input id="citySplit" type="range" min="0" max="100" value="60" hidden aria-label="Line between the map of 1922 and the map of today">
+    <div class="cityNotes">
+      <div id="cityYears" hidden></div>
+      <p id="cityOldKey" hidden>March 1922. Pink: brick. Yellow: wood. Blue: stone or cement. Purple: today’s streets. Only 4 of 24 sheets could be placed, near Waverley Square and Belmont Street. Belmont Center has none.</p>
+    </div>
+    <button id="cityOld" type="button" aria-pressed="false">1922 map</button>
+    <p class="cityCredit"><span id="cityOldCredit" hidden><a href="https://www.loc.gov/item/sanborn03690_004/" target="_blank" rel="noopener">1922: Sanborn map, Library of Congress</a> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · MassGIS</p>
   </div>
   <div class="cityBar">
     <p id="cityPick" role="status">Tap a street or a place.</p>

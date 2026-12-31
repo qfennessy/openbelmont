@@ -21,6 +21,7 @@ export const ITEMS = [
   ["recorded", "{SIGNS} business names from OpenStreetMap, for shop signs"],
   ["recorded", "What is on file for a parcel: its address, use, year built, zoning, historic district and more"],
   ["recorded", "Parks, water, bus routes, rail lines and the shape of the ground"],
+  ["recorded", "The fire insurance map of 1922 on the town map, where 4 of its 24 sheets could be placed. Where it was wrong, it still is"],
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
   ["estimated", "In Illustrated, a height from the assessor’s number of storeys, where none is on record"],
   ["estimated", "{CROWNS} tree crowns, read from satellite pictures", "tree crowns"],
@@ -34,6 +35,7 @@ export const ITEMS = [
   ["drawn", "The sky, the light and the sounds", "the sky"],
   ["missing", "{NOHEIGHT} buildings with no height on record"],
   ["missing", "Buildings finished after April 2025"],
+  ["missing", "The map of 1922 for Belmont Center and most of the town: those sheets could not be placed well enough"],
   ["missing", "Changes to streets since the Town drew them in 2021"],
   ["missing", "Driveways, except the ones in OpenStreetMap"],
 ];
