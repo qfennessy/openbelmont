@@ -1,0 +1,441 @@
+{
+ "walks": [
+  {
+   "key": "belmont-center",
+   "title": "Belmont Center and its history",
+   "about": "A stone bridge, two old stations, Town Hall and Leonard Street.",
+   "stops": [
+    {
+     "title": "The stone railway bridge",
+     "text": "This granite arch was built in 1907, when the tracks were raised to pass over Concord Avenue. Before that, trains crossed the street at ground level.",
+     "at": [
+      824,
+      385
+     ],
+     "look": [
+      823,
+      512
+     ],
+     "sources": [
+      {
+       "name": "National Register form for the station and bridge, 1998",
+       "url": "https://npgallery.nps.gov/GetAsset/7477656f-3f09-4586-a376-5fda93030c61/"
+      }
+     ],
+     "drawn": "the curve of the arch and the stonework"
+    },
+    {
+     "title": "The old station",
+     "text": "The station of 1908 has fieldstone below, stucco and timber above, and a tile roof. The Belmont Lions Club bought it in 1956, when the railroad was planning to pull it down.",
+     "at": [
+      700,
+      348
+     ],
+     "look": [
+      636,
+      441
+     ],
+     "sources": [
+      {
+       "name": "National Register form for the station and bridge, 1998",
+       "url": "https://npgallery.nps.gov/GetAsset/7477656f-3f09-4586-a376-5fda93030c61/"
+      }
+     ],
+     "drawn": "stonework, timbers, windows, doors and colors",
+     "tilt": 7
+    },
+    {
+     "title": "A school that became a station",
+     "text": "This small eight-sided building began as a school and later served as Belmont Center’s second railway station, until 1879. The Belmont Historical Society moved it to this park in 1981.",
+     "at": [
+      745,
+      400
+     ],
+     "look": [
+      779,
+      326
+     ],
+     "sources": [
+      {
+       "name": "National Register form for the station and bridge, 1998",
+       "url": "https://npgallery.nps.gov/GetAsset/7477656f-3f09-4586-a376-5fda93030c61/"
+      }
+     ],
+     "drawn": "windows, doors and paint"
+    },
+    {
+     "title": "Town Hall",
+     "text": "Town Hall dates from 1881, in the Queen Anne style. The State’s inventory names Henry Walker Hartwell among its architects.",
+     "at": [
+      301,
+      611
+     ],
+     "look": [
+      350,
+      760
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.178",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      }
+     ],
+     "tilt": 11,
+     "drawn": "the entrance arch, carvings, doors and paint"
+    },
+    {
+     "title": "Underwood Memorial Library",
+     "text": "This building of 1902 is in the State’s inventory as the Underwood Memorial Library, by the architect William Ralph Emerson. It lies in a local and a National Register historic district.",
+     "at": [
+      292,
+      790
+     ],
+     "look": [
+      396,
+      849
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.177",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      }
+     ],
+     "drawn": "windows, doors and paint"
+    },
+    {
+     "title": "The fire station of 1899",
+     "text": "The State’s inventory records this as the Belmont Center Fire Station, built in 1899. A preservation restriction protects it, and the assessors’ 2024 records list it as a shop building.",
+     "at": [
+      803,
+      950
+     ],
+     "look": [
+      760,
+      1062
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.124",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      },
+      {
+       "name": "Town of Belmont assessors, through MassGIS, 2024",
+       "url": "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
+      }
+     ],
+     "drawn": "windows, doors and paint"
+    },
+    {
+     "title": "Shops on Leonard Street",
+     "text": "The State’s inventory dates a block of shops here to 1940, with an addition in 1941. The names on the signs are today’s, from OpenStreetMap.",
+     "at": [
+      789,
+      925
+     ],
+     "look": [
+      880,
+      1082
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.780 and BLM.781",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      },
+      {
+       "name": "© OpenStreetMap contributors",
+       "url": "https://www.openstreetmap.org/copyright"
+      }
+     ],
+     "drawn": "shopfronts, windows and paint"
+    }
+   ]
+  },
+  {
+   "key": "trees-and-water",
+   "title": "Trees and water",
+   "about": "The new library, Clay Pit Pond, a few great public trees and Beaver Brook.",
+   "stops": [
+    {
+     "title": "Belmont Public Library",
+     "text": "The new library opened in January 2026. It is drawn from plans filed with the Town in 2023, so it may differ a little from what was built.",
+     "at": [
+      1644,
+      144
+     ],
+     "look": [
+      1723,
+      -20
+     ],
+     "sources": [
+      {
+       "name": "The Belmont Voice",
+       "url": "https://belmontvoice.org/library-opens-to-joyous-community-celebration/"
+      },
+      {
+       "name": "Drawings filed with the Belmont Planning Board, 2023",
+       "url": "https://www.belmont-ma.gov/DocumentCenter/View/1401"
+      }
+     ],
+     "drawn": "brick, stone and colors"
+    },
+    {
+     "title": "The only dawn redwood",
+     "text": "The Town’s list of 8,137 public trees has just one dawn redwood, and this is it. Its trunk is 40 inches across, and it is over 80 feet tall.",
+     "at": [
+      1362,
+      34
+     ],
+     "look": [
+      1474,
+      -26
+     ],
+     "sources": [
+      {
+       "name": "Town of Belmont public tree map, copied December 30, 2026",
+       "url": "https://belmontma.treekeepersoftware.com/"
+      }
+     ],
+     "tilt": 14,
+     "drawn": "the shape of the tree"
+    },
+    {
+     "title": "Clay Pit Pond",
+     "text": "The Town’s list has 278 public trees within 800 feet of the middle of the park here. More of them are American elms (43) than any other kind.",
+     "at": [
+      3492,
+      -600
+     ],
+     "look": [
+      3834,
+      -157
+     ],
+     "sources": [
+      {
+       "name": "© OpenStreetMap contributors",
+       "url": "https://www.openstreetmap.org/copyright"
+      },
+      {
+       "name": "Town of Belmont public tree map, copied December 30, 2026",
+       "url": "https://belmontma.treekeepersoftware.com/"
+      }
+     ],
+     "drawn": "the shape of every tree"
+    },
+    {
+     "title": "A broad katsura",
+     "text": "This katsura tree has a trunk 48 inches across. No other katsura on the Town’s list of public trees is thicker.",
+     "at": [
+      4105,
+      -735
+     ],
+     "look": [
+      4126,
+      -683
+     ],
+     "sources": [
+      {
+       "name": "Town of Belmont public tree map, copied December 30, 2026",
+       "url": "https://belmontma.treekeepersoftware.com/"
+      }
+     ],
+     "tilt": 14,
+     "drawn": "the shape of the tree"
+    },
+    {
+     "title": "A great pin oak",
+     "text": "This pin oak’s trunk is 51 inches across, and it is over 80 feet tall. Of the 230 pin oaks on the Town’s list, only one is thicker.",
+     "at": [
+      4300,
+      -845
+     ],
+     "look": [
+      4319,
+      -790
+     ],
+     "sources": [
+      {
+       "name": "Town of Belmont public tree map, copied December 30, 2026",
+       "url": "https://belmontma.treekeepersoftware.com/"
+      }
+     ],
+     "tilt": 14,
+     "drawn": "the shape of the tree"
+    },
+    {
+     "title": "The Duck Pond",
+     "text": "The Duck Pond lies beside Beaver Brook, in the Beaver Brook Reservation. The State’s inventory dates the park to 1892 and names Olmsted and Eliot as its designers.",
+     "at": [
+      -4830,
+      -430
+     ],
+     "look": [
+      -5007,
+      -433
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.910",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      },
+      {
+       "name": "© OpenStreetMap contributors",
+       "url": "https://www.openstreetmap.org/copyright"
+      }
+     ],
+     "drawn": "the trees"
+    },
+    {
+     "title": "An American sycamore",
+     "text": "This sycamore’s trunk is 43 inches across. It is the thickest of the 17 American sycamores on the Town’s list of public trees.",
+     "at": [
+      -4740,
+      -975
+     ],
+     "look": [
+      -4759,
+      -923
+     ],
+     "sources": [
+      {
+       "name": "Town of Belmont public tree map, copied December 30, 2026",
+       "url": "https://belmontma.treekeepersoftware.com/"
+      }
+     ],
+     "tilt": 12,
+     "drawn": "the shape of the tree"
+    }
+   ]
+  },
+  {
+   "key": "waverley-square",
+   "title": "Waverley Square",
+   "about": "The station in its cutting, the trains, old buildings and the map of 1922.",
+   "stops": [
+    {
+     "title": "The railway in its cutting",
+     "text": "At Waverley the railway runs in a cutting, about 20 feet below the streets beside it, as measured by laser from the air in 2021. The station platforms are down there, partly under the bridges.",
+     "at": [
+      -3180,
+      -2522
+     ],
+     "look": [
+      -3000,
+      -2400
+     ],
+     "sources": [
+      {
+       "name": "USGS laser survey of 2021",
+       "url": "https://registry.opendata.aws/usgs-lidar/"
+      },
+      {
+       "name": "© OpenStreetMap contributors",
+       "url": "https://www.openstreetmap.org/copyright"
+      }
+     ],
+     "view": "roof",
+     "drawn": "the walls, railings and platform edges"
+    },
+    {
+     "title": "The trains",
+     "text": "In the MBTA’s Winter 2027 schedule, 35 trains stop at Waverley on a weekday and 16 on a weekend day. The train button shows the next one from the timetable, not live.",
+     "at": [
+      -3404,
+      -2672
+     ],
+     "look": [
+      -3600,
+      -2775
+     ],
+     "sources": [
+      {
+       "name": "MassDOT and MBTA schedule, Winter 2027",
+       "url": "https://www.mbta.com/developers/gtfs"
+      }
+     ],
+     "view": "roof",
+     "drawn": "the trains, and how they run between stations"
+    },
+    {
+     "title": "Waverley Hall",
+     "text": "Waverley Hall dates from 1853, in the Greek Revival style. The State’s inventory lists a meeting hall, a church, a store, homes and a rail station among its uses.",
+     "at": [
+      -3368,
+      -2782
+     ],
+     "look": [
+      -3283,
+      -2823
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.86",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      }
+     ],
+     "drawn": "windows, doors and paint"
+    },
+    {
+     "title": "A grocery of 1931",
+     "text": "This Art Deco building of 1931 is in the State’s inventory as a First National Store. Its listed uses include a grocery.",
+     "at": [
+      -3215,
+      -2668
+     ],
+     "look": [
+      -3150,
+      -2725
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.741",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      }
+     ],
+     "drawn": "shopfronts, windows and paint"
+    },
+    {
+     "title": "A school of 1873",
+     "text": "This began in 1873 as a grammar school. It later served as other things too, a library and a fire house among them. The assessors’ 2024 records list condominium homes here.",
+     "at": [
+      -2500,
+      -2694
+     ],
+     "look": [
+      -2425,
+      -2746
+     ],
+     "sources": [
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.78",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      },
+      {
+       "name": "Town of Belmont assessors, through MassGIS, 2024",
+       "url": "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
+      }
+     ],
+     "drawn": "windows, doors and paint"
+    },
+    {
+     "title": "Trapelo Road in 1922",
+     "text": "A fire insurance map of March 1922 covers this part of Trapelo Road. On it, brick buildings are pink and wooden ones are yellow.",
+     "at": [
+      -2559,
+      -2774
+     ],
+     "look": [
+      -2700,
+      -2699
+     ],
+     "sources": [
+      {
+       "name": "Sanborn map of March 1922, Library of Congress",
+       "url": "https://www.loc.gov/item/sanborn03690_004/"
+      }
+     ],
+     "map1922": true
+    }
+   ]
+  }
+ ]
+}

@@ -27,6 +27,7 @@ import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createTime} from "./time.mjs";
 import {createStations} from "./stations.mjs";
+import {createWalks} from "./walks.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -275,6 +276,8 @@ async function start() {
   // --- end light builder ---
   modules.light = createLight(ctx);
   modules.ui.wire();
+  modules.walks = createWalks(ctx); // guided walks (walks.mjs)
+  modules.walks.wire();
   modules.sound.wire();
   modules.time.wire();
   // "Open in the Walk" from the parcel map or the atlas: stand on the nearest street, facing the spot, as
@@ -290,6 +293,9 @@ async function start() {
     const s = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
     if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1) modules.movement.goTo(s.x, s.y, s.heading);
   });
+  // A link to a guided walk (?walk=name) opens at its first stop.
+  const walkLink = new URLSearchParams(location.search).get("walk"), stop = modules.walks.first(walkLink);
+  if (stop) Object.assign(ctx.state, {x: stop.x, y: stop.y, heading: stop.h, place: null});
   modules.movement.goTo(ctx.state.x, ctx.state.y, ctx.state.heading);
   for (const mod of Object.values(modules)) mod.mode && mod.mode();
   modules.ui.credits();
@@ -321,6 +327,7 @@ async function start() {
   modules.ui.credits();
   modules.ui.legend();
   resize();
+  modules.walks.start(walkLink);
   $("#loading").hidden = true;
 }
 

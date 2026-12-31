@@ -454,8 +454,20 @@ export function createMovement(ctx) {
     ctx.emit("moved");
   }
 
+  // A spot of a guided walk (walks.mjs): exactly there, looking h degrees, tilted up by t degrees.
+  function stand(x, y, h, t) {
+    clearTurn();
+    setWalking(false);
+    foot = [x, y];
+    pos = rail(x, y);
+    onLine();
+    look(h, t * RAD);
+    place();
+    ctx.emit("moved");
+  }
+
   const api = {
-    goTo, goStreet, goPlace, goAddress, setWalking, setPace,
+    stand, goTo, goStreet, goPlace, goAddress, setWalking, setPace,
     walking: () => auto,
     riding: () => riding,
     setRiding,

@@ -41,6 +41,8 @@ Created: 2026-12-29. Last edited: 2026-12-30.
 
 MassGIS says its data is in the public domain and can be used by anyone for any purpose, and asks for the credit "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS". That wording is from its [FAQ](https://www.mass.gov/info-details/massgis-frequently-asked-questions), as quoted on the [OpenStreetMap wiki](https://wiki.openstreetmap.org/wiki/MassGIS). The mass.gov pages refuse automated visits, so read the FAQ by hand before the site is published.
 
+The words of the three guided walks (`data/walk/walks.json`) come from the sources above and no others. Each stop names its own, and shows them on its card. Where to stand and look at a stop is a choice made for the view, not a record.
+
 ## Ideas borrowed
 
 The four lists under "What is real?" (recorded, estimated, drawn, missing) follow an idea from [Open JP](https://github.com/aatmaj28/open-jp). The words are ours, and no text, code or data is copied.
