@@ -1,0 +1,32 @@
+name: Spotted a mistake
+description: Something on the map is wrong or missing
+title: "Mistake near "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GitHub issues are public, so leave private details out, and don't name people.
+        If you add a photo, leave out faces, car plates and private spaces.
+        Don't send anything copied, traced or measured from Google Street View.
+  - type: input
+    id: spot
+    attributes:
+      label: Link to the spot
+      description: In the walk, press the street name, then "Copy link to this spot".
+  - type: input
+    id: building
+    attributes:
+      label: Building address or record number
+      description: Only if it is about one building.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you know?
+    validations:
+      required: true

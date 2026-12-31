@@ -15,6 +15,7 @@ import {SOURCES} from "./style.mjs";
 import {createCityMap} from "./citymap.mjs";
 import {createMinimap} from "./minimap.mjs";
 import {createSearch} from "./search.mjs";
+import {createHere} from "./here.mjs";
 import {turnLabel} from "../../../viewer/walking.mjs";
 
 // The sound effect sources (sound.mjs), from the same place.
@@ -46,7 +47,18 @@ export function createUI(ctx) {
 
   // ---------- menus ----------
 
+  // The menu on the street name, and the same buttons at the foot of a building's card (here.mjs).
+  const here = createHere(ctx, {
+    opened: () => {
+      closeMenus("here");
+      closeTurns();
+      mv().setWalking(false);
+    },
+    address: rec => titleCase(rec.address || rec.found || ""),
+  });
+
   function closeMenus(except) {
+    if (except !== "here") here.close();
     for (const d of [$("#views"), $("#display")]) if (d !== except) d.open = false;
     if (except !== "search") $("#results").replaceChildren();
   }
@@ -413,7 +425,7 @@ export function createUI(ctx) {
       b.lastElementChild.textContent = here ? "✓" : "→";
     }
     // Some drives and paths have no name: then the place stands alone.
-    $("#vicinity").innerHTML = street || place ? `<b>${esc(street || place)}</b>${street && place ? `<small>${esc(place)}</small>` : ""}` : "";
+    $("#hereName").innerHTML = `<b>${esc(street || place || "This spot")}</b>${street && place ? `<small>${esc(place)}</small>` : ""}`;
     $("#vicinity").title = name;
     $("#nextPlace").innerHTML = esc(next.name) + " <span aria-hidden=\"true\">→</span>";
     $("#nextPlace").title = "Go to " + next.name;
@@ -472,6 +484,7 @@ export function createUI(ctx) {
     wireDisplay();
     wireNav();
     wireMap();
+    here.wire();
     // The light looks (light.mjs puts its picker in Display) sit on the bar, as in Cambridge.
     const look = $("#lightLook");
     if (look) {
@@ -559,6 +572,7 @@ export function createUI(ctx) {
     // The sound effects (sound.mjs): illustration, with the clips' model, licence and prompts listed.
     $("#sources").insertAdjacentHTML("beforeend", " · Sound effects: AI-generated clips (Stable Audio 3 Small SFX) and sounds " +
       `synthesized in the browser, illustration, not recordings of Belmont; <a href="${SFX_SOURCES}">sound sources and licence</a>`);
+    here.credit($("#sources"));
     $("#city").checked = !!city;
     $("#city").disabled = !m.city;
     $("#city-label").title = m.city ? m.city.notice : "This build has no State or Town layer.";
@@ -766,7 +780,8 @@ export function createUI(ctx) {
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
       ${assessor}${illustrated}</dl>
       <p class="small">Use, style, storeys and year come from the Town assessor's 2024 record of the parcel the building stands on;
-      the footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
+      the footprint is the outline's area. Records can be out of date or wrong.</p></details>` + here.foot());
+    here.sync();
     cardFacts().then(d => {
       const box = $("#cardFacts");
       if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d.buildings[rec.row], d.parcels[d.parcel_of[rec.row] || loc], d, rec.row);
@@ -774,6 +789,7 @@ export function createUI(ctx) {
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).
     if (!rec.address && loc && search) search.addressOf(loc).then(name => {
       const t = $("#infoTitle");
+      rec.found = name;
       if (name && t && ctx.W.selected === rec) t.textContent = titleCase(name);
     });
   }

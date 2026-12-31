@@ -77,7 +77,14 @@
     </details>
   </div>
 </header>
-<div id="placeBar" class="card" role="group" aria-label="Where you are, and the next place" hidden><div id="vicinity"></div><button id="nextPlace" type="button"></button></div>
+<div id="placeBar" class="card" role="group" aria-label="Where you are, and the next place" hidden><div id="vicinity"><button id="hereButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="hereMenu"><span id="hereName"></span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l4 4 4-4"/></svg></button></div><button id="nextPlace" type="button"></button><div id="hereMenu" class="card" role="menu" aria-labelledby="hereButton" hidden></div></div>
+<dialog id="report" aria-labelledby="reportTitle">
+  <h2 id="reportTitle">Spotted a mistake?</h2>
+  <p>This opens a new issue on GitHub. <b>GitHub issues are public</b>, and you need a GitHub account.</p>
+  <p>We fill in <span id="reportFills"></span>. Nothing is sent until you submit it there.</p>
+  <p>Leave faces, car plates and private spaces out of photos.</p>
+  <div><a id="reportGo" class="pine" target="_blank" rel="noopener noreferrer">Open GitHub <span aria-hidden="true">↗</span></a><button id="reportNo" type="button">Cancel</button></div>
+</dialog>
 <div id="notice" role="status" hidden></div>
 <section id="info" class="card" hidden aria-live="polite"></section>
 <section id="years" class="card" aria-label="Buildings by year" hidden>

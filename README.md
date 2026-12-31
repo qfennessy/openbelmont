@@ -44,6 +44,14 @@ Geometry mode draws records only. Illustrated mode adds facades, windows, cars, 
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
 - Owner names, sale prices and values are never read from the assessor's file.
 
+## Street photos and mistakes
+
+In the walk, press the street name for a link to the spot, a street photo and a mistake report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here.
+
+A street photo opens Google Street View in a new tab. Looking is fine. Copying is not. Nobody may copy from Street View, trace it or measure from it for this map, whether a picture, a name or a size. [Google's guidelines](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) forbid it. The same goes for anyone helping to build the map, person or program.
+
+Mistake reports go to GitHub issues, which are public. The form is in `.github/ISSUE_TEMPLATE/mistake.yml`.
+
 ## Rebuild the data
 
 ```sh
