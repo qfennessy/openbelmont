@@ -40,7 +40,7 @@ Created: 2026-12-29. Last edited: 2026-12-31.
 | Sound clips | See `audio/sfx/SOURCES.md` | A non-commercial condition applies |
 | Code | [Open Charlottesville](https://github.com/qfennessy/opencharlottesville), [Open Medford](https://github.com/natea/OpenMedford), [Open Cambridge](https://github.com/burhanazeem/open-cambridge), [Boston Drive](https://github.com/acoh64/Boston-Drive) | MIT |
 | The "Street photo" and "Spotted a mistake?" buttons | An idea from [Open DC](https://github.com/gregmiller00/open-dc), by gregmiller00. No code or words were copied | Idea only |
-| Cars | [Blender vehicles](https://github.com/mcfletch/blender-vehicles) by Mike C. Fletcher | CC0 |
+| Cars | [Open Cars](https://github.com/qfennessy/open-cars), fourteen generic cars, copied into `belmont/cars/`. Built in Blender with [Blender vehicles](https://github.com/mcfletch/blender-vehicles) by Mike C. Fletcher. Which car stands where is made up | CC0 |
 
 MassGIS says its data is in the public domain and can be used by anyone for any purpose, and asks for the credit "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS". That wording is from its [FAQ](https://www.mass.gov/info-details/massgis-frequently-asked-questions), as quoted on the [OpenStreetMap wiki](https://wiki.openstreetmap.org/wiki/MassGIS). The mass.gov pages refuse automated visits, so read the FAQ by hand before the site is published.
 
