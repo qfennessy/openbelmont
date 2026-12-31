@@ -90,7 +90,9 @@ export function createData(ctx) {
       bucket(lines, items, "mbta:bus");
       bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
     }));
-    tasks.push(getJSON("data/walk/bridges.json").then(d => Object.assign(data, {bridges: d.bridges, cuts: d.cuts, levelCrossings: d.level, section: d.section})));
+    // The railway's bridges and cuttings, then its bed and banks everywhere else (build/bridges.py, build/rail_bed.py).
+    tasks.push(Promise.all([getJSON("data/walk/bridges.json"), getJSON("data/walk/rail-bed.json")]).then(([d, bed]) =>
+      Object.assign(data, {bridges: d.bridges, cuts: [...d.cuts, ...bed.cuts], levelCrossings: d.level, section: d.section})));
     // The two tracks and the train times (build/trains.py).
     tasks.push(getJSON("data/walk/trains.json").then(d => (data.trains = d)));
     tasks.push(getJSON("data/walk/stations.json").then(d => (data.stationParts = d.stations))); // build/stations.py

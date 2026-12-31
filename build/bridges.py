@@ -58,7 +58,7 @@ CUTS = [
 # Level crossings: the middle of the street on the line, and how far the street and its sidewalks reach to each side.
 LEVEL = [dict(name="Brighton Street", osm="way/1086316996", at=(5332, 477), half=30, road=34, stop=16)]
 SECTION = np.arange(-45, 46, 5)  # feet to the left (minus: right) of the line where the cutting is measured
-EASE = 120  # feet over which a cutting eases into the ground at its two ends
+EASE = 120  # feet over which the ground beside a cutting eases into the grid at its two ends
 
 
 def railway():
@@ -192,12 +192,8 @@ def cutting(spec, T, ground):
     rows = []
     for i, s in enumerate(ss):
         q, _, n = frame(s)
-        w = min(1, (s - s0) / EASE, (s1 - s) / EASE)
-        # At the two ends the track comes up to the drawn ground.
-        z = [min(ground(*(q + n * o)), v) * (1 - w) + v * w if w < 1 else v for o, v in zip(SECTION, Z[i])]
-        b = bed[i] * w + ground(*q) * (1 - w)
-        rows.append([round(float(q[0]), 1), round(float(q[1]), 1), round(float(n[0]), 4), round(float(n[1]), 4), round(float(b), 1),
-                     float(edge[i, 0]), float(edge[i, 1]), [round(float(v), 1) for v in z]])
+        rows.append([round(float(q[0]), 1), round(float(q[1]), 1), round(float(n[0]), 4), round(float(n[1]), 4), round(float(bed[i]), 1),
+                     float(edge[i, 0]), float(edge[i, 1]), [round(float(v), 1) for v in Z[i]]])  # rail_bed.py carries on from the two ends
     over = []
     for b in spec["over"]:
         deck = p[c == DECK]
