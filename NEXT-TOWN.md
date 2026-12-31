@@ -56,6 +56,7 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 
 - **The first pass said the Town had no sidewalk outlines with terms.** It has outlines, but no terms. List the town's account before writing that something does not exist.
 - **The survey had a different name from the one in our notes.** `MA_CentralEastern_2021_B21` is not on Amazon. `MA_CentralEastern_1_2021` is.
+- **The transit feed's rail line is not a track.** MBTA's one shape wanders between the two tracks, and both directions ran on it. Take the tracks from OpenStreetMap's `usage=main` ways, and check what measured the line (a cutting, a crossing) against them: ours lay 17 ft off under one bridge. `build/trains.py` does this.
 - **Outlines have dates.** We called them "2011". 461 are newer, up to April 2025. Read the date field and show it on the card. Don't measure an outline that is newer than the laser survey.
 - **Read the survey one layer deeper for roofs.** The next layer takes 2 minutes to download and gives about three times the points in all, which is enough to see dormers.
 - **Outlines and the survey disagree by up to 7 feet.** Slide the points under the outline first (`place` in `build/roof_shapes.py`), or every ridge is off center.

@@ -144,7 +144,8 @@ const ILLUSTRATED = {
     "bus stop poles at MBTA stop points", "buses on MBTA routes (not live positions, not the timetable)",
     "hydrants, litter bins and bus stop benches",
     "kerbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts on shop, office and civic frontage",
-    "rail track along the MBTA rail line",
+    "rail track along the two lines OpenStreetMap maps",
+    "commuter trains: the locomotive, the coaches, how fast they run and the crossing's timing (times are the MBTA's schedule, not live)",
     // --- end street life ---
     // light builder: the distance beyond the walk range (distance.mjs)
     "distant skyline: building outlines simplified to boxes at recorded heights", "distant ground colour",

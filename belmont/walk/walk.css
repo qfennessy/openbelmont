@@ -193,6 +193,19 @@ a[data-here=photo][aria-disabled=true],a[data-here=photo][aria-disabled=true]:ho
 #nav #bike.on{background:var(--pine);color:#fff}
 #nav #faster:hover{background:#b4d3c8}
 
+/* the next train (trains.mjs): above the round map */
+#trains{position:fixed;left:20px;bottom:calc(var(--foot,24px) + 184px + var(--years,0px));display:grid;justify-items:start;gap:6px;z-index:4;max-width:min(250px,calc(100vw - 40px));font-size:13px}
+#trains .card{border-radius:13px}
+#trainNext{white-space:normal;text-align:left;padding:8px 12px}
+#trainPanel{display:grid;gap:2px;justify-items:stretch;padding:9px}
+#trainPanel p{padding:2px 4px}
+#trainPanel button{justify-content:flex-start;padding:8px 9px;color:var(--pine)}
+#trainPanel #trainNote:empty{display:none}
+body:has(#info:not([hidden])) #trains,body:has(#display[open]) #trains{display:none}
+@media (max-width:1050px){#trains{left:12px;bottom:calc(var(--foot,24px) + 154px + var(--years,0px))}}
+@media (max-width:790px){#trains{left:11px;bottom:calc(var(--foot,24px) + 188px + var(--years,0px));font-size:12px;max-width:min(230px,calc(100vw - 150px))}#trainNext{padding:6px 10px}}
+@media (max-height:530px){#trains{bottom:calc(var(--foot,24px) + 108px);left:12px}}
+
 /* junction turns */
 #junction{position:fixed;right:20px;bottom:calc(var(--foot,24px) + 16px);display:grid;justify-items:end;gap:8px;z-index:4;max-width:min(270px,calc(100vw - 40px))}
 #nextTurn{color:var(--paper);background:var(--pine);min-width:84px}

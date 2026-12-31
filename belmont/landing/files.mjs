@@ -5,7 +5,7 @@ import {cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} f
 import {resolve} from "node:path";
 import {unproject} from "../walk/src/vehicles.mjs";
 
-const EDITED = "2026-12-29"; // the last change to the words on these pages, for the site map
+const EDITED = "2026-12-30"; // the last change to the words on these pages, for the site map
 const NEAR = 500; // ft: a place page describes what is this close
 const REPO = "https://github.com/qfennessy/openbelmont";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
@@ -37,6 +37,7 @@ const DATA = [
   ["walk/islands.json", "Islands down the middle of Concord Avenue and Trapelo Road, read by eye from aerial pictures of spring 2025", "MassGIS", "https://www.arcgis.com/home/item.html?id=a3bbd504c80746ac9aedc7b5ca4e0d00", null, "No restrictions, says the picture's own page", "Outlines in tenths of a foot from the origin. A planted bed inside a brick island is listed on its own"],
   ["osm/sidewalks.json", "Mapped sidewalks", OSM, OSM_PAGE, ODBL, "ODbL 1.0", "Lines in tenths of a foot from the origin"],
   ["layers/bus-routes.json", "MBTA bus routes and stops", "MassDOT and MBTA", "https://www.mbta.com/developers/gtfs", null, "MassDOT Developers License Agreement. Read it before you reuse them.", "Positions in feet from the origin, not tenths"],
+  ["walk/trains.json", "The two railway tracks and the commuter train times through town, from the schedule, not live", "MassDOT and MBTA, and " + OSM, "https://www.mbta.com/developers/gtfs", null, "Times: MassDOT Developers License Agreement. Read it before you reuse them. Tracks and platforms: ODbL 1.0", "Feet from the origin. Times in seconds from the start of the service day"],
   ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first"],
 ];
 

@@ -32,7 +32,7 @@ export function buildLanding(root, dist) {
     WIDTHS: n(json("osm/streets.json").features.filter(f => f.tags.pavement_ft).length),
     CROSSWALKS: n(layer("city", "crosswalks")),
     SIDEWALKS: n(layer("osm", "sidewalks")), STREETS: n(layer("osm", "streets")),
-    ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length),
+    ROUTES: n(routes.routes.length), STOPS: n(routes.stops.length), TRAINS: n(json("walk/trains.json").trains.length),
     OVERTURE: n(overture), NOHEIGHT: n(m.counts.buildings - tall.size),
     SIGNS: n(json("walk/signs.json").signs.length), EYE: n(json("walk/islands.json").features.filter(f => f.by !== "Town").length),
   };

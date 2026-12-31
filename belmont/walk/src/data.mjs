@@ -51,7 +51,7 @@ export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], cuts: [], levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(),
   };
 
@@ -91,6 +91,8 @@ export function createData(ctx) {
       bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
     }));
     tasks.push(getJSON("data/walk/bridges.json").then(d => Object.assign(data, {bridges: d.bridges, cuts: d.cuts, levelCrossings: d.level, section: d.section})));
+    // The two tracks and the train times (build/trains.py).
+    tasks.push(getJSON("data/walk/trains.json").then(d => (data.trains = d)));
     // The islands down the middle of a street (build/islands.py).
     tasks.push(getJSON("data/walk/islands.json").then(d => bucket((raw["state:islands"] = d.features), items, "state:islands")));
     if (city && m.city) {
