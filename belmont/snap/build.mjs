@@ -29,7 +29,8 @@ export async function buildSnap({root, dist, esbuild}) {
     for (const t of Object.values(json("walk/tiles/" + f)))
       for (const b of t.b) {
         shapes.push(b[5].map(poly => poly[0].map(v => v / 10)));
-        buildings.push([b[0], b[1].replace("MassGIS STRUCT_ID ", ""), fronts.get(b[0])?.address || "", [], b[5].map(poly => steps(poly[0]))]);
+        const p = fronts.get(b[0]);
+        buildings.push([b[0], b[1].replace("MassGIS STRUCT_ID ", ""), p?.address || "", [], b[5].map(poly => steps(poly[0])), p && !p.main ? 1 : 0]);
       }
   for (const [x, y, name] of json("walk/signs.json").signs) {
     let best = SIGN_FT, at = -1;
@@ -41,7 +42,7 @@ export async function buildSnap({root, dist, esbuild}) {
     if (at >= 0) buildings[at][3].push([name, Math.round(x / 10), Math.round(y / 10)]);
   }
   writeFileSync(resolve(out, "town.json"), JSON.stringify({
-    about: "Building: row, record, address, shops with a point for each, outlines. Lines in feet, each point a step from the last.", snapshot: json("walk/manifest.json").snapshot, buildings,
+    about: "Building: row, record, address, shops with a point for each, outlines, 1 if it is not the main one on its lot. Lines in feet, each point a step from the last.", snapshot: json("walk/manifest.json").snapshot, buildings,
     streets: json("osm/streets.json").features.filter(f => f.kind === "line").flatMap(f => f.g.map(g => [f.tags.name || "", steps(g)])),
     parks: json("osm/parks.json").features.filter(f => f.kind === "area").flatMap(f => f.g.map(g => [f.tags.name || "", steps(g)])),
   }));

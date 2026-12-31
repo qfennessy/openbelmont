@@ -23,11 +23,12 @@ const need = (ok, what) => ok || problems.push(what);
 const shot = name => page.screenshot({path: join(options.out, `snap-${name}-${options.size}.png`)});
 // The same outside figures as in check.mjs: a fit to points that pyproj converted, not the app's own formula.
 const lonLat = (x, y) => ({longitude: -71.17854376 + 3.701959e-6 * x + 1.3949e-8 * y, latitude: 42.39463863 - 1.00437e-8 * x + 2.744017e-6 * y});
-const stand = async (x, y, trueHeading) => {
+const stand = async (x, y, trueHeading, {beta, gamma, top} = {beta: 80, gamma: 0, top: 0}) => {
   await context.setGeolocation({...lonLat(x, y), accuracy: 6});
   await page.waitForFunction(want => Math.abs(belmontSnap.phone.fix?.lat - want) < 1e-6, lonLat(x, y).latitude, {timeout: 10000});
   // An iPhone gives the magnetic heading, which in Belmont is 14 degrees more than the true one.
-  await page.evaluate(h => dispatchEvent(Object.assign(new Event("deviceorientation"), {webkitCompassHeading: h})), (trueHeading + 14) % 360);
+  // It gives the way the phone's top edge points: `top` degrees from the way the camera faces.
+  await page.evaluate(e => dispatchEvent(Object.assign(new Event("deviceorientation"), e)), {webkitCompassHeading: (trueHeading + 14 + top + 360) % 360, beta, gamma});
 };
 const picture = await readFile(new URL("../belmont/landing/img/belmont-center.jpg", import.meta.url));
 const take = async () => {
@@ -83,6 +84,13 @@ try {
   await page.locator("#save").click();
   await page.locator("#home").waitFor();
 
+  // Held sideways, either way up, as on the first real walk, where the guess was the house next door.
+  for (const held of [{beta: 0, gamma: -80, top: -90}, {beta: 0, gamma: 80, top: 90}]) {
+    await stand(850, 988, 293, held);
+    await take();
+    need(/^60-62 Leonard/.test(await chosen()), `held sideways (${held.gamma}), the guess is ` + await chosen());
+    await page.locator("#drop").click();
+  }
   // A phone 45 ft out, which puts it inside the shops behind, still guesses from the street.
   await stand(895, 970, 293);
   await take();

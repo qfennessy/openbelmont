@@ -4,7 +4,7 @@
 // Safari takes the location out of a picture taken through a web page, so the page reads the phone's place and compass
 // itself, at the press of the button.
 import {project, unproject} from "../../walk/src/vehicles.mjs";
-import {DECLINATION, faced, inside, likely, readTown, shopsFrom, title} from "./place.mjs";
+import {DECLINATION, faced, inside, likely, readTown, shopsFrom, sideways, title} from "./place.mjs";
 import {createMap} from "./map.mjs";
 import {cards, file, remove, save, update} from "./store.mjs";
 import {zip} from "./zip.mjs";
@@ -36,7 +36,7 @@ async function start() {
       addEventListener("deviceorientation", e => {
         if (!Number.isFinite(e.webkitCompassHeading)) return;
         const first = phone.compass === null;
-        phone.compass = (e.webkitCompassHeading + DECLINATION + 360) % 360;
+        phone.compass = (e.webkitCompassHeading + sideways(e.beta, e.gamma) + DECLINATION + 360) % 360;
         if (first) status();
       });
   } catch { /* no compass: the guess is the nearest building */ }
