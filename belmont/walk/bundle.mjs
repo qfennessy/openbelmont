@@ -1,11 +1,13 @@
 // Build the site into dist/, ready to publish: node belmont/walk/bundle.mjs
 // The landing page is dist/index.html. The walk and everything it loads are in dist/walk/.
+// The photo app is in dist/snap/.
 // Uses esbuild and three from viewer/node_modules (npm ci --prefix viewer --ignore-scripts).
 import {createRequire} from "node:module";
 import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from "node:fs";
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildLanding} from "../landing/build.mjs";
+import {buildSnap} from "../snap/build.mjs";
 import {isDeepStrictEqual} from "node:util";
 import {pack, packed, unpack} from "./src/pack.mjs";
 
@@ -58,5 +60,6 @@ writeFileSync(resolve(walk, "data/walk/outlines.json"), JSON.stringify({unit: "f
 writeFileSync(resolve(walk, "data/walk/listed.json"), JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(read("data/walk/card-facts.json")).buildings)
   .map(([row, list]) => [row, {id: list[0].id, style: [...new Set(list.flatMap(r => r.style || []))]}]).filter(([, r]) => r.style.length))));
 buildLanding(root, dist);
+await buildSnap({root, dist, esbuild});
 console.log("dist/walk/app.js " + result.outputFiles[0].text.length + " bytes");
 if (process.argv.includes("--inputs")) console.log(Object.keys(result.metafile.inputs).join("\n"));
