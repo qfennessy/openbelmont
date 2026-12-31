@@ -518,7 +518,7 @@ export function createGround(ctx) {
     yield; // light builder
     walk.mount(g, "Sidewalks and paths");
     yield; // light builder
-    solid.mount(g, "Kerbs, paint and water");
+    solid.mount(g, "Curbs, paint and water");
     waters.mount(g, "Water");
     poolWater.mount(g, "Swimming pools");
     const label = {
@@ -526,11 +526,11 @@ export function createGround(ctx) {
       "Roads and driveways": "asphalt texture; " + s.illustration.roads + "; asphalt under City paint; City driveway and parking lot outlines",
       "Sidewalks and paths": "paving texture" + (s.illustration.walks ? "; " + s.illustration.walks : "") + "; " + s.illustration.footpaths +
         (s.illustration.finish ? "; " + s.illustration.finish : ""),
-      "Kerbs, paint and water": (s.illustration.curbs ? s.illustration.curbs + " and kerb height; " : "") + s.illustration.markings +
-        (s.illustration.centreLines ? "; centre line colour " + s.illustration.centreLines : "") +
-        (s.illustration.crossings ? "; " + s.illustration.crossings : "") + (s.illustration.lanes ? "; " + s.illustration.lanes : "") + "; dropped kerbs at driveway aprons; stone banks and coping along mapped water",
-      "Water": "water colour, ripple and sky reflection; mapped water outlines (City and OpenStreetMap) laid in a channel " + WATER_FT + " ft below the street",
-      "Swimming pools": "pool colour, coping and a " + DECK_FT + " ft concrete deck; outdoor pool outlines from OpenStreetMap",
+      "Curbs, paint and water": (s.illustration.curbs ? s.illustration.curbs + " and curb height; " : "") + s.illustration.markings +
+        (s.illustration.centreLines ? "; center line color " + s.illustration.centreLines : "") +
+        (s.illustration.crossings ? "; " + s.illustration.crossings : "") + (s.illustration.lanes ? "; " + s.illustration.lanes : "") + "; dropped curbs at driveway aprons; stone banks and coping along mapped water",
+      "Water": "water color, ripple and sky reflection; mapped water outlines (City and OpenStreetMap) laid in a channel " + WATER_FT + " ft below the street",
+      "Swimming pools": "pool color, coping and a " + DECK_FT + " ft concrete deck; outdoor pool outlines from OpenStreetMap",
     };
     for (const mesh of g.children) {
       mesh.userData = {illustration: label[mesh.name], kind: "street section"};

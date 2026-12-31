@@ -178,7 +178,7 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
   const mesh = new THREE.Mesh(g, opts.material || new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide}));
   mesh.name = "structures " + tile.tile.join("_");
   mesh.userData = {source: "MassGIS", heights: heights ? "City" : null, kind: "structures", starts, records};
-  if (illustrated) mesh.userData.illustration = "wall colours and roof edge band" +
+  if (illustrated) mesh.userData.illustration = "wall colors and roof edge band" +
     (edges.length ? "; a structure with no recorded height drawn as a low neutral pad on the ground (no height invented)" : "");
   // Structures with no height: a dark outline on the low marker, so they read as outlines, not buildings.
   let outlines = null;
@@ -227,7 +227,7 @@ export function groundMesh(THREE, i, j, ground, step, texture, style) {
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial(texture ? {map: texture} : {color: style.ground}));
   m.name = "ground " + i + "_" + j;
   m.userData = {source: "USGS", kind: "ground", tile: [i, j]};
-  if (style.groundIllustration) m.userData.illustration = "ground and surface colours";
+  if (style.groundIllustration) m.userData.illustration = "ground and surface colors";
   return m;
 }
 
@@ -351,7 +351,7 @@ export function overlayMeshes(THREE, d, style, tile) {
     m.name = "mapped ground " + tile.join("_");
     m.renderOrder = 1;
     m.userData = {kind: "overlay", sources: [...new Set(d.passes.map(p => p.source))], passes: d.passes};
-    if (style.name === "illustrated") m.userData.illustration = "ground and surface colours";
+    if (style.name === "illustrated") m.userData.illustration = "ground and surface colors";
     m.raycast = () => {};
     out.push(m);
   }
@@ -360,8 +360,8 @@ export function overlayMeshes(THREE, d, style, tile) {
     g.setAttribute("position", new THREE.Float32BufferAttribute(d.kerbs, 3));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({color: 0xb9b4aa, side: THREE.DoubleSide}));
-    m.name = "kerbs " + tile.join("_");
-    m.userData = {illustration: "kerb height"};
+    m.name = "curbs " + tile.join("_");
+    m.userData = {illustration: "curb height"};
     m.raycast = () => {};
     out.push(m);
   }

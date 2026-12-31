@@ -719,7 +719,7 @@ function kerbsideMesh(THREE, items, ground) {
   }
   const mesh = new THREE.Mesh(mergeGeometries(THREE, parts), vertexLambert(THREE));
   mesh.userData.ranges = ranges;
-  mesh.name = "kerbside meters, newspaper boxes and sign posts";
+  mesh.name = "curbside meters, newspaper boxes and sign posts";
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }

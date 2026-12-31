@@ -570,7 +570,7 @@ export function createLife(ctx) {
       plan.counts.kerbside += items.length;
       f.group = fittingMeshes(THREE, items, ground, ctx.phone(), LIFE_ILLUSTRATIONS.kerbside);
       if (f.group) {
-        f.group.name = "kerbside furniture " + t.key;
+        f.group.name = "curbside furniture " + t.key;
         near.add(f.group);
         hider.register("front " + t.key, f.group);
       }

@@ -25,7 +25,7 @@ export const ITEMS = [
   ["recorded", "The fire insurance map of 1922 on the town map, where 4 of its 24 sheets could be placed. Where it was wrong, it still is"],
   ["recorded", "Where the station platforms, stairs and ramps are, from OpenStreetMap"],
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
-  ["estimated", "In Illustrated, a height from the assessor’s number of storeys, where none is on record"],
+  ["estimated", "In Illustrated, a height from the assessor’s number of stories, where none is on record"],
   ["estimated", "{CROWNS} tree crowns, read from satellite pictures", "tree crowns"],
   ["estimated", "The width of a street with no outline and no State width: a usual one for its kind", "some street widths"],
   ["estimated", "{EYE} street islands, read by eye from aerial pictures"],
@@ -76,7 +76,7 @@ export function cardParts(rec, illustrated) {
   if (has) (isEstimate(rec.heightSource) ? estimated : recorded).push("height");
   else {
     missing.push("height");
-    if (illustrated && rec.drawnFrom) estimated.push("a height, from storeys");
+    if (illustrated && rec.drawnFrom) estimated.push("a height, from stories");
   }
   // A marker for a building with no height shows no roof and no walls.
   const stands = has || illustrated && (rec.drawnFrom || rec.drawnAs);

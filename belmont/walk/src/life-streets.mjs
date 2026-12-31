@@ -24,7 +24,7 @@ export const LIFE_ILLUSTRATIONS = {
   transit: "buses on mapped MBTA routes, signed with the route of the shape (not live positions, not the timetable)",
   fittings: "hydrants, litter bins and bus stop benches",
   track: "rail track along the two lines OpenStreetMap maps",
-  kerbside: "kerbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts on shop, office and civic frontage",
+  kerbside: "curbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts on shop, office and civic frontage",
 };
 
 const NO_TRAFFIC = /^(proposed|construction|raceway|track|busway)$/;

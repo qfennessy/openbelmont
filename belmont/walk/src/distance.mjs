@@ -74,7 +74,7 @@ export function createDistance(ctx) {
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, beyond(new THREE.MeshLambertMaterial({vertexColors: true}), near));
     m.name = "Distant ground";
-    m.userData = {illustration: "distant ground: USGS terrain beyond the walk range, in an illustrated colour", kind: "distance"};
+    m.userData = {illustration: "distant ground: USGS terrain beyond the walk range, in an illustrated color", kind: "distance"};
     m.frustumCulled = false;
     m.raycast = () => {};
     return m;
