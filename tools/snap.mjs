@@ -78,6 +78,12 @@ try {
   };
   await page.locator("#map").scrollIntoViewIfNeeded();
   for (let i = 0; i < 2; i++) await page.locator("#out").click();
+  // The street numbers are on the map, and pressing one chooses that building.
+  const numbers = await page.evaluate(() => belmontSnap.map.numbers()), before = await chosen();
+  const other = numbers.find(n => !before.startsWith(n.text + " "));
+  need(numbers.some(n => n.text === "73-89") && other, "street numbers are missing from the map: " + numbers.map(n => n.text));
+  await page.locator("#map").click({position: {x: other.x, y: other.y}});
+  need((await chosen()).startsWith(other.text + " "), `a press on number ${other.text} chose ` + await chosen());
   await press(778, 1019);
   need(/^60-62 Leonard/.test(await chosen()) && (await shops())[1] === "Il Casale", "a press on Il Casale chose " + await chosen());
   await page.locator("[name=view][value=corner]").check();

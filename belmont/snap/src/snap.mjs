@@ -88,7 +88,7 @@ $("#camera").onchange = async e => {
     document.querySelector("[name=view][value=front]").checked = true;
     screen("confirm");
     $("#ask").textContent = choices.length ? "Is this the right building?" : "Which building is this?";
-    $("#help").textContent = here ? "If not, choose another below or press it on the map. For a bench, sign or tree, press its spot on the ground."
+    $("#help").textContent = here ? "If not, press the right number on the map, or choose another below. For a bench, sign or tree, press its spot on the ground."
       : (fix ? "You are outside Belmont, so the map starts at Belmont Center. " : "Your location wasn't found, so the map starts at Belmont Center. ") + "Move the map and press the building.";
     map.show({town, x: at[0], y: at[1], here, heading: here ? heading : null, choices, done: new Set(list.map(c => c.building?.row))});
     Object.assign(draft, {choices, from: at, facing: here ? heading : null});
