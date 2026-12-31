@@ -23,18 +23,21 @@ export const ITEMS = [
   ["recorded", "Parks, water, bus routes, rail lines and the shape of the ground"],
   ["recorded", "When a commuter train is due at Belmont and Waverley, from the MBTA’s schedule (never live), and where the two tracks are"],
   ["recorded", "The fire insurance map of 1922 on the town map, where 4 of its 24 sheets could be placed. Where it was wrong, it still is"],
+  ["recorded", "Where the station platforms, stairs and ramps are, from OpenStreetMap"],
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
   ["estimated", "In Illustrated, a height from the assessor’s number of storeys, where none is on record"],
   ["estimated", "{CROWNS} tree crowns, read from satellite pictures", "tree crowns"],
   ["estimated", "The width of a street with no outline and no State width: a usual one for its kind", "some street widths"],
   ["estimated", "{EYE} street islands, read by eye from aerial pictures"],
   ["estimated", "The time of a train that does not stop in town, worked out from the stations on each side"],
+  ["estimated", "The height of a station platform: level with the rails", "platform heights"],
   ["drawn", "Windows, doors, porches, shutters and paint. House styles follow records, but the details are ours", "windows, doors, porches and paint"],
   ["drawn", "A roof where the laser survey shows no clear shape", "some roofs"],
   ["drawn", "The shape of every tree, and every bush", "the shape of trees"],
   ["drawn", "Curb height, lane paint, crosswalk bars and the grass beside a street", "curbs and lane paint"],
   ["drawn", "People, cars, buses, street lamps and signals", "people, cars"],
   ["drawn", "Commuter trains, how fast they run between stations, and the lights and arms at Brighton Street", "trains"],
+  ["drawn", "Station edges, treads, railings and benches, and the walls of the old Belmont Center station", "station details"],
   ["drawn", "The sky, the light and the sounds", "the sky"],
   ["missing", "{NOHEIGHT} buildings with no height on record"],
   ["missing", "Buildings finished after April 2025"],
@@ -90,6 +93,7 @@ export function cardParts(rec, illustrated) {
       if (rec.drawnAs) drawn.push("garage shape");
       else if (s.roof !== "measured") drawn.push("roof shape");
       if (s.special === "townHall") drawn.push("arch", "carvings", "doors");
+      if (s.special === "oldStation") drawn.push("stone and timber", "arches", "columns", "windows", "doors");
       if (s.windows) drawn.push("windows");
       if (s.doors) drawn.push("doors");
       if (s.shops) drawn.push("shopfronts");

@@ -26,6 +26,7 @@ import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront,
 import {styleNote} from "./styles.mjs";
 import {LIBRARY} from "./library.mjs";
 import {FRONT, TOWN_HALL} from "./townhall.mjs";
+import {OLD_STATION} from "./stations.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -239,7 +240,12 @@ export function createBuildings(ctx) {
           p.front = -1;
           for (const i of [FRONT - 1, FRONT, FRONT + 1, FRONT + 2]) p.walls[i].body = false;
         }
-        p.shopWalls = p.library === undefined ? shopWallsOf(p, index) : [];
+        if (p.info?.listed?.id === OLD_STATION && p.roof.form === "measured") { // every wall is drawn by hand (stations.mjs)
+          p.oldStation = true;
+          p.front = -1;
+          for (const w of p.walls) w.body = false;
+        }
+        p.shopWalls = p.library === undefined && !p.oldStation ? shopWallsOf(p, index) : [];
         if (p.shopWalls.length) shopRows.add(p.row);
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])
@@ -259,6 +265,8 @@ export function createBuildings(ctx) {
           "Colors, stone and brick follow photographs of the finished building. All are drawn.";
         else if (p.townHall) p.record.illustration = "The towers, cupolas and chimneys stand where the laser survey of 2021 shows them, at the height it measured. " +
           "The arch, windows, carved tiles and colors follow photographs. All are drawn.";
+        else if (p.oldStation) p.record.illustration = "Stone below, stucco and timber above, the arches and the colonnade follow the words of its National Register form of 1998. " +
+          "Their sizes, the windows and the colors are drawn.";
         else if (p.cls !== "outbuilding" && styleNote(p.look)) p.record.illustration += " " + styleNote(p.look);
         // The storefront kind drawn from the parcel's use on record (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
@@ -268,7 +276,7 @@ export function createBuildings(ctx) {
             (p.tradeSeg && p.trade.word ? `; where OpenStreetMap records no business name its board reads "${p.trade.word}", the kind of business, not its name.` : ".");
         }
         // What the card's line says of it (real.mjs): the roof from the survey or the drawing, and what was made up.
-        p.record.shown = {special: p.library !== undefined ? "library" : p.townHall ? "townHall" : "",
+        p.record.shown = {special: p.library !== undefined ? "library" : p.townHall ? "townHall" : p.oldStation ? "oldStation" : "",
           roof: p.roof.form === "measured" || b.whole || data.roofs.get(b[0])?.flat && p.roof.form === "flat" ? "measured" : "drawn",
           windows: p.walls.some(w => w.body), shops: p.shopWalls.length > 0,
           doors: p.front >= 0 && !p.shopWalls.length && !["outbuilding", "industrial", "shop", "other"].includes(p.cls)};
