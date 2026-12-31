@@ -33,12 +33,12 @@ node tools/floors.mjs                 # every shopfront and window against the g
 
 ## What is real
 
-Geometry mode draws records only. Illustrated mode adds facades, windows, cars, people and tree shapes, which are invented and labelled as illustration.
+The landing page, the walk and every building's card use four words: **Recorded**, **Estimated**, **Drawn** (made up, so that it looks like a street) and **Missing**. The list is in `belmont/walk/src/real.mjs`, and its counts are filled in from the data when the site is built. Geometry mode shows what is recorded or estimated, with nothing drawn. The idea of sorting it this way is from [Open JP](https://github.com/aatmaj28/open-jp).
 
 - Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing, except the new Belmont Public Library, which opened in January 2026.
-- 8,870 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 164 have an Overture Maps or OpenStreetMap figure, often an estimate, and 705 have none. The library's come from the drawings filed with the Town. The card says which.
-- 8,583 buildings have the real shape of their roof, measured in the same survey: 8,384 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style, as illustration. Small dormers and chimneys are often missing.
-- Pavement, sidewalks and crosswalks are the Town's own outlines of 2021. The Town states no terms for them. Kerb height, lane paint and the bars of a crosswalk are illustration. Outside the outlines, streets come from OpenStreetMap at a usual width. Driveways are mostly missing.
+- 8,870 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 164 have an Overture Maps or OpenStreetMap figure, often an estimate, and 705 have none. The library's come from the drawings filed with the Town. A card says "estimated" beside an Overture figure.
+- 8,583 buildings have the real shape of their roof, measured in the same survey: 8,384 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style. Small dormers and chimneys are often missing.
+- Pavement, sidewalks and crosswalks are the Town's own outlines of 2021. The Town states no terms for them. Curb height, lane paint and the bars of a crosswalk are drawn. Outside the outlines, streets come from OpenStreetMap, at the State's width where it gives one and else at a usual width. Driveways are mostly missing.
 - Zoning comes from the Town's map, by parcel. The words about what is allowed are our short version of the Zoning By-Law, without its exceptions. The Town's layer also holds owners and prices, and those fields are never asked for.
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
 - Owner names, sale prices and values are never read from the assessor's file.

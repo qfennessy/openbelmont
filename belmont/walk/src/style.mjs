@@ -94,10 +94,10 @@ const ILLUSTRATED = {
     {layer: "city:streams", kind: "line", color: "#7fa9c2", width: 4, source: "City", illustration: "water colour"},
     {layer: "osm:water-line", kind: "line", color: "#7fa9c2", width: 4, source: "OSM", illustration: "water colour"},
     {layer: "city:pavement-verge", kind: "fill", color: "#93ad72", source: "TOWN", illustration: "grass beside the street"},
-    {layer: "city:pavement-rest", kind: "road", color: "#6c6e72", source: "OSM", illustration: "street width outside the Town's outline"},
+    {layer: "city:pavement-rest", kind: "road", color: "#6c6e72", source: "OSM", illustration: "paving colour"},
     {layer: "city:pavement-road", kind: "fill", color: "#6c6e72", source: "TOWN", illustration: "paving colour"},
     {layer: "osm:streets", kind: "road", color: "#6c6e72", filter: f => isRoad(f) && !f.paved, source: "OSM",
-      illustration: "street width (class default where OpenStreetMap maps none)"},
+      illustration: "paving colour"},
     {layer: "state:islands", kind: "fill", color: "#668748", filter: f => f.kind === "planted", source: "MassGIS", illustration: "planting colour"},
     {layer: "state:islands", kind: "fill", color: "#cfcbc2", filter: f => f.kind === "paved", source: "MassGIS", illustration: "paving colour"},
     {layer: "state:islands", kind: "fill", color: "#a5604c", filter: f => f.kind === "brick", source: "MassGIS", illustration: "paving colour"},
@@ -123,7 +123,7 @@ const ILLUSTRATED = {
     // integration r3: a no-height marker in Illustrated is a neutral, ground-seated pad, not a bright slab
     roof: "#77706a", edge: "#5e5750", slab: "#8f8a80", slabRoof: "#a19b90", slabEdge: "#4b4336",
   },
-  illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures", "street widths",
+  illustrations: ["sky and clouds", "sunlight and shadows", "ground colour", "surface colours and textures",
     "kerb lines and height", "paint line width",
     // [gauntlet buildings] fronts drawn from the assessor record
     "roof covers, and the roof form where the laser survey shows no clear roof", "eaves, rakes and cornices", "paint colours and wall finishes",
@@ -131,7 +131,6 @@ const ILLUSTRATED = {
     "windows in dormers and gables", "doors, side entries, stoops, porches, porticoes, lanterns, foundations and bay windows",
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (only on a retail, mixed-use or office assessor record)",
     "sign lettering: typeface and colours (the names are recorded in OpenStreetMap)",
-    "height of a structure with none recorded, drawn from its parcel's assessor storeys",
     "a small outbuilding with no height or storeys, drawn as a one-storey garage or shed",
     // --- green.mjs (trees): what of a tree is drawn rather than recorded ---
     "tree branches, leaves and the stem below the crown (the canopy height map gives only the place, height and width)",

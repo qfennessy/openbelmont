@@ -11,9 +11,9 @@ const REPO = "https://github.com/qfennessy/openbelmont";
 const CC = "https://creativecommons.org/licenses/by/4.0/", ODBL = "https://opendatacommons.org/licenses/odbl/1-0/", PUBLIC = "https://www.usa.gov/government-works";
 const STATE = "MassGIS", OSM = "OpenStreetMap contributors", OSM_PAGE = "https://www.openstreetmap.org/copyright";
 const PARCELS = "https://www.mass.gov/info-details/massgis-data-property-tax-parcels", TERMS = "Public domain, by the note inside the file. Not to be resold for more than the cost of copying.";
-const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and sounds are illustration, not records.",
+const LIMITS = ["Facades, windows, doors, colours, tree shapes, cars, people and sounds are drawn, not recorded.",
   "Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing.",
-  "Most building heights were measured by laser from the air in 2021. Others are from Overture Maps, and many of those are estimates made by a computer from pictures. Some have none.",
+  "Most building heights were measured by laser from the air in 2021. Others are estimated: they come from Overture Maps, where many are a computer’s reading of pictures. Some are missing.",
   "Bus routes are a map, not live positions. Parcel lines are not for legal or survey use.",
   "Years built are the Town assessor's for 2024. Buildings that were torn down are missing."];
 
@@ -126,7 +126,7 @@ ${body}
 <p class="lead">Stand on the street at ${esc(name)} in Belmont, Massachusetts, and walk or bike from there to anywhere in town.</p>
 <p><a class="go" href="../../walk/#${esc(p.key)}">Walk here in 3D</a></p>
 <img src="../../img/${esc(p.key)}.jpg" alt="${esc(p.name)} in the 3D walk" width="640" height="400">
-<p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are illustration.</p>
+<p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are drawn, not recorded.</p>
 <h2>Within ${NEAR} ft</h2>
 <div class="scroll"><table><tbody>${rows.join("\n")}</tbody></table></div>
 <p class="hint">From MassGIS, the Town assessor, OpenStreetMap, Overture Maps and USGS, put together on ${day(m.snapshot)}. Buildings that were torn down are missing, and many old years look like round guesses.</p>

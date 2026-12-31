@@ -73,7 +73,7 @@ thead th{border-top:0;color:var(--quiet);font-size:.88rem;font-weight:650}
 tbody th{font-weight:700}
 td:nth-child(2){font-variant-numeric:tabular-nums}
 
-.split{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:26px}
+.split{display:grid;grid-template-columns:repeat(2,1fr);gap:36px;margin-top:26px}
 .split p,.split ul{margin-top:10px}
 .split ul{padding-left:1.1em}
 .split li+li{margin-top:6px}

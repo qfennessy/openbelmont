@@ -51,7 +51,7 @@
   <section class="hero">
     <figure>
       <img src="img/hero.jpg" alt="A street in Belmont Center, drawn in 3D" width="1600" height="1000" fetchpriority="high">
-      <figcaption>The walk in Belmont Center. Facades, windows, people and tree shapes are illustration.</figcaption>
+      <figcaption>The walk in Belmont Center. Facades, windows, people and tree shapes are drawn, not recorded.</figcaption>
     </figure>
     <div class="pitch">
       <h1>Walk any street in Belmont.</h1>
@@ -67,7 +67,7 @@
     <ul class="places">
       {{PLACES}}
     </ul>
-    <p class="hint">Pictures are from the walk. Facades, tree shapes, cars and people are illustration.</p>
+    <p class="hint">Pictures are from the walk. Facades, tree shapes, cars and people are drawn, not recorded.</p>
   </section>
 
   <section id="records" class="wrap">
@@ -113,26 +113,12 @@
   </section>
 
   <section class="wrap" aria-labelledby="real">
-    <h2 id="real">What is real and what is drawn</h2>
+    <h2 id="real">What is real?</h2>
+    <p class="lead">The walk uses the same four words. A building’s card says which of its parts are which.</p>
     <div class="split">
-      <div>
-        <h3>From records</h3>
-        <p>Where buildings stand, and the shape of most roofs. Parcels, streets, parks, water and the lie of the land. Everything on a building’s card, except a height marked as an estimate.</p>
-      </div>
-      <div>
-        <h3>Illustration</h3>
-        <p>Facades, windows, doors, wall colours, tree shapes, cars, people and sounds. They make it feel like a street. They are not evidence of anything.</p>
-      </div>
-      <div>
-        <h3>Known gaps</h3>
-        <ul>
-          <li>A building finished after April 2025 is missing.</li>
-          <li>Some heights are estimates, mostly under trees or on newer buildings. The card says which.</li>
-          <li>Where the laser survey shows no clear roof, the roof is drawn from the assessor’s style. The card says when a roof was measured.</li>
-          <li>The Town drew its street outlines in 2021. A street rebuilt since then may differ. Driveways are missing, except the ones in OpenStreetMap.</li>
-        </ul>
-      </div>
+      {{REAL}}
     </div>
+    <p class="hint">{{REAL_CREDIT}}</p>
   </section>
 
   <section class="wrap" aria-labelledby="similar">

@@ -254,19 +254,24 @@ export function createBuildings(ctx) {
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
-            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
+            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are drawn, not recorded."};
         if (p.library !== undefined) p.record.illustration = "Walls, windows, porch and overhangs stand where the drawings filed with the Planning Board in 2023 show them. " +
-          "Colors, stone and brick follow photographs of the finished building. All are illustration.";
+          "Colors, stone and brick follow photographs of the finished building. All are drawn.";
         else if (p.townHall) p.record.illustration = "The towers, cupolas and chimneys stand where the laser survey of 2021 shows them, at the height it measured. " +
-          "The arch, windows, carved tiles and colors follow photographs. All are illustration.";
+          "The arch, windows, carved tiles and colors follow photographs. All are drawn.";
         else if (p.cls !== "outbuilding" && styleNote(p.look)) p.record.illustration += " " + styleNote(p.look);
         // The storefront kind drawn from the parcel's use on record (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
           p.tradeSeg = tradeSegment(p);
           p.record.front.trade = p.trade.trade;
-          p.record.illustration += ` The front is drawn as ${/^[aeiou]/.test(p.trade.trade) ? "an" : "a"} ${p.trade.trade}, from the use in the Town assessors' record, as illustration` +
+          p.record.illustration += ` The front is drawn as ${/^[aeiou]/.test(p.trade.trade) ? "an" : "a"} ${p.trade.trade}, from the use in the Town assessors' record` +
             (p.tradeSeg && p.trade.word ? `; where OpenStreetMap records no business name its board reads "${p.trade.word}", the kind of business, not its name.` : ".");
         }
+        // What the card's line says of it (real.mjs): the roof from the survey or the drawing, and what was made up.
+        p.record.shown = {special: p.library !== undefined ? "library" : p.townHall ? "townHall" : "",
+          roof: p.roof.form === "measured" || b.whole || data.roofs.get(b[0])?.flat && p.roof.form === "flat" ? "measured" : "drawn",
+          windows: p.walls.some(w => w.body), shops: p.shopWalls.length > 0,
+          doors: p.front >= 0 && !p.shopWalls.length && !["outbuilding", "industrial", "shop", "other"].includes(p.cls)};
         planned.push(p);
       }
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board.
@@ -278,7 +283,7 @@ export function createBuildings(ctx) {
             p.record.signs = names;
             p.record.illustration += ` Sign lettering (${names.join(", ")}) shows business names recorded in ` +
               "OpenStreetMap (Map data (c) OpenStreetMap contributors, ODbL) on the shop front nearest each " +
-              "point; typeface and colours are illustration.";
+              "point; typeface and colours are drawn.";
           }
       }
       if (planned.length) {
@@ -295,6 +300,11 @@ export function createBuildings(ctx) {
       group.add(...[b.mesh, b.windows, b.outlines].filter(Boolean));
       // The assessor site address of a structure's rank 1 parcel titles its card (a record, both modes).
       if (fronts) b.records.forEach((r, i) => Object.assign(r, {address: fronts.get(r.row)?.address || "", name: fronts.get(r.row)?.name || "", whole: rest[i].whole, ...heightRecord(rest[i])}));
+      // The plain box: a measured roof where meshes.mjs draws one, and in Illustrated the painted window rows.
+      b.records.forEach((r, i) => {
+        const roof = data.roofs.get(r.row), one = !rest[i].whole && rest[i][5].length === 1;
+        r.shown = {roof: rest[i].whole || roof?.flat || roof?.raw && one ? "measured" : "drawn", windows: r.height >= 8};
+      });
       recs = recs.concat(b.records);
     }
     group.userData.records = recs;

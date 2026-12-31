@@ -42,6 +42,9 @@ async function report(name, page, problems) {
   await page.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), null, {timeout: 10000}).catch(() => problems.push("a picture did not load"));
   if (asked.some(p => p.startsWith("/walk/"))) problems.push("the landing page loaded part of the walk");
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push("the landing page scrolls sideways");
+  // The four words of "What is real?", each with a list, and no count left unfilled.
+  const real = await page.locator("#real ~ .split h3").allInnerTexts();
+  if (real.join() !== "Recorded,Estimated,Drawn,Missing" || /\{|undefined|NaN/.test(await page.locator("#real ~ .split").innerText())) problems.push("the landing page's lists of what is real are wrong");
   await page.evaluate(() => scrollTo({top: 0, behavior: "instant"}));
   await page.screenshot({path: join(options.out, `landing-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
   // The walk is not needed to check where a link goes, so it is not loaded.
@@ -109,6 +112,14 @@ for (const place of places) {
     const wanted = (bar.near ? "Near " : "") + (width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street);
     if (bar.street ? bar.text !== wanted : bar.place) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
     if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
+    // "What is real?" is always in view, clear of the buttons at the bottom.
+    const link = await page.evaluate(() => {
+      const r = document.querySelector("#realLink").getBoundingClientRect();
+      const hit = e => e.width && r.left < e.right && r.right > e.left && r.top < e.bottom && r.bottom > e.top;
+      return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && ![...document.querySelectorAll("#nav .card, #junction .card, #map")].some(e => hit(e.getBoundingClientRect()));
+    });
+    if (!link) problems.push('the "What is real?" link is out of view or covered');
+    const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
     if (place === "belmont-center") {
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
@@ -127,8 +138,39 @@ for (const place of places) {
       if (!found) problems.push("no building card opened");
       if (!await page.waitForFunction(() => (t => /Voting precinct/.test(t) && /What zoning allows/.test(t))(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) problems.push("the card has no State facts or no zoning");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // A card with an Overture height says "estimated" beside it, and in its line.
+      const guessed = await page.evaluate(() => {
+        const {modules, ctx} = belmontWalk, at = modules.movement.position();
+        const rec = modules.buildings.near(at.x, at.y, 3000).find(r => r.height != null && /Overture/.test(r.heightSource));
+        if (!rec) return null;
+        modules.ui.card(rec);
+        return {height: document.querySelector("#info dl.height dd").innerText, line: document.querySelector("#info p.real").innerText};
+      });
+      if (!guessed) problems.push("found no building with an Overture height to check");
+      else if (!/ ft estimated/.test(guessed.height) || !/Estimated: [^.]*height/.test(guessed.line) || /Recorded: [^.]*height/.test(guessed.line)) problems.push("a card with an Overture height does not say estimated: " + JSON.stringify(guessed));
+      // The panel: opens from the keyboard, keeps the keys from the walker, fits the screen, and switches the drawing.
+      const panel = () => page.evaluate(() => (d => ({open: d.open, fits: d.getBoundingClientRect().right <= innerWidth && d.scrollWidth <= d.clientWidth, text: d.innerText}))(document.querySelector("#whatIsReal")));
+      const open = async () => {
+        await page.locator("#realLink").focus();
+        await page.keyboard.press("Enter");
+        return panel();
+      };
+      const shown = await open(), stood = await where();
+      if (!shown.open || !shown.fits || !["Recorded", "Estimated", "Drawn", "Missing"].every(w => shown.text.includes(w))) problems.push('the "What is real?" panel does not open, or does not fit');
+      await page.screenshot({path: join(options.out, `real-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+      await page.keyboard.press("ArrowUp");
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Escape");
+      if ((await panel()).open) problems.push("Escape does not close the panel");
+      if (String(await where()) !== String(stood)) problems.push("a key in the panel moved the walker");
+      const drawing = () => page.evaluate(() => belmontWalk.ctx.state.mode);
+      for (const want of options.mode === "geometry" ? ["illustrated", "geometry"] : ["geometry", "illustrated"]) {
+        if (!(await open()).open) break;
+        await page.locator("#realMode").click();
+        if (await drawing() !== want || (await panel()).open) problems.push("the panel's button does not switch to " + want);
+        await page.waitForTimeout(3000);
+      }
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
-      const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
       await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().view().buildings, null, {timeout: 15000});
       await page.waitForTimeout(400);

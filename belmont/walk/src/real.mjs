@@ -1,0 +1,99 @@
+// What is recorded, estimated, drawn or missing: one list, in one set of words, for the landing page, the walk's
+// "What is real?" panel, its Display note, its legend and the building card. To add a line, add it to ITEMS.
+// Pure functions, no three.js: the build (landing/build.mjs) fills in the counts from the data.
+import {STYLES} from "./style.mjs";
+
+export const WORDS = {
+  recorded: ["Recorded", "A public record or a measurement gives it."],
+  estimated: ["Estimated", "Worked out or guessed from other facts, by us or by the source. It may be wrong."],
+  drawn: ["Drawn", "Made up so that it looks like a street. It is not evidence of anything."],
+  missing: ["Missing", "No record, so it is left out or marked."],
+};
+
+// [word, line, a few words for the Display note and the legend]. {NAMES} are counts from the data.
+export const ITEMS = [
+  ["recorded", "Where {BUILDINGS} buildings stand, and their outlines"],
+  ["recorded", "{MEASURED} building heights, measured by laser from the air in 2021"],
+  ["recorded", "{ROOFS} roof shapes from the same laser survey"],
+  ["recorded", "Pavement, sidewalks and where {CROSSWALKS} crosswalks are, from the Town’s outlines of 2021"],
+  ["recorded", "The State’s width for {WIDTHS} stretches of street, used outside those outlines"],
+  ["recorded", "The place, kind and size of {TOWN_TREES} public trees"],
+  ["recorded", "{SIGNS} business names from OpenStreetMap, for shop signs"],
+  ["recorded", "What is on file for a parcel: its address, use, year built and zoning, and more"],
+  ["recorded", "Parks, water, bus routes, rail lines and the shape of the ground"],
+  ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
+  ["estimated", "In Illustrated, a height from the assessor’s number of storeys, where none is on record"],
+  ["estimated", "{CROWNS} tree crowns, read from satellite pictures", "tree crowns"],
+  ["estimated", "The width of a street with no outline and no State width: a usual one for its kind", "some street widths"],
+  ["estimated", "{EYE} street islands, read by eye from aerial pictures"],
+  ["drawn", "Windows, doors, porches, shutters and paint. House styles follow records, but the details are ours", "windows, doors, porches and paint"],
+  ["drawn", "A roof where the laser survey shows no clear shape", "some roofs"],
+  ["drawn", "The shape of every tree, and every bush", "the shape of trees"],
+  ["drawn", "Curb height, lane paint, crosswalk bars and the grass beside a street", "curbs and lane paint"],
+  ["drawn", "People, cars, buses, street lamps and signals", "people, cars"],
+  ["drawn", "The sky, the light and the sounds", "the sky"],
+  ["missing", "{NOHEIGHT} buildings with no height on record"],
+  ["missing", "Buildings finished after April 2025"],
+  ["missing", "Changes to streets since the Town drew them in 2021"],
+  ["missing", "Driveways, except the ones in OpenStreetMap"],
+];
+
+const short = word => ITEMS.filter(i => i[0] === word && i[2]).map(i => i[2]);
+const sentence = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.at(-1) : a.join("");
+export const drawnNote = () => `${WORDS.drawn[0]}, not recorded: ${sentence(short("drawn"))}.`;
+export const estimatedNote = () => `${WORDS.estimated[0]}: ${sentence(short("estimated"))}.`;
+
+/** The four lists as HTML, with the counts filled in. `tag` is the heading of a list. */
+export function listHTML(counts, tag = "h3") {
+  return Object.entries(WORDS).map(([word, [name, meaning]]) => `<section class="${word}"><${tag}>${name}</${tag}><p>${meaning}</p><ul>` +
+    ITEMS.filter(i => i[0] === word).map(([, line]) => "<li>" + line.replace(/\{(\w+)\}/g, (_, key) => {
+      if (!(key in counts)) throw new Error("What is real: no count for " + key);
+      return counts[key];
+    }) + "</li>").join("") + "</ul>" +
+    // Every made-up thing by name, from the list the drawing itself keeps (style.mjs).
+    (word === "drawn" ? `<details><summary>Every drawn thing</summary><p>${STYLES.illustrated.illustrations.join("; ")}.</p></details>` : "") +
+    "</section>").join("");
+}
+export const CREDIT = `The idea of sorting it this way is from <a href="https://github.com/aatmaj28/open-jp">Open JP</a>. The words here are ours.`;
+
+export const isEstimate = source => /Overture/.test(source || "");
+
+/**
+ * The building card's line: what of this one building, as it is drawn now, is under each word.
+ * `rec` is its record (buildings.mjs), `rec.shown` says what the drawing made up or took from a record.
+ */
+export function cardParts(rec, illustrated) {
+  const recorded = ["outline"], estimated = [], drawn = [], missing = [], s = rec.shown || {};
+  const has = rec.height !== null && rec.height !== undefined;
+  if (has) (isEstimate(rec.heightSource) ? estimated : recorded).push("height");
+  else {
+    missing.push("height");
+    if (illustrated && rec.drawnFrom) estimated.push("a height, from storeys");
+  }
+  // A marker for a building with no height shows no roof and no walls.
+  const stands = has || illustrated && (rec.drawnFrom || rec.drawnAs);
+  if (stands) {
+    if (s.special === "library") recorded.push("roof shape", "where the windows are");
+    else if (s.roof === "measured") recorded.push("roof shape");
+    else if (!illustrated) missing.push("roof shape");
+    if (s.special === "townHall") recorded.push("towers");
+  }
+  if (rec.signs?.length && illustrated) recorded.push(rec.signs.length > 1 ? "shop names" : "shop name");
+  if (illustrated) {
+    if (s.special === "library") drawn.push("brick", "stone", "colors");
+    else if (stands) {
+      if (rec.drawnAs) drawn.push("garage shape");
+      else if (s.roof !== "measured") drawn.push("roof shape");
+      if (s.special === "townHall") drawn.push("arch", "carvings", "doors");
+      if (s.windows) drawn.push("windows");
+      if (s.doors) drawn.push("doors");
+      if (s.shops) drawn.push("shopfronts");
+      drawn.push("paint");
+    }
+  }
+  return {recorded, estimated, drawn, missing};
+}
+export function cardLine(rec, illustrated) {
+  const parts = cardParts(rec, illustrated);
+  return Object.entries(WORDS).filter(([word]) => parts[word].length).map(([word, [name]]) => `<b>${name}:</b> ${parts[word].join(", ")}.`).join(" ");
+}
