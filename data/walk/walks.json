@@ -337,6 +337,7 @@
     },
     {
      "title": "The trains",
+     "trains": true,
      "text": "In the MBTA’s Winter 2027 schedule, 35 trains stop at Waverley on a weekday and 16 on a weekend day. The train button shows the next one from the timetable, not live.",
      "at": [
       -3404,
@@ -354,25 +355,6 @@
      ],
      "view": "roof",
      "drawn": "the trains, and how they run between stations"
-    },
-    {
-     "title": "Waverley Hall",
-     "text": "Waverley Hall dates from 1853, in the Greek Revival style. The State’s inventory lists a meeting hall, a church, a store, homes and a rail station among its uses.",
-     "at": [
-      -3368,
-      -2782
-     ],
-     "look": [
-      -3283,
-      -2823
-     ],
-     "sources": [
-      {
-       "name": "Massachusetts Historical Commission inventory, BLM.86",
-       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
-      }
-     ],
-     "drawn": "windows, doors and paint"
     },
     {
      "title": "A grocery of 1931",
