@@ -60,6 +60,7 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Outlines have dates.** We called them "2011". 461 are newer, up to April 2025. Read the date field and show it on the card. Don't measure an outline that is newer than the laser survey.
 - **Read the survey one layer deeper for roofs.** The next layer takes 2 minutes to download and gives about three times the points in all, which is enough to see dormers.
 - **Roof colors can be read from the State's aerial pictures.** `build/roof_colors.py` takes the middle color of the sunny part of each roof, 3 ft in from its outline. Draw it against the usual roof in the same picture, or the whole town comes out hazy.
+- **The town map's layers cost little once the cards are done.** `build/map_layers.py` makes 17 of them in half a minute, almost all from records the cards already use. The viewer reads names, colors and sources from one index, so a new layer needs no viewer code.
 - **Outlines and the survey disagree by up to 7 feet.** Slide the points under the outline first (`place` in `build/roof_shapes.py`), or every ridge is off center.
 - **The survey calls most garages shrubs.** It sorts by height. Take those points too on a small outline, and let the fit of the roof decide.
 - **An outline with bare ground in the survey is not a torn-down building.** It can be one that was not built yet: Belmont had five, and the assessor dates one to 2021.

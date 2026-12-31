@@ -2,7 +2,7 @@
 
 Created: 2026-12-29. Last edited: 2026-12-31.
 
-A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search a street, shop or address, see the next train or bus by the schedule, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
+A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search a street, shop or address, lay records over the town map, see the next train or bus by the schedule, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
 
 It is a copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. That project grew from [Open Medford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge).
 
@@ -87,6 +87,8 @@ venv/bin/python build/trains.py raw data      # the two tracks and the commuter 
 venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map, zoning and the Town's historic districts and list for the cards
 venv/bin/python build/old_map.py raw data      # the fire insurance map of 1922, the sheets that could be placed (about 7 MB to download)
 # venv/bin/python build/old_map_place.py raw data  # only to measure the places again, after old_map.py has the sheets: writes build/old_map_places.json
+venv/bin/python build/air_photo.py raw data    # the State's air photo for the town map: 2 minutes, with a download
+venv/bin/python build/map_layers.py raw data   # the layers of the town map, from what the steps above wrote: half a minute
 venv/bin/python build/views.py                # where each place's visitor stands
 ```
 
