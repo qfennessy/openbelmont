@@ -14,6 +14,8 @@ venv/bin/python build/town.py ~/towns/watertown --site                   # downl
 TOWN_DIR=~/towns/watertown node tools/serve-town.mjs                     # look at it
 ```
 
+`new_town.py` takes `--from <a raw folder>` to copy the statewide files you already have, instead of downloading them again. The `skipped:` line at the end of `town.py` says what the town does not have.
+
 The viewer is not the work. Finding a town's own sources, reading their terms and joining the records is the work.
 
 ## The town is one file
