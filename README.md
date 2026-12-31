@@ -73,9 +73,11 @@ venv/bin/python build/old_map.py raw data      # the fire insurance map of 1922,
 venv/bin/python build/views.py                # where each place's visitor stands
 ```
 
+`venv/bin/python build/town.py` runs all of these in order and goes on where it stopped after a failure. The town's settings are in `town.json`.
+
 Building another town? Start with [NEXT-TOWN.md](NEXT-TOWN.md).
 
-`build/places.py` lists the places in the menu. The grid is EPSG:2249 (US survey feet) minus (743000, 2969000), stored as integers in tenths of a foot.
+`town.json` lists the places in the menu. The grid is EPSG:2249 (US survey feet) minus (743000, 2969000), stored as integers in tenths of a foot.
 
 ## Publish it
 

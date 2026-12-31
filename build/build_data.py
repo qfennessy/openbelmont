@@ -14,15 +14,15 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).parent))
 from places import PLACES  # noqa: E402
+from town_config import KIND, NAME, ORIGIN, TOWN as CFG  # noqa: E402
 from signs import kind as sign_kind, personal  # noqa: E402
 
 SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-ORIGIN = (743000, 2969000)
 TILE = 1000
-DATE = "2026-12-29"
-TOWN = 26
-NOTICE = "MassGIS and Town of Belmont records"
-CREDIT = "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts, and the Town of Belmont Assessors"
+DATE = CFG["snapshot"]
+TOWN = CFG["state_id"]
+NOTICE = f"MassGIS and {KIND} of {NAME} records"
+CREDIT = f"MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts, and the {KIND} of {NAME} Assessors"
 to_sp = pyproj.Transformer.from_crs(4326, 2249, always_xy=True).transform
 from_m = pyproj.Transformer.from_crs(26986, 2249, always_xy=True).transform  # MassGIS files are in metres
 ox, oy = ORIGIN
@@ -159,15 +159,15 @@ ground = lambda x, y: sample(dem, t0, x, y)  # noqa: E731
 
 # ---------- structures: MassGIS outlines, with names and storeys from OpenStreetMap ----------
 B = []   # dict(poly, id, name, height, address)
-for a, g in read("structures/structures_poly_26", ["STRUCT_ID", "SOURCEDATE"]):
+for a, g in read(f"structures/structures_poly_{TOWN}", ["STRUCT_ID", "SOURCEDATE"]):
     g = MultiPolygon([p for p in polys(g) if p.area > 30])
     if not g.is_empty and AREA.contains(g.representative_point()):
         B.append(dict(g=g, id=f"MassGIS STRUCT_ID {a['STRUCT_ID']}", kind=f"MassGIS building outline, from a picture of {str(a['SOURCEDATE'])[:4]}", h=None, hs=None, name="", addr="", tags={}))
 st = shapely.STRtree([b["g"] for b in B])
 n_state = len(B)
 # Buildings put up in place of an old one since the State's pictures. Their outline comes from OpenStreetMap, by way number:
-# the year they opened, the year of the edit that drew them, and where the opening year is stated.
-REBUILT = {29907797: (2026, 2026, "https://belmontvoice.org/library-opens-to-joyous-community-celebration/")}
+# the year they opened, the year of the edit that drew them, and where the opening year is stated (town.json).
+REBUILT = {int(k): v for k, v in CFG.get("rebuilt", {}).items()}
 rebuilt = {}
 for e in EL:
     t = tags(e)
@@ -212,14 +212,23 @@ for i, b in enumerate(B):
 print("heights:", collections.Counter(b["hs"] for b in B))
 
 # ---------- parcels and the assessor ----------
+
+
+def assessed(kind):
+    """A file of the parcel download, whatever years are in its name."""
+    found = sorted((SRC / "parcels").glob(f"M{TOWN:03d}{kind}_*.dbf"))
+    assert len(found) == 1, (kind, found)
+    return "parcels/" + found[0].stem
+
+
 P = {}
-for a, g in read("parcels/M026TaxPar_CY24_FY24", ["LOC_ID", "POLY_TYPE"]):
+for a, g in read(assessed("TaxPar"), ["LOC_ID", "POLY_TYPE"]):
     if a["POLY_TYPE"] == "FEE" and g is not None and not g.is_empty:
         P[a["LOC_ID"]] = P[a["LOC_ID"]].union(g) if a["LOC_ID"] in P else g
-USE = {a["USE_CODE"]: a["USE_DESC"] for a in table("parcels/M026UC_LUT_CY24_FY24", ["USE_CODE", "USE_DESC"])}
+USE = {a["USE_CODE"]: a["USE_DESC"] for a in table(assessed("UC_LUT"), ["USE_CODE", "USE_DESC"])}
 rows = collections.defaultdict(list)
 ASKED = ["LOC_ID", "USE_CODE", "SITE_ADDR", "ADDR_NUM", "FULL_STR", "YEAR_BUILT", "UNITS", "STYLE", "STORIES"]  # never owners, sales or values
-for a in table("parcels/M026Assess_CY24_FY24", ASKED):
+for a in table(assessed("Assess"), ASKED):
     rows[a["LOC_ID"]].append(a)
 FRONTS = ("house", "threedecker", "apartment", "shop", "office", "industrial", "civic", "outbuilding", "other")
 
@@ -450,7 +459,7 @@ for e in EL:
         if NEAR.intersects(l):
             L["water"].append(dict(id=fid, tags=keep(t), kind="line", g=[flat(l.coords)]))
 L["parks"] += L.pop("plazas", [])
-L["boundary"] = [dict(id="city", tags=dict(name="Belmont"), kind="area", g=[r for p in polys(CITY) for r in rings(p, 1)])]
+L["boundary"] = [dict(id="city", tags=dict(name=NAME), kind="area", g=[r for p in polys(CITY) for r in rings(p, 1)])]
 orefs = []
 for key, label in dict(streets="Streets", sidewalks="Mapped sidewalks", paths="Paths", crossings="Crossings", signals="Traffic signals", parks="Parks and plazas", water="Water", pools="Pools", sand="Sand", boundary="Town boundary").items():
     orefs.append(dict(dump(f"osm/{key}.json", dict(features=L[key])), key=key, count=len(L[key]), label=label))
@@ -502,7 +511,8 @@ for s in feed("stops.txt"):
         stops[s["stop_id"]] = (s["stop_name"], x - ox, y - oy, s["parent_station"])
         if AREA.buffer(60).contains(Point(x - ox, y - oy)):
             near_stops.add(s["stop_id"])
-routes = {r["route_id"]: r for r in feed("routes.txt") if r["route_type"] == "3" and not r["route_id"].startswith("Shuttle") or r["route_id"] == "CR-Fitchburg"}
+# Buses, and each commuter rail line that stops in town.
+routes = {r["route_id"]: r for r in feed("routes.txt") if r["route_type"] in ("2", "3") and not r["route_id"].startswith("Shuttle")}
 pats = {p["representative_trip_id"]: p for p in feed("route_patterns.txt") if p["route_id"] in routes and p["route_pattern_typicality"] == "1"}
 trips = {t["trip_id"]: t for t in feed("trips.txt") if t["trip_id"] in pats}
 calls = collections.defaultdict(list)
@@ -540,16 +550,19 @@ for t, called in calls.items():
         if n not in q["routes"]:
             q["routes"].append(n)
 info = next(feed("feed_info.txt"))
-dump("layers/service-shapes.json", dict(feed=info["feed_version"], routes=[dict(id="CR-Fitchburg", name="Fitchburg Line", color="#80276C", type=2)], stations=list(stations.values()), shapes=rail))
+lines = [dict(id=k, name=routes[k]["route_long_name"], color="#" + routes[k]["route_color"], type=2) for k in sorted({r["route"] for r in rail})]
+dump("layers/service-shapes.json", dict(feed=info["feed_version"], routes=lines, stations=list(stations.values()), shapes=rail))
 dump("layers/bus-routes.json", dict(feed=info["feed_version"], routes=[bus[k] for k in sorted(bus, key=lambda k: (len(k), k))], stops=list(bstops.values())))
 print("rail", len(rail), sorted(stations), "bus", sorted(bus), "stops", len(bstops))
 
 # ---------- tree crowns ----------
 chm = np.load(SRC / "chm.npy").astype("f4") * 3.28084      # 3 ft cells, metres above ground
-X0, Y1, C = 728000 - ox, 2981000 - oy, 3.0
-# The satellite tree map lies about 30 ft too far west and 6 ft too far north all over Belmont. Moved back, 91% of the laser
-# survey's tree points of 2021 fall under its trees. As it came, 60% did.
-chm = np.roll(chm, (round(6 / C), round(30 / C)), axis=(0, 1))
+X0, Y1, C = CFG["ground_box"][0] - ox, CFG["ground_box"][3] - oy, 3.0
+# The satellite tree map lies off the ground, by a different amount in each place (town.json, tree_shift: feet to move it east
+# and south). In Belmont it was 30 ft too far west and 6 ft too far north. Moved back, 91% of the laser survey's tree points of
+# 2021 fall under its trees. As it came, 60% did.
+east_ft, south_ft = CFG.get("tree_shift", (0, 0))
+chm = np.roll(chm, (round(south_ft / C), round(east_ft / C)), axis=(0, 1))
 H, W = chm.shape
 from rasterio.features import rasterize  # noqa: E402
 from rasterio.transform import from_origin  # noqa: E402
@@ -637,8 +650,8 @@ for key, name, lon, lat, *_ in PLACES:
     pl.append(dict(key=key, name=name, point=[round((x - ox) * 10), round((y - oy) * 10)]))
 (OUT / "walk").mkdir(exist_ok=True)
 (OUT / "walk/manifest.json").write_text(json.dumps(dict(
-    schema=1, title="Belmont Walk", snapshot=DATE, crs="EPSG:2249", origin=ORIGIN, unit="0.1 US survey foot", tile_ft=TILE,
-    counts=dict(buildings=len(B), parcels=len(P), tiles=len(entries), trees=len(out)), start=dict(place="belmont-center", heading_deg=20, eye_ft=5.5), places=pl,
+    schema=1, title=f"{NAME} Walk", snapshot=DATE, crs="EPSG:2249", origin=ORIGIN, unit="0.1 US survey foot", tile_ft=TILE,
+    counts=dict(buildings=len(B), parcels=len(P), tiles=len(entries), trees=len(out)), start=dict(place=CFG["start"]["place"], heading_deg=CFG["start"]["heading"], eye_ft=5.5), places=pl,
     osm=dict(attribution="© OpenStreetMap contributors", license="ODbL 1.0", extract_timestamp=STAMP, copyright_url="https://www.openstreetmap.org/copyright", layers=orefs),
     city=dict(notice=NOTICE, credit=CREDIT, heights=dict(path="data/walk/heights.json", levels="data/walk/levels.json", basis="USGS lidar, else OpenStreetMap or Overture Maps"), trees=dict(path="data/city/trees.json"), layers=refs),
     layers=[dict(key="terrain", path="data/layers/terrain.json"), dict(key="service-shapes", path="data/layers/service-shapes.json"), dict(key="bus-routes", path="data/layers/bus-routes.json")],

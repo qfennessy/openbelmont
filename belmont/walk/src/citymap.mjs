@@ -7,6 +7,7 @@
 // Interface: createCityMap(ctx, {find, go}) -> {open(), openOld(), isOpen(), pickAt(clientX, clientY), view(), old()}
 //   find(text) -> Promise<[{kind, name, x, y}]> (search.mjs); go(item) moves the walker, item.kind as there.
 import {createOldMap} from "./oldmap.mjs";
+import {town} from "./town.mjs";
 
 const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
@@ -556,7 +557,7 @@ export function createCityMap(ctx, {find, go}) {
     }));
     if (!found.length && field.value.trim().length > 1) {
       const p = document.createElement("p");
-      p.textContent = "No Belmont street, place or address matches.";
+      p.textContent = `No ${town.name} street, place or address matches.`;
       list.replaceChildren(p);
     }
   }

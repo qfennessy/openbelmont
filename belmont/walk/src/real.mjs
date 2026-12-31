@@ -2,6 +2,7 @@
 // "What is real?" panel, its Display note, its legend and the building card. To add a line, add it to ITEMS.
 // Pure functions, no three.js: the build (landing/build.mjs) fills in the counts from the data.
 import {STYLES} from "./style.mjs";
+import {claims, say} from "./town.mjs";
 
 export const WORDS = {
   recorded: ["Recorded", "A public record or a measurement gives it."],
@@ -47,7 +48,8 @@ export const ITEMS = [
   ["missing", "Driveways, except the ones in OpenStreetMap"],
 ];
 
-const short = word => ITEMS.filter(i => i[0] === word && i[2]).map(i => i[2]);
+const items = word => ITEMS.filter(i => i[0] === word && claims(say(i[1])));
+const short = word => items(word).map(i => say(i[2] || "")).filter(Boolean);
 const sentence = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.at(-1) : a.join("");
 export const drawnNote = () => `${WORDS.drawn[0]}, not recorded: ${sentence(short("drawn"))}.`;
 export const estimatedNote = () => `${WORDS.estimated[0]}: ${sentence(short("estimated"))}.`;
@@ -55,12 +57,12 @@ export const estimatedNote = () => `${WORDS.estimated[0]}: ${sentence(short("est
 /** The four lists as HTML, with the counts filled in. `tag` is the heading of a list. */
 export function listHTML(counts, tag = "h3") {
   return Object.entries(WORDS).map(([word, [name, meaning]]) => `<section class="${word}"><${tag}>${name}</${tag}><p>${meaning}</p><ul>` +
-    ITEMS.filter(i => i[0] === word).map(([, line]) => "<li>" + line.replace(/\{(\w+)\}/g, (_, key) => {
+    items(word).map(([, line]) => "<li>" + say(line).replace(/\{(\w+)\}/g, (_, key) => {
       if (!(key in counts)) throw new Error("What is real: no count for " + key);
       return counts[key];
     }) + "</li>").join("") + "</ul>" +
     // Every made-up thing by name, from the list the drawing itself keeps (style.mjs).
-    (word === "drawn" ? `<details><summary>Every drawn thing</summary><p>${STYLES.illustrated.illustrations.join("; ")}.</p></details>` : "") +
+    (word === "drawn" ? `<details><summary>Every drawn thing</summary><p>${STYLES.illustrated.illustrations.map(say).filter(claims).join("; ")}.</p></details>` : "") +
     "</section>").join("");
 }
 export const CREDIT = `The idea of sorting it this way is from <a href="https://github.com/aatmaj28/open-jp">Open JP</a>. The words here are ours.`;

@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import pyproj
 from shapely.geometry import LineString, Point
+from town_config import OX, OY
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 ROUTE = "CR-Fitchburg"
@@ -26,7 +27,7 @@ TO_FT = pyproj.Transformer.from_crs(4326, 2249, always_xy=True).transform
 
 def local(lon, lat):
     x, y = TO_FT(lon, lat)
-    return np.c_[np.atleast_1d(x) - 743000, np.atleast_1d(y) - 2969000]
+    return np.c_[np.atleast_1d(x) - OX, np.atleast_1d(y) - OY]
 
 
 # ---------- the tracks ----------

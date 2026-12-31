@@ -24,6 +24,7 @@
 //
 // Interface: createGreen(ctx) -> {frame(), mode(), streets(), settled(), stats(), record(i), inspect(hit)}
 import {generateTreeSteps, greenery} from "../../../viewer/green.js";
+import {town} from "./town.mjs";
 import {tilesNear} from "./geo.mjs";
 import {cutAt} from "./bridge.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
@@ -558,7 +559,7 @@ export function createGreen(ctx) {
     if (t.town) {
       const tall = t.from && t.to ? `${t.from} to ${t.to} ft` : t.to ? `under ${t.to} ft` : t.from ? `over ${t.from} ft` : "not recorded";
       return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` + (t.sci ? `<p><i>${esc(t.sci)}</i></p>` : "") +
-        `<p>On the Town of Belmont's list of public trees, number ${esc(t.id)}. Trunk: ${t.dbh ? `${esc(t.dbh)} in across` : "not recorded"}. Height: ${tall}.</p>` + sized +
+        `<p>On the ${town.kind} of ${town.name}'s list of public trees, number ${esc(t.id)}. Trunk: ${t.dbh ? `${esc(t.dbh)} in across` : "not recorded"}. Height: ${tall}.</p>` + sized +
         `<p>Drawn: the branches and leaves. The shape follows the kind of tree.${t.moved ? ` It is drawn ${esc(t.moved)} ft from its recorded place, to stand clear of the drawn street.` : ""}</p>`};
     }
     return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` +

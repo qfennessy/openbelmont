@@ -14,10 +14,10 @@ import numpy as np
 import shapely
 from pyproj import Transformer
 from shapely.geometry import Point, Polygon
+from town_config import KIND, NAME, OX, OY
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-OX, OY = 743000, 2969000
-TOWN = "Town of Belmont tree inventory"
+TOWN = f"{KIND} of {NAME} tree inventory"
 FIELDS = ["OBJECTID", "east", "north", "Common_Name", "Diameter_at_Breast_Height", "Scientific_Name", "Height_From", "Height_To"]
 HEIGHTS = {"Less than 10 feet": (0, 10), "Greater than 80 feet": (80, 0)}
 

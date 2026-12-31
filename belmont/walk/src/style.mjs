@@ -2,13 +2,15 @@
 // source. Illustrated mode adds labelled illustration on top. Every pass names its source; a pass
 // that invents anything carries `illustration`, and geometry mode may hold none.
 
+import {has, say, town} from "./town.mjs";
+
 export const SOURCES = {
-  MassGIS: "MassGIS building outlines, parcels and street islands, with Town of Belmont assessor facts",
+  MassGIS: `MassGIS building outlines, parcels and street islands, with ${town.kind} of ${town.name} assessor facts`,
   City: "Parking lots and cemeteries: (c) OpenStreetMap contributors",
   OSM: "(c) OpenStreetMap contributors",
-  TREES: "Town of Belmont public tree map; other trees (c) OpenStreetMap contributors",
-  TOWN: "Town of Belmont pavement, sidewalk and crosswalk outlines",
-  MBTA: "MassDOT and MBTA: bus routes, stops and the Fitchburg Line",
+  TREES: has("townTrees") ? `${town.kind} of ${town.name} public tree map; other trees (c) OpenStreetMap contributors` : "Trees: (c) OpenStreetMap contributors",
+  TOWN: `${town.kind} of ${town.name} pavement, sidewalk and crosswalk outlines`,
+  MBTA: say("MassDOT and MBTA: bus routes, stops and the Fitchburg Line"),
   USGS: "USGS 3DEP terrain",
 };
 

@@ -6,29 +6,55 @@ Notes from making Open Belmont out of Open Charlottesville, to make the next one
 
 ## The short version
 
-The viewer is not the work. Finding the sources, reading their terms and joining the records is the work. Two changes would save the most:
+Write one file, run one command, see a first map:
 
-1. **Move the town out of the code and into one file.** Today a new town means a copy of the whole repository, edited in about 20 places.
-2. **Keep one shared viewer.** Three repositories now hold copies of the same modules, and each fix must be copied by hand.
+```sh
+venv/bin/python build/new_town.py "Watertown" ~/towns/watertown          # writes town.json, under a minute
+venv/bin/python build/town.py ~/towns/watertown --site                   # downloads and builds, about 10 minutes
+TOWN_DIR=~/towns/watertown node tools/serve-town.mjs                     # look at it
+```
 
-## Put the town in one file
+The viewer is not the work. Finding a town's own sources, reading their terms and joining the records is the work.
 
-These are spread through the code today. One `town.json` could hold them all:
+## The town is one file
 
-| What | Where it is now |
+`town.json` holds the name, the State's number, the boxes, the grid's origin, the tree tile, the laser survey, the places and what the town has of its own (`own`). The build scripts, the walk, the landing page and the tools read it. Belmont's is at the top of the repository. Another town has its own folder with `town.json`, `raw/`, `data/` and `dist/`, and `TOWN_DIR` names it.
+
+- `build/new_town.py` writes the first one from the State's town list, the town's outline, the list of laser surveys, OpenStreetMap and one question to the historic inventory.
+- `build/town.py` runs the steps in order, skips the ones a town has nothing for and says so. Run it again after a failure and it goes on where it stopped. It adds to `town.json` what only the downloads tell: the assessor's year, the years of the outlines' pictures and how far the tree map lies off.
+- The words were written for Belmont. `belmont/walk/src/town.mjs` puts the other town's name and years in them, and leaves out each sentence about something its data does not have. A new sentence about something not every town has needs a rule there, or a `data-needs` on its element in the HTML.
+
+## A trial: Watertown
+
+2026-12-30, on a busy Mac. Picked because it has no commuter rail, no town layers and no tree list of ours, is called a town but runs as a city, and shares a line and a street name with Belmont. So most of what is optional was missing.
+
+| What | Result |
 |---|---|
-| Name, state, "town" or "city" | `ui.mjs`, `citymap.mjs`, both `index.html` files, `files.mjs`, `bundle.mjs` |
-| Coordinate system and origin | `build_data.py`, `roof_levels.py`, `card_facts.py`, and again as map projection numbers in `vehicles.mjs` |
-| Box to download, and the wider box for the ground | `fetch.py`, and the tree part of `build_data.py` |
-| State's number for the town, and file names with it (`M026`, `structures_poly_26`) | `fetch.py`, `build_data.py` |
-| Satellite tree tile, laser survey name | `fetch.py`, `roof_levels.py` |
-| Places, and where a visitor stands | `places.py` |
-| Assessor use codes to building kinds | `klass()` in `build_data.py`. Every Massachusetts town uses the same codes |
-| Credits | `SOURCES.md`, `ui.mjs`, the landing page and `files.mjs`: four copies of one list |
+| `new_town.py` | 18 seconds, with the statewide town and bus files copied from Belmont's |
+| Downloads | 100 seconds for all but the laser survey |
+| Laser survey | 1 minute to read the roofs, and about 700 MB kept |
+| `build_data.py` | 18 seconds (Belmont took 200 to 230 seconds when the Mac was busier) |
+| Roof shapes | 335 seconds on 2 processes |
+| All steps | about 7 minutes of work |
+| Disk | 1.0 GB downloads, 12 MB data, 16 MB site |
+| Got | 10,018 buildings, 8,930 measured or re-measured heights, 8,721 roof shapes, 14,397 tree crowns, historic records on 990 buildings, 9 bus routes |
 
-How far the two viewers differ, in changed lines: `citymap` 116, `ui` 114, `app` 43, `minimap` 25, `views` 23, `vehicles` 22, `data` 16, `style` 16, and under 10 in four others. Much of that is town names and the grid. The folders `viewer/`, `tour/`, `trees/`, `journey/`, `walk/` and `audio/` are the same in both.
+What broke, all fixed: the parcel files have other years in their names (`CY25_FY26`); one folder being there stopped all three State downloads; the historic inventory has a code (`NRDOE`) that Belmont does not, so it is left off the cards until someone looks it up; the best library and square were lost to worse ones when picking places.
 
-The credits should be written once, as data, with the source, link, terms and date. The page, the card and `SOURCES.md` can all be made from it.
+Trees: the fit moved Watertown's 30 ft east and 6 ft south, the same as was found by hand in Belmont, from 49% to 91% of the survey's tree points under a crown. It gives 30 east and 9 south for Belmont.
+
+## Still by hand
+
+- **Look over the places.** Watertown Square was not found, and City Hall faces a wall from too near.
+- **Terms and new sources.** A town's own layers (pavement, sidewalks, trees, zoning, historic districts) need their terms read. `fetch.py`, `town_streets.py` and the zone names in `card_facts.py` are still Belmont's.
+- **Railway.** `bridges.py`, `stations.py`, `trains.py` and `islands.py` hold Belmont's own places. A town with a railway has no bridges, cuttings or trains until these are listed.
+- **Landing page pictures.** A town has none until `TOWN_DIR=... node tools/pictures.mjs` is run. The icons still show Belmont's B.
+- **The browser check** (`tools/check.mjs`) still names Belmont's places and buildings.
+- **Publishing.** Set `site` and `repo` in `town.json`, and `SITE_URL` when building. Without `repo` the site has no report buttons.
+- **A town on two tree pictures or two laser surveys.** Two tree tiles are handled. Two surveys are not.
+- **A subway** is not drawn. Only commuter rail and buses are read.
+- **The year under the tree pictures** ("imagery © 2016 Vantor") is for tile `0302332121`. Check it on another tile.
+- **Credits** are still written in four places: `SOURCES.md`, `ui.mjs`, the landing page and `files.mjs`. Making them one list means rewriting each, because each words them differently.
 
 ## Where to look, in order
 
@@ -88,16 +114,16 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 
 ## An order that works
 
-1. Copy the repository. Set the name, grid, box and places.
-2. List every source, its date and its terms, before writing any code. Ask the owner about the ones with no terms, all at once.
-3. Download everything at the same time. The files don't depend on each other.
-4. Run the build scripts, then `tools/floors.mjs`, then the browser check at desktop size, phone size and Geometry mode, all at once.
+1. Run `new_town.py` and `town.py`, and look at the first map.
+2. List the town's own sources, their dates and terms, before writing any code. Ask the owner about the ones with no terms, all at once.
+3. Add them to `town.json` and the build, one at a time.
+4. Run `tools/floors.mjs` and a browser check at desktop size, phone size and Geometry mode.
 5. Compare heights with storeys, and look at every picture.
 6. Write the credits last, from the list made in step 2.
 
 ## Make these next
 
-1. `town.json`, read by the build scripts and the viewer.
+1. The credits as one list, with what each is for.
 2. One package for the shared viewer, used by every town.
-3. A `find_sources.py` that takes a town name and state, runs the searches above and prints what exists, with dates and terms.
+3. A `find_sources.py` that searches for a town's own layers and prints what exists, with dates and terms.
 4. A faster `build_data.py`. It takes 2.5 minutes on one processor core, mostly on work that could be split.

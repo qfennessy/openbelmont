@@ -8,6 +8,7 @@
 
 import {API, clock, isRail, validId} from "./departures.mjs";
 import {measure} from "./life-streets.mjs";
+import {town} from "./town.mjs";
 
 /** One position request every 10 s while Live vehicles is on (design decision 1 and 2). */
 export const POLL_MS = 10000;
@@ -51,8 +52,8 @@ export const EPSG_2249 = Object.freeze({
   a: 6378137, invF: 298.257222101, lat1: 42 + 41 / 60, lat2: 41 + 43 / 60, lat0: 41, lon0: -71.5,
   falseEastingM: 200000, falseNorthingM: 750000, usFootM: 1200 / 3937,
 });
-/** The Belmont grid origin in EPSG 2249 feet (build/build_data.py). */
-export const ORIGIN = Object.freeze([743000, 2969000]);
+/** The town's grid origin in EPSG 2249 feet (town.json). */
+export const ORIGIN = Object.freeze([...town.origin]);
 
 const lcc = (() => {
   const p = EPSG_2249, rad = d => d * Math.PI / 180, f = 1 / p.invF, e2 = f * (2 - f), e = Math.sqrt(e2);

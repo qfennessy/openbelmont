@@ -12,19 +12,19 @@ A building newer than the survey, or with no clear roof in it, keeps its estimat
 drawings filed with the Town. Trees are told from roofs by their echoes: a roof sends one
 echo back, and a tree several.
 """
-import io, json, sys, time, urllib.request
+import json, shutil, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 import pyproj, shapely
 from scipy import ndimage
 from shapely.geometry import MultiPolygon, Polygon, box
+from town_config import OX, OY, TOWN
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
-OX, OY = 743000, 2969000
-EPT, DEPTH, YEAR = "https://usgs-lidar-public.s3.amazonaws.com/MA_CentralEastern_1_2021/", 10, 2021
+EPT, DEPTH, YEAR = f"https://usgs-lidar-public.s3.amazonaws.com/{TOWN['laser']['name']}/", 10, TOWN["laser"]["year"]
 FT = 3937 / 1200
-SOURCE = "2021 USGS lidar"
+SOURCE = f"{YEAR} USGS lidar"
 CELL = 4.0       # feet: the grid a roof is read on, turned to the building's own walls
 LARGE = 2500     # square feet: smaller buildings keep one height
 LEAST = 700      # square feet: the smallest roof level drawn
@@ -84,6 +84,8 @@ def survey(corners, squares, name="lidar.npz", depths=range(DEPTH + 1), only=Non
         s = (b[3] - b[0]) / 2**d
         near[d] = set(zip(((X - b[0]) // s).astype(int).tolist(), ((Y - b[1]) // s).astype(int).tolist()))
     nodes, todo = [], ["0-0-0-0"]
+    kept = path.with_suffix(".parts")  # what has come, so that a run that fails does not ask for it again
+    kept.mkdir(exist_ok=True)
     with ThreadPoolExecutor(16) as pool:
         while todo:
             pages, todo = list(pool.map(lambda k: json.loads(get(f"ept-hierarchy/{k}.json")), todo)), []
@@ -94,7 +96,11 @@ def survey(corners, squares, name="lidar.npz", depths=range(DEPTH + 1), only=Non
                         todo.append(k) if n == -1 else nodes.append(k) if n > 0 and d in depths else None
 
         def read(k):
-            a = laspy.read(io.BytesIO(get(f"ept-data/{k}.laz")))
+            f = kept / (k + ".laz")
+            if not f.exists():
+                f.with_suffix(".part").write_bytes(get(f"ept-data/{k}.laz"))
+                f.with_suffix(".part").rename(f)
+            a = laspy.read(f)
             x, y = np.asarray(a.x), np.asarray(a.y)
             m = (x > X.min() - 30) & (x < X.max() + 30) & (y > Y.min() - 30) & (y < Y.max() + 30)
             if only is not None:
@@ -108,6 +114,7 @@ def survey(corners, squares, name="lidar.npz", depths=range(DEPTH + 1), only=Non
         got = list(pool.map(read, nodes))
     p, c = np.concatenate([g[0] for g in got]), np.concatenate([g[1] for g in got])
     np.savez(path, p=p, c=c)
+    shutil.rmtree(kept)
     return p, c
 
 
@@ -306,7 +313,7 @@ def main():
             off.append(h - old[1])
         heights[row] = [row, round(h, 1), src, *(old[1:] if old else (0, 0))]
         n["replaced" if old else "added"] += 1
-    levels |= {named[k]: [d["year"], planned(outline[named[k]], d)] for k, d in PLANS.items()}
+    levels |= {named[k]: [d["year"], planned(outline[named[k]], d)] for k, d in PLANS.items() if k in named}
     trees = [k for k, r in heights.items() if r[2] != src and r[1] > most.get(k, 300)]
     for k in trees:  # an estimate that is far too high for the storeys on record is dropped, and the walk draws the storeys
         del heights[k]
@@ -315,7 +322,7 @@ def main():
     H["rows"] = [heights[k] for k in sorted(heights)]
     write = lambda name, doc: json.dump(doc, open(DATA / "walk" / name, "w"), separators=(",", ":"))  # noqa: E731
     write("heights.json", H)
-    write("levels.json", dict(source="USGS lidar, public domain: roof heights in feet above sea level (NAVD88)", sources={str(YEAR): SOURCE} | {str(d["year"]): d["source"] for d in PLANS.values()},
+    write("levels.json", dict(source="USGS lidar, public domain: roof heights in feet above sea level (NAVD88)", sources={str(YEAR): SOURCE} | {str(d["year"]): d["source"] for k, d in PLANS.items() if k in named},
                               fields=["row", "survey", "parts: [roof, polygons]"], rows=[[k, *levels[k]] for k in sorted(levels)]))
     print(len(levels), "buildings with several roof levels,", sum(len(v[1]) for v in levels.values()), "parts;", n, "of", len(outline), "heights;", len(trees), "estimates dropped as trees")
     q = np.percentile(np.abs(off), [50, 90])
