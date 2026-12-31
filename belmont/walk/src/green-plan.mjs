@@ -493,8 +493,8 @@ export function joinCanopy(table, rows, cityClear = []) {
 }
 
 /**
- * The size of a tree on the Town's list. The list gives a range for the height, and it is newer than the crowns seen
- * from space. So a seen height is kept inside the range (`seen` holds the crown as detected), and a tree with no seen
+ * The size of a tree on the Town's list. The list gives a range for the height, and it is a year or more newer than the
+ * laser survey. So a measured height is kept inside the range (`seen` holds the crown as measured), and a tree with no seen
  * crown is drawn at the middle of its range. Its crown width then follows its trunk, which is illustration.
  */
 export function sizeByList(t) {

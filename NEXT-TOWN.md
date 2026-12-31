@@ -40,7 +40,7 @@ Nationwide, so the same for every town:
 | Ground | USGS 3DEP `exportImage` | One call, and it can answer in the town's own grid |
 | Streets, paths, shops | OpenStreetMap | Save the extract in the repository. The public servers often refuse |
 | Spare heights | Overture Maps | Many are computer guesses |
-| Tree crowns | Meta and WRI canopy height | Named by map tile |
+| Tree crowns | The same USGS lidar | `build/laser_trees.py` reads its tall plants (class 5): 26 million points for Belmont, about a minute to download. The satellite tree map of Meta and WRI is a poor second |
 | Flood areas | FEMA National Flood Hazard Layer | Its server drops about half the calls, so retry. Ask for simpler shapes, or 266 areas weigh 25 MB |
 | Old maps | Library of Congress, Sanborn collection | Search by town. Public domain. Do not click corners by hand: slide the outlines of buildings that already stood over the sheet’s colored shapes, in groups of neighbors (`build/old_map_place.py`). Street crossings gave false matches 40 ft out, and proved nothing past the last one |
 | Buses and trains | The transit agency's GTFS file | |
@@ -66,7 +66,7 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Other maps' extra buildings are mostly not real.** Overture had 187 that MassGIS did not. The laser showed a clear roof on 24. We added none.
 - **Trees look like roofs.** A few houses came out over 50 ft tall. Compare each height with the storeys on record: Belmont's two-storey homes measure 23 ft in the middle of the range.
 - **Ask for the town's own tree list first.** Many towns use TreeKeeper, which shows a public map with no download button. `fetch.py trees` reads it. It gives the kind, trunk and height of each street tree, and it showed that our satellite trees were out of place.
-- **Check where the satellite trees fall.** In Belmont the whole tree map lies 30 ft too far west, so trees stood in porches. Slide it over the laser survey's tree points (class 5) in small steps and keep the best fit: 91% of the points matched, against 60% before.
+- **Take the trees from the laser survey, not from a satellite.** We began with the Meta and WRI tree map. It lay 30 ft too far west, and after moving it only 57% of the Town's larger trees had a crown within 12 ft. The laser survey gives 73%, and 86% of its heights fit the Town's list, against 61%.
 - **Roads under a railway need their own step.** The ground grid has a post every 50 ft, so the track dipped to the street, and the build left out the road because the map calls it a tunnel. List every place where a road and a railway cross, then add them to `build/bridges.py`: the road underneath (`BRIDGES`), the road above (`CUTS`) or both at one level (`LEVEL`). The survey has a class for bridge decks (17), so the deck and the track can both be measured.
 - **Measure the whole railway, not only its bridges.** On ground posts 50 ft apart the track rose and fell with the lawns and went under them. `build/rail_bed.py` reads the 10 ft survey across the line and puts in the real bed and banks. If it is right, the steepest grade it prints is about 1 percent, as on a real railway.
 - **Look up from every low place.** A strip of roadside grass hung over the Waverley platforms, and every picture taken from the street looked fine. `tools/check.mjs` now measures lawn over a cutting.

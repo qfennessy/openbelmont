@@ -38,7 +38,7 @@ export const LABELS = {
   far: "far tree crowns: card crowns at lidar and City positions and sizes, illustrated",
   stakes: "stakes beside young City trees, illustrated",
   foot: "mulch rings and contact shade at the foot of trees outside pits, illustrated",
-  marker: "tree crowns read from the Meta and WRI canopy height map: position, height and width as detected",
+  marker: "tree crowns read from the laser survey of 2021: position, height and width as measured",
   shade: "ground shade under trees, illustrated",
   shrubs: "shrubs along park edges and the street side of houses, illustrated (no record maps them)",
   pits: "planting pits where a recorded tree stands in a mapped sidewalk, illustrated",
@@ -551,10 +551,10 @@ export function createGreen(ctx) {
     const t = record(recordAt(hit.faceIndex, hit.object.userData.treeRanges));
     if (!t) return null;
     const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
-    const sized = t.height ? `<p>Meta and World Resources Institute canopy height map v2: crown top ${esc(t.height)} ft above the ground, ` +
-      `crown about ${esc(t.crown)} ft across, as detected.</p>` : "";
+    const sized = t.height ? `<p>Measured by laser from the air in spring 2021 (USGS): top ${esc(t.height)} ft above the ground, ` +
+      `crown about ${esc(t.crown)} ft across.</p>` : "";
     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
-      `<p>Estimated from satellite images, so its height and place are approximate; a crown over a street is moved to the street edge. Drawn: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
+      `<p>The height is measured. The width is rougher, and the trunk may stand a little to one side: a crown over a street is moved to the street edge. It may have been cut down since. Drawn: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
     if (t.town) {
       const tall = t.from && t.to ? `${t.from} to ${t.to} ft` : t.to ? `under ${t.to} ft` : t.from ? `over ${t.from} ft` : "not recorded";
       return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` + (t.sci ? `<p><i>${esc(t.sci)}</i></p>` : "") +
@@ -564,7 +564,7 @@ export function createGreen(ctx) {
     return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` +
       `<p>Mapped in OpenStreetMap, node ${esc(t.id)}. ` +
       "Trunk diameter not recorded; drawn at 11 in." +
-      `</p>` + (sized && sized.replace("as detected.</p>", "as detected; the crown found within 20 ft of this record.</p>")) + `<p>Drawn: ${t.height ? "the branches" : "the height, branches"} and leaves; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
+      `</p>` + (sized && sized.replace("ft across.</p>", "ft across. It is the crown found within 20 ft of this record.</p>")) + `<p>Drawn: ${t.height ? "the branches" : "the height, branches"} and leaves; the crown follows a ${esc(t.habit)} habit for the species.</p>`};
   }
 
   let blob = null;

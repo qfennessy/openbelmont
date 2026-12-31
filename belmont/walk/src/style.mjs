@@ -133,7 +133,7 @@ const ILLUSTRATED = {
     "sign lettering: typeface and colors (the names are recorded in OpenStreetMap)",
     "a small outbuilding with no height or stories, drawn as a one-story garage or shed",
     // --- green.mjs (trees): what of a tree is drawn rather than recorded ---
-    "tree branches, leaves and the stem below the crown (the canopy height map gives only the place, height and width)",
+    "tree branches, leaves and the stem below the crown (the laser survey gives only the place, height and width)",
     "the shape of each tree (the Town's list gives the kind of a public tree; no other tree has one)", "far tree crowns",
     "a listed tree set back up to 10 ft, to stand clear of the drawn street",
     "tree pits", "mulch rings and contact shade at tree feet", "stakes beside young trees", "shrubs along park edges and house fronts",

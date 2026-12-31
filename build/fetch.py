@@ -1,6 +1,6 @@
 """Download the sources: python3 build/fetch.py <raw> [name ...]
 
-Names: massgis, osm, dem, canopy, overture, mbta, facts, roads, trees, town-streets, zoning, historic-town. With none given, all of them run (about 120 MB).
+Names: massgis, osm, dem, overture, mbta, facts, roads, trees, town-streets, zoning, historic-town. With none given, all of them run (about 120 MB).
 osm uses the extract in build/saved unless you name it, which asks a public server for a new one.
 A file that is already there is kept, so delete it to refresh it.
 """
@@ -68,22 +68,6 @@ def osm():
 def dem():
     q = dict(bbox=f"{X0},{Y0},{X1},{Y1}", bboxSR=2249, imageSR=2249, size=f"{(X1 - X0) // 10},{(Y1 - Y0) // 10}", format="tiff", pixelType="F32", interpolation="RSP_BilinearInterpolation", f="image")
     save("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?" + urllib.parse.urlencode(q), RAW / "dem.tif")
-
-
-def canopy():
-    import pyproj, rasterio
-    from rasterio.transform import from_origin
-    from rasterio.warp import Resampling, reproject
-    from rasterio.windows import from_bounds
-    cell = 3.0
-    out = np.zeros((int((Y1 - Y0) / cell), int((X1 - X0) / cell)), "f4")
-    xs, ys = pyproj.Transformer.from_crs(2249, 3857, always_xy=True).transform([X0, X1, X0, X1], [Y0, Y0, Y1, Y1])
-    # The files are named by map tile. 0302332121 holds all of Belmont.
-    with rasterio.open("/vsicurl/https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/0302332121.tif") as s:
-        b = s.bounds
-        win = from_bounds(max(min(xs) - 20, b.left), max(min(ys) - 20, b.bottom), min(max(xs) + 20, b.right), min(max(ys) + 20, b.top), s.transform).round_offsets().round_lengths()
-        reproject(s.read(1, window=win).astype("f4"), out, src_transform=s.window_transform(win), src_crs=s.crs, dst_transform=from_origin(X0, Y1, cell, cell), dst_crs="EPSG:2249", resampling=Resampling.max)
-    np.save(RAW / "chm.npy", np.nan_to_num(out))
 
 
 def overture():
@@ -204,7 +188,7 @@ def historic_town():
     print({k: len(v) for k, v in doc.items()})
 
 
-JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "canopy": (canopy, "chm.npy"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json"), "town-streets": (town_streets, "town-streets.json"), "zoning": (zoning, "zoning.json"), "historic-town": (historic_town, "historic-town.json")}
+JOBS = {"massgis": (massgis, "towns"), "osm": (osm, "osm.json"), "dem": (dem, "dem.tif"), "overture": (overture, "ov.parquet"), "mbta": (mbta, "mbta.zip"), "facts": (facts, "facts.json"), "roads": (roads, "roads.json"), "trees": (trees, "trees.json"), "town-streets": (town_streets, "town-streets.json"), "zoning": (zoning, "zoning.json"), "historic-town": (historic_town, "historic-town.json")}
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[2:] or JOBS:
