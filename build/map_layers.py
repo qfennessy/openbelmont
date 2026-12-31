@@ -142,7 +142,7 @@ ZONES = [("One-family homes", "#f6dd8a", ("SR A", "SR B", "SR C", "SR D")), ("On
 
 
 @layer(name="zoning", group="Rules and records", title="Zoning", kind="areas", unit="areas", date="2026", key=[[c, n] for n, c, _ in ZONES],
-       say="{0}. {1}{2}", note="In short, not the full rule. Ask the Town before you plan anything.",
+       say="{0}. {1}{2}", none="No zone is recorded at that spot. The Town gives a zone to each lot, not to streets.", note="In short, not the full rule. Ask the Town before you plan anything.",
        source=f"{TOWN}, zoning map", url=GIS + "OpenGov_Flags/FeatureServer", licence=NONE)
 def zoning(about):
     words, line = facts()["zones"], {z: k for k, (_, _, zs) in enumerate(ZONES) for z in zs}
