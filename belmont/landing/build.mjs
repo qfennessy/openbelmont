@@ -22,7 +22,7 @@ export function buildLanding(root, dist) {
     PLACES: m.places.map(p => `<li><a href="walk/#${esc(p.key)}"><img src="img/${esc(p.key)}.jpg" alt="" width="640" height="400" loading="lazy"><span>${esc(p.name)}</span></a><a class="about" href="places/${esc(p.key)}/" aria-label="Facts about ${esc(p.name)}">Facts</a></li>`).join("\n      "),
     SNAPSHOT: day(m.snapshot), OSM_DATE: day(m.osm.extract_timestamp),
     BUILDINGS: n(m.counts.buildings), PARCELS: n(m.counts.parcels), CROWNS: n(m.counts.trees), HEIGHTS: n(heights.rows.length),
-    MEASURED: n(heights.rows.filter(r => /lidar/.test(heights.sources[r[2]])).length), HISTORIC: n(Object.keys(json("walk/card-facts.json").buildings).length),
+    MEASURED: n(heights.rows.filter(r => /lidar/.test(heights.sources[r[2]])).length), HISTORIC: n(Object.keys(json("walk/card-facts.json").buildings).length), TOWN_HISTORIC: n(Object.keys(json("walk/card-facts.json").town).length),
     ADDRESSES: n(json("walk/addresses.json").addresses.length), TOWN_TREES: n(json("city/trees.json").town), OSM_TREES: n(json("city/trees.json").trees.length - json("city/trees.json").town),
     ROOFS: n(readdirSync(resolve(root, "data/walk/roofs")).map(f => json("walk/roofs/" + f)).reduce((a, d) => a + d.shapes.length + d.flat.length, 0)),
     WIDTHS: n(json("osm/streets.json").features.filter(f => f.tags.pavement_ft).length),

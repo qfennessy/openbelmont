@@ -269,6 +269,18 @@ for (const place of places) {
       await page.screenshot({path: join(options.out, `card-foot-${options.size}.jpg`), type: "jpeg", quality: 80});
       await page.locator("#info").evaluate(e => e.scrollTo(0, 0));
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // The Town's list: on Leonard Street one side is on it in part, and the other is not. Each card says what the data says.
+      const town = JSON.parse(await (await fetch(origin + "/walk/data/walk/card-facts.json")).text()).town, seen = {};
+      for (const [u, v] of [[0.95, 0.42], [0.85, 0.46], [0.05, 0.46], [0.15, 0.46], [0.1, 0.4]]) {
+        const row = await page.evaluate(([x, y]) => (belmontWalk.pick(x, y), document.querySelector("#info").hidden ? null : belmontWalk.selected?.row), [width * u, height * v]);
+        if (!row || !await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) continue;
+        const t = town[row] || {}, text = await page.evaluate(() => document.querySelector("#cardFacts").textContent);
+        const want = t.listed ? `${t.part ? "Part of this building" : "Listed"}, as ${t.listed.join(" and ")}` : "";
+        if (want ? !text.includes("Town demolition delay list" + want) : /demolition/.test(text)) problems.push(`building ${row}'s card is wrong about the demolition delay list`);
+        if (t.district ? !text.includes("Town historic district" + t.district[0]) : /Town historic district/.test(text)) problems.push(`building ${row}'s card is wrong about its historic district`);
+        seen[t.part ? "part" : t.listed || t.district ? "whole" : "none"] = 1;
+      }
+      if (!seen.part || !seen.none) problems.push("tapped cards for: " + Object.keys(seen) + ", not for both a listed building and an unlisted one");
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
@@ -284,6 +296,19 @@ for (const place of places) {
       const to = await where();
       if (Math.hypot(to[0] - FAR[0], to[1] - FAR[1]) > 1000 || Math.hypot(to[0] - from[0], to[1] - from[1]) < 5000) problems.push(`the city map went to ${to.map(Math.round)} for ${name}`);
       if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
+    }
+    if (place === "town-hall") {
+      // Town Hall stands in a Town historic district: its card says so once, from the Town's map.
+      const text = () => page.evaluate(() => document.querySelector("#info").hidden ? "" : document.querySelector("#cardFacts")?.textContent || "");
+      let said = "";
+      for (const [u, v] of [[0.5, 0.42], [0.4, 0.45], [0.6, 0.45], [0.5, 0.3], [0.3, 0.5], [0.7, 0.5]]) {
+        await page.evaluate(([x, y]) => belmontWalk.pick(x, y), [width * u, height * v]);
+        await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 3000}).catch(() => 0);
+        if (/Town historic district/.test(said = await text())) break;
+      }
+      if (!/Town historic districtPleasant Street Historic District/.test(said) || !/Historic District Commission's approval/.test(said)) problems.push("Town Hall's card does not give its historic district");
+      if (/\(local\)|In a local historic district/.test(said)) problems.push("the card says the district twice");
+      await page.screenshot({path: join(options.out, `district-card-${options.size}.jpg`), type: "jpeg", quality: 80});
     }
     if (place === "cushing-square") {
       // The years panel: 1920 leaves out newer buildings here and on the maps, a tap goes through them, and the close button brings them back.
