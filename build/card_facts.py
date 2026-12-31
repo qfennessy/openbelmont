@@ -5,6 +5,8 @@ Reads the layers that `fetch.py facts` saves and writes data/walk/card-facts.jso
 - parcels, by LOC_ID: precinct, flood map, historic district and public open space. From the Town's zoning map, `zone` and
   `overlay`: codes of `zones` and `overlays`.
 - zones, overlays: the name of each code, and in short what the Zoning By-Law allows there.
+- town, by row: from the Town's map (`fetch.py historic-town`), the local historic `district`, and `listed`, the address
+  under which the Town's list of significant buildings has it (`part` when the list covers only a part of the building).
 - parcel_of: the parcel of a building whose middle is not over its own parcel.
 The inventory names many houses after people who lived in them, some of them recent. The walk never shows owners, so
 the name of a home is left out. Its maker is kept: that is the architect or builder.
@@ -52,7 +54,8 @@ for f in sorted((DATA / "walk/tiles").glob("*.json")):
 lots = {k: shapely.unary_union(v) for k, v in lots.items()}
 rk, lk = list(rows), list(lots)
 rt, lt = shapely.STRtree([rows[k] for k in rk]), shapely.STRtree([lots[k] for k in lk])
-front = {s[0]: s for s in json.load(open(DATA / "walk/fronts.json"))["structures"]}
+FRONTS = json.load(open(DATA / "walk/fronts.json"))
+front, parcels = {s[0]: s for s in FRONTS["structures"]}, FRONTS["parcels"]
 
 # ---------- the historic inventory: a point for each record, on or near its building ----------
 buildings, how = {}, collections.Counter()
@@ -98,12 +101,11 @@ def areas(name, field, key):
 
 areas("precincts", "PRECINCT", "precinct")
 areas("openspace", "SITE_NAME", "open")
-local = {"National Register": "NRDIS", "local": "LHD"}
-for word, code in local.items():
-    fs = [f for f in DOC["districts"] if code in f["attributes"]["DESIGNATIO"]]
-    t = shapely.STRtree([shape(f) for f in fs])
-    for i, j in zip(*t.query(inside, "within")):
-        facts[lk[i]].setdefault("district", []).append(f"{fs[j]['attributes']['HISTORIC_N'].strip()} ({word})")
+# National Register only: local districts come from the Town's own map below, which has two more than the State's.
+fs = [f for f in DOC["districts"] if "NRDIS" in f["attributes"]["DESIGNATIO"]]
+t = shapely.STRtree([shape(f) for f in fs])
+for i, j in zip(*t.query(inside, "within")):
+    facts[lk[i]].setdefault("district", []).append(fs[j]["attributes"]["HISTORIC_N"].strip())
 for k in facts.values():
     for key, v in k.items():
         k[key] = sorted(set(v)) if key != "precinct" else v[0]
@@ -169,6 +171,78 @@ for name, field in (("housing", "zone_type"), ("center", "FBC_Zone"), ("others",
         if on := sorted(c for c in v if v[c] >= 0.25):
             facts[k].setdefault("overlay", []).extend(on)
 
+# ---------- the Town's historic districts and its list of significant buildings ----------
+TOWN = json.load(open(RAW / "historic-town.json"))
+town = collections.defaultdict(dict)
+for f in TOWN["districts"]:  # a building is in a district when at least half of it is inside the line
+    g = shapely.make_valid(shape(f))
+    for i in rt.query(g, "intersects"):
+        if g.intersection(rows[rk[i]]).area >= 0.5 * rows[rk[i]].area:
+            town[rk[i]].setdefault("district", []).append(f["attributes"]["DistrictName"].strip())
+
+SHORT = {"terr": "ter", "avenue": "ave", "street": "st", "road": "rd"}
+
+
+def address(text):
+    """'49-63 Leonard St' as the street and its house numbers, or None."""
+    m = re.match(r"\s*(\d+)[A-Z]?(?:\s*-\s*(\d+)[A-Z]?)?\s+([^,]+)", text or "")
+    if not m:
+        return None
+    a, b = int(m[1]), int(m[2] or m[1])
+    words_ = [SHORT.get(w, w) for w in re.findall(r"[a-z]+", m[3].lower())]
+    return " ".join(words_), set(range(a, b + 1, 2 if (b - a) % 2 == 0 else 1))
+
+
+at = collections.defaultdict(set)
+for name, _, _, loc in json.load(open(DATA / "walk/addresses.json"))["addresses"]:
+    at[loc].add(name)
+
+
+def addresses(row):
+    """The site addresses of a building: of its own parcel and of any other it stands on."""
+    found = {parcels[front[row][1]][8]}
+    for i in lt.query(rows[row], "intersects"):
+        if rows[row].intersection(lots[lk[i]]).area > 0.05 * rows[row].area:
+            found |= at[lk[i]]
+    return [x for x in map(address, found) if x]
+
+
+# The Town draws each listed place as the outline of its buildings, so match by that outline and then check the address.
+# The main building of a parcel gets the entry, not its garage, unless the outline is mostly another building. A match that
+# fails either test is left out.
+why, matched = collections.defaultdict(list), 0
+for f in TOWN["listed"]:
+    a = f["attributes"]
+    name = f"{a['StreetNum']} {a['StreetName']}".strip()
+    if (a["Removed"] or "").strip() or (a["Demolished"] or "").strip():
+        why["marked removed, wholly or in part"].append(name)
+        continue
+    g, mine = shapely.make_valid(shape(f)), address(name)
+    hits = []
+    for i in rt.query(g, "intersects"):
+        r = rk[i]
+        cut = g.intersection(rows[r]).area
+        of_outline, of_building = cut / g.area, cut / rows[r].area
+        second = of_outline >= 0.6 and of_building >= 0.8  # the outline is mostly another building on the lot
+        if second or front[r][2] and ((of_building >= 0.5 and of_outline >= 0.3) or of_outline >= 0.9):
+            hits.append((r, of_building < 0.5))
+    if not hits:
+        why["no main building fits the outline"].append(name)
+        continue
+    good = [(r, part) for r, part in hits if any(mine[0] == s and mine[1] & n for s, n in addresses(r))]
+    if not good:
+        why["address differs"].append(name)
+        continue
+    matched += 1
+    for r, part in good:
+        town[r].setdefault("listed", []).append(name)
+        if part:
+            town[r]["part"] = 1
+print("Town list:", matched, "of", len(TOWN["listed"]), "matched;", {k: len(v) for k, v in why.items()})
+for k, v in why.items():
+    print(f"  {k}: {'; '.join(v)}")
+print("Town districts:", dict(collections.Counter(d for v in town.values() for d in v.get("district", []))), "buildings;", sum("listed" in v for v in town.values()), "buildings on the list")
+
 # Flood map: the share of the parcel that the mapped area covers. Under 1% is a boundary mismatch.
 flood = {"flood100": [shape(f) for f in DOC["flood"] if f["attributes"]["SFHA_TF"] == "T"], "flood500": [shape(f) for f in DOC["flood"]]}
 for key, gs in flood.items():
@@ -180,7 +254,6 @@ for key, gs in flood.items():
             facts[k][key] = round(pct)
 
 # Without the assessor's file (Geometry mode) the card takes the parcel under the middle of a building. Say where that is wrong.
-parcels = json.load(open(DATA / "walk/fronts.json"))["parcels"]
 middle = shapely.points([((g.bounds[0] + g.bounds[2]) / 2, (g.bounds[1] + g.bounds[3]) / 2) for g in rows.values()])
 under = collections.defaultdict(set)
 for i, j in zip(*lt.query(middle, "within")):
@@ -188,8 +261,9 @@ for i, j in zip(*lt.query(middle, "within")):
 own = {r: parcels[front[r][1]][0] for r in rk if r in front}
 other = {str(r): own[r] for r in sorted(own) if own[r] and under[r] != {own[r]}}
 
-doc = dict(schema=1, source="Massachusetts Historical Commission inventory, 2022 precincts and open space from MassGIS (public domain); National Flood Hazard Layer, FEMA (public domain); zoning map, Town of Belmont GIS (no terms stated)",
+doc = dict(schema=1, source="Massachusetts Historical Commission inventory, 2022 precincts and open space from MassGIS (public domain); National Flood Hazard Layer, FEMA (public domain); zoning map, historic districts and list of significant buildings, Town of Belmont GIS (no terms stated)",
            zones=ZONES, overlays=OVERLAYS,
+           town={str(k): town[k] for k in sorted(town)},
            buildings={str(k): buildings[k] for k in sorted(buildings)}, parcels={k: facts[k] for k in sorted(facts)}, parcel_of=other)
 path = DATA / "walk/card-facts.json"
 path.write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False))

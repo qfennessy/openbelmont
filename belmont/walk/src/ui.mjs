@@ -540,7 +540,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Pavement, sidewalks, crosswalks and street islands: Town of Belmont GIS, 2021", "Brick street islands: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Zoning: Town of Belmont GIS and Zoning By-Law, copied December 30, 2026", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: illustration, after the inventory, the assessor's style and year, and the Town's historic survey", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Pavement, sidewalks, crosswalks and street islands: Town of Belmont GIS, 2021", "Brick street islands: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Zoning: Town of Belmont GIS and Zoning By-Law, copied December 30, 2026", "Historic districts and significant buildings: Town of Belmont GIS and General By-Laws, copied December 30, 2026", "Flood map: FEMA National Flood Hazard Layer", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Public trees: the Town of Belmont's public tree map, copied December 30, 2026",
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
@@ -685,12 +685,12 @@ export function createUI(ctx) {
     return factsDoc ||= fetch("data/walk/card-facts.json").then(r => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
       .catch(err => (console.warn("The card facts could not load: " + err.message), factsDoc = null));
   }
-  function factsHTML(records = [], p = {}, d = {}) {
+  function factsHTML(records = [], p = {}, d = {}, at) {
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
     const list = a => !a || !a.length ? "" : a.length === 1 ? esc(a[0]) : `<ul>${a.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
     const flood = p.flood100 ? `${p.flood100}% of the parcel is in the 1% annual chance flood area` :
       p.flood500 ? `${p.flood500}% of the parcel is in the 0.2% annual chance flood area` : "";
-    const around = row("Historic district", list(p.district)) + row("Open space", list(p.open)) + row("Voting precinct", esc(p.precinct || "")) + row("Flood map", flood);
+    const around = row("National Register district", list(p.district)) + row("Open space", list(p.open)) + row("Voting precinct", esc(p.precinct || "")) + row("Flood map", flood);
     // The Town's zoning map: a line on the card, and what the By-Law allows there in short (words in card_facts.py).
     const [zone, allowed, high] = (d.zones || {})[p.zone] || [], over = (p.overlay || []).map(c => d.overlays[c]).filter(Boolean);
     const zoning = !zone ? "" : `<dl class="facts"><dt>Zoning</dt><dd>${esc(zone)}</dd></dl><details class="fold"><summary>What zoning allows here</summary><dl>` +
@@ -698,8 +698,16 @@ export function createUI(ctx) {
       row(over.length > 1 ? "Extra choices" : "Extra choice", list(over.map(([name, what]) => name + (what ? ": " + what : "")))) +
       `</dl><p class="small">In short, from the Town's zoning map, and its Zoning By-Law as changed to March 2025. A building can be older than the rules. ` +
       `${over.length ? "An overlay gives the owner another set of rules to choose. " : ""}Exceptions are left out, so ask the Town's Office of Planning and Building before you rely on this.</p></details>`;
-    return zoning + records.map(r => `<details class="fold"><summary>Historic inventory${records.length > 1 ? ": " + esc(r.name || r.id) : ""}</summary><dl>` +
-      row("Name", esc(r.name || "")) + row("Listed", list(r.listed)) + row("Built", esc(r.built || "")) + row("Style", list(r.style)) +
+    // The Town's own map and list, by building. The State's record says the same of a district, so it is not repeated.
+    const t = (d.town || {})[at] || {};
+    const historic = !t.district && !t.listed ? "" : `<dl class="facts">` + row("Town historic district", list(t.district)) +
+      row("Town demolition delay list", t.listed && esc(`${t.part ? "Part of this building" : "Listed"}, as ${t.listed.join(" and ")}`)) + `</dl><p class="small">` +
+      (t.district ? "Here, outside changes that can be seen from a public way need the Historic District Commission's approval. " : "") +
+      (t.listed ? "If the Commission rules that a listed building should be kept, its demolition can be held back up to 12 months. " : "") +
+      "From the Town's map and list.</p>";
+    const listed = a => t.district ? (a || []).filter(v => v !== "In a local historic district") : a;
+    return zoning + historic + records.map(r => `<details class="fold"><summary>Historic inventory${records.length > 1 ? ": " + esc(r.name || r.id) : ""}</summary><dl>` +
+      row("Name", esc(r.name || "")) + row("Listed", list(listed(r.listed))) + row("Built", esc(r.built || "")) + row("Style", list(r.style)) +
       row("Architect or builder", list(r.maker)) + row("Record", esc(r.id)) +
       `</dl><p class="small">Massachusetts Historical Commission. A building in the inventory is not always protected. The record may cover more than this building, and its year can differ from the assessor's.</p></details>`).join("") +
       (around ? `<details class="fold"><summary>Around this building</summary><dl>${around}</dl>` +
@@ -761,7 +769,7 @@ export function createUI(ctx) {
       the footprint is the outline's area. Records can be out of date or wrong.</p></details>`);
     cardFacts().then(d => {
       const box = $("#cardFacts");
-      if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d.buildings[rec.row], d.parcels[d.parcel_of[rec.row] || loc], d);
+      if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d.buildings[rec.row], d.parcels[d.parcel_of[rec.row] || loc], d, rec.row);
     });
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).
     if (!rec.address && loc && search) search.addressOf(loc).then(name => {
