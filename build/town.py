@@ -48,7 +48,7 @@ def facts_of_the_files():
         found["assessor_year"] = int("20" + name.split("_FY")[1][:2])
     if "outlines" not in TOWN:
         with shapefile.Reader(str(RAW / f"structures/structures_poly_{TOWN['state_id']}"), encoding="latin1") as r:
-            days = sorted(str(a["SOURCEDATE"]) for a in r.records(fields=["SOURCEDATE"]) if a["SOURCEDATE"])
+            days = sorted(str(a["SOURCEDATE"]) for a in r.records(fields=["SOURCEDATE"]) if str(a["SOURCEDATE"])[:1] in ("1", "2"))
         import datetime
         last = days[-1].replace("-", "")
         month = datetime.date(int(last[:4]), int(last[4:6]) or 1, 1).strftime("%B")

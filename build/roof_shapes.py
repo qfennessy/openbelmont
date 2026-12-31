@@ -523,7 +523,7 @@ def jobs(only=None):
         row = b[0]
         if only and row not in only:
             continue
-        why = ("newer than the survey" if year.get(row, 0) >= L.YEAR or int(b[4][-4:]) > L.YEAR else
+        why = ("newer than the survey" if year.get(row, 0) >= L.YEAR or L.pictured(b) > L.YEAR else
                "drawn by its levels" if row in levels else "several outlines or a courtyard" if len(b[5]) > 1 or len(b[5][0]) > 1 else None)
         if why:
             skipped[why] = skipped.get(why, 0) + 1

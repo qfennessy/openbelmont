@@ -163,7 +163,7 @@ B = []   # dict(poly, id, name, height, address)
 for a, g in read(f"structures/structures_poly_{TOWN}", ["STRUCT_ID", "SOURCEDATE"]):
     g = MultiPolygon([p for p in polys(g) if p.area > 30])
     if not g.is_empty and AREA.contains(g.representative_point()):
-        B.append(dict(g=g, id=f"MassGIS STRUCT_ID {a['STRUCT_ID']}", kind=f"MassGIS building outline, from a picture of {str(a['SOURCEDATE'])[:4]}", h=None, hs=None, name="", addr="", tags={}))
+        B.append(dict(g=g, id=f"MassGIS STRUCT_ID {a['STRUCT_ID']}", kind="MassGIS building outline, " + (f"from a picture of {day[:4]}" if (day := str(a['SOURCEDATE']))[:1] in ("1", "2") else "with no date for its picture"), h=None, hs=None, name="", addr="", tags={}))
 st = shapely.STRtree([b["g"] for b in B])
 n_state = len(B)
 # Buildings put up in place of an old one since the State's pictures. Their outline comes from OpenStreetMap, by way number:

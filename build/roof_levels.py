@@ -254,13 +254,18 @@ def rings(poly):
     return out
 
 
+def pictured(b):
+    """The year of the picture that an outline was traced from: 0 where the State gives none."""
+    return int(b[4][-4:]) if b[4][-4:].isdigit() else 0
+
+
 def main():
     tiles = [b for f in sorted((DATA / "walk/tiles").glob("*.json")) for t in json.load(open(f)).values() for b in t["b"]]
     outline = {}
     for b in tiles:
         g = shapely.unary_union([Polygon(np.reshape(r[0], (-1, 2)), [np.reshape(h, (-1, 2)) for h in r[1:]]).buffer(0) for r in b[5]])
         outline[b[0]] = shapely.transform(g, lambda a: a / 10)
-    drawn = {b[0]: int(b[4][-4:]) for b in tiles}  # the year of the picture that the outline was traced from
+    drawn = {b[0]: pictured(b) for b in tiles}
     middle = {b[0]: np.mean([c for r in b[5] for c in np.reshape(r[0], (-1, 2))], 0) / 10 for b in tiles}  # as boxOf in meshes.mjs
     T = json.load(open(DATA / "layers/terrain.json"))
     grid, V = T["grid"], np.array(T["values"], float).reshape(T["grid"]["rows"], T["grid"]["cols"]) / 10

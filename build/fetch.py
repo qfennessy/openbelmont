@@ -100,8 +100,25 @@ def osm():
 
 
 def dem():
-    q = dict(bbox=f"{X0},{Y0},{X1},{Y1}", bboxSR=2249, imageSR=2249, size=f"{(X1 - X0) // 10},{(Y1 - Y0) // 10}", format="tiff", pixelType="F32", interpolation="RSP_BilinearInterpolation", f="image")
-    save("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?" + urllib.parse.urlencode(q), RAW / "dem.tif")
+    """The ground on a 10 ft grid. The server gives up on a large town in one go, so ask for squares and join them."""
+    import rasterio
+    from rasterio.transform import from_origin
+    step, out, parts = 15000, np.zeros(((Y1 - Y0) // 10, (X1 - X0) // 10), "f4"), []
+    for y in range(Y0, Y1, step):
+        for x in range(X0, X1, step):
+            x2, y2, to = min(x + step, X1), min(y + step, Y1), RAW / f"dem-{x}-{y}.tif"
+            if not to.exists():
+                q = dict(bbox=f"{x},{y},{x2},{y2}", bboxSR=2249, imageSR=2249, size=f"{(x2 - x) // 10},{(y2 - y) // 10}", format="tiff", pixelType="F32", interpolation="RSP_BilinearInterpolation", f="image")
+                save("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?" + urllib.parse.urlencode(q), to)
+            with rasterio.open(to) as s:
+                assert s.bounds[:2] == (x, y) and s.res == (10, 10), (to, s.bounds, s.res)
+                out[(Y1 - y2) // 10:(Y1 - y) // 10, (x - X0) // 10:(x2 - X0) // 10] = s.read(1)
+            parts.append(to)
+    with rasterio.open(RAW / "dem.part", "w", driver="GTiff", width=out.shape[1], height=out.shape[0], count=1, dtype="float32", crs="EPSG:2249", transform=from_origin(X0, Y1, 10, 10)) as s:
+        s.write(out, 1)
+    (RAW / "dem.part").rename(RAW / "dem.tif")
+    for to in parts:
+        to.unlink()
 
 
 def canopy():
