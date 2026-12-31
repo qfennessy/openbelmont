@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from shapely import STRtree
 from shapely.geometry import LineString
+from town_config import ORIGIN
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 NEAR, TURN = 30, np.cos(np.radians(25))  # feet between the two lines, and how far their directions may differ
@@ -23,7 +24,7 @@ for f in json.load(open(RAW / "roads.json")):
     if not 10 <= wide <= 120:
         continue
     for path in f.get("geometry", {}).get("paths", []):
-        p = np.asarray(path)[:, :2] - (743000, 2969000)
+        p = np.asarray(path)[:, :2] - ORIGIN
         for u, v in zip(p, p[1:]):
             if np.hypot(*(v - u)) > 1:
                 segs.append(LineString([u, v]))

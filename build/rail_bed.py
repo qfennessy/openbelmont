@@ -17,10 +17,11 @@ import rasterio
 from scipy.ndimage import map_coordinates
 from shapely import STRtree, unary_union
 from shapely.geometry import LineString, Point, Polygon
+from town_config import OX, OY
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 STEP, PIECE = 20, 400  # feet between cross sections, and along one piece of the strip
-OX, OY, M = 743000, 2969000, 3937 / 1200  # the grid's origin, and US survey feet in a meter
+M = 3937 / 1200  # US survey feet in a meter
 CROSSING = 60  # ft over which the bed comes to the street at a level crossing (RAMP in bridge.mjs)
 
 

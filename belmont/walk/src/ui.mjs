@@ -12,6 +12,7 @@
 //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
 import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
+import {claims, say, town} from "./town.mjs";
 import {WORDS as REAL_WORDS, cardLine, drawnNote, isEstimate} from "./real.mjs";
 import {createCityMap} from "./citymap.mjs";
 import {createMinimap} from "./minimap.mjs";
@@ -119,7 +120,7 @@ export function createUI(ctx) {
       }));
       if (!items.length && q.value.trim().length > 1) {
         const p = document.createElement("p");
-        p.textContent = "No Belmont street, place or address matches.";
+        p.textContent = `No ${town.name} street, place or address matches.`;
         list.replaceChildren(p);
       }
     }
@@ -583,7 +584,7 @@ export function createUI(ctx) {
       // --- end green.mjs ---
       "Bus routes and stops, rail lines, stations and commuter train times (from the schedule, not live): MassDOT and MBTA, under the MassDOT Developers License Agreement",
       "Railway tracks and platforms: OpenStreetMap contributors (ODbL). The trains and the crossing's lights and arms are drawn",
-      city ? `${m.city.notice}. Credit: ${m.city.credit}` : `State and Town layers ${m.city ? "off" : "not in this build"}`];
+      city ? `${m.city.notice}. Credit: ${m.city.credit}` : `State and Town layers ${m.city ? "off" : "not in this build"}`].map(say).filter(claims);
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>State and Town layers ${m.city ? "off" : "not in this build"}</span>`) +
       `<button type="button" id="realLink" aria-haspopup="dialog">What is real?</button><button type="button" id="allSources">Sources</button>`;
@@ -596,7 +597,7 @@ export function createUI(ctx) {
     $("#sources").textContent = "Sources: " + all.join(" · ");
     // The sound effects (sound.mjs): illustration, with the clips' model, licence and prompts listed.
     $("#sources").insertAdjacentHTML("beforeend", " · Sound effects: AI-generated clips (Stable Audio 3 Small SFX) and sounds " +
-      `synthesized in the browser, made up, not recordings of Belmont; <a href="${SFX_SOURCES}">sound sources and licence</a>`);
+      `synthesized in the browser, made up, not recordings of ${town.name}; <a href="${SFX_SOURCES}">sound sources and licence</a>`);
     here.credit($("#sources"));
     $("#city").checked = !!city;
     $("#city").disabled = !m.city;
@@ -806,7 +807,7 @@ export function createUI(ctx) {
       ${loc ? `<dt>Parcel LOC_ID</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
       ${assessor}${illustrated}</dl>
-      <p class="small">Use, style, storeys and year come from the Town assessor's 2024 record of the parcel the building stands on;
+      <p class="small">Use, style, storeys and year come from ${say("the Town assessor's 2024 record")} of the parcel the building stands on;
       the footprint is the outline's area. Records can be out of date or wrong.</p></details>` + here.foot());
     here.sync();
     cardFacts().then(d => {

@@ -15,9 +15,9 @@ import collections, json, re, sys
 from pathlib import Path
 import numpy as np, shapely
 from shapely.geometry import Point, Polygon
+from town_config import KIND, NAME, OX, OY, own as town_has
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
-OX, OY = 743000, 2969000
 DOC = json.load(open(RAW / "facts.json"))
 DESIGNATIONS = {"NHL": "National Historic Landmark", "NRIND": "Listed on its own in the National Register of Historic Places", "NRDIS": "In a National Register historic district",
                 "LHD": "In a local historic district", "PR": "Protected by a preservation restriction",
@@ -81,10 +81,13 @@ for f in DOC["historic"]:
     kinds = words(a["USE_TYPE"])
     home = not kinds or any(HOME.search(k) for k in kinds)
     year = str(a["CONSTRUCTI"] or "").strip()
-    r = dict(id=a["MHCN"], built=year if re.search(r"\d{4}", year) else "", style=words(a["ARCHITECTU"]), listed=list(dict.fromkeys(DESIGNATIONS[d] for d in str(a["DESIGNATIO"] or "").split())),
+    r = dict(id=a["MHCN"], built=year if re.search(r"\d{4}", year) else "", style=words(a["ARCHITECTU"]), listed=list(dict.fromkeys(DESIGNATIONS[d] for d in str(a["DESIGNATIO"] or "").split() if d in DESIGNATIONS)),
              use=kinds[:3], name="" if home else (a["HISTORIC_N"] or "").strip(), maker=words(a["MAKER"]))
     buildings.setdefault(row, []).append({k: v for k, v in r.items() if v})
 print("historic records:", dict(how), "on", len(buildings), "buildings")
+# A code that is not in DESIGNATIONS is left off the cards, not guessed at: add its meaning once it has been looked up.
+if unknown := {d for f in DOC["historic"] for d in str(f["attributes"]["DESIGNATIO"] or "").split()} - DESIGNATIONS.keys():
+    print("designation codes left off the cards:", sorted(unknown))
 
 # ---------- parcels ----------
 facts = collections.defaultdict(dict)
@@ -140,7 +143,10 @@ OVERLAYS = {
     "McLean Zone 3": ("McLean District Zone 3 Overlay", "townhouses for older people, and apartments"),
     "Cushing Square": ("Cushing Square Overlay", ""), "Oakley Neighborhood Smart Growth": ("Oakley Neighborhood Smart Growth Overlay", ""), "Center Gateway": ("Center Gateway Overlay", ""),
 }
-ZONING = json.load(open(RAW / "zoning.json"))
+# The zones and words above are Belmont's. A town without a zoning layer of its own has none.
+if not town_has("zoning"):
+    ZONES, OVERLAYS = {}, {}
+ZONING = json.load(open(RAW / "zoning.json")) if town_has("zoning") else {k: [] for k in ("lots", "housing", "center", "others")}
 
 
 def share(fs, field, names):
@@ -172,7 +178,7 @@ for name, field in (("housing", "zone_type"), ("center", "FBC_Zone"), ("others",
             facts[k].setdefault("overlay", []).extend(on)
 
 # ---------- the Town's historic districts and its list of significant buildings ----------
-TOWN = json.load(open(RAW / "historic-town.json"))
+TOWN = json.load(open(RAW / "historic-town.json")) if town_has("historic-town") else dict(districts=[], listed=[])
 town = collections.defaultdict(dict)
 for f in TOWN["districts"]:  # a building is in a district when at least half of it is inside the line
     g = shapely.make_valid(shape(f))
@@ -261,7 +267,8 @@ for i, j in zip(*lt.query(middle, "within")):
 own = {r: parcels[front[r][1]][0] for r in rk if r in front}
 other = {str(r): own[r] for r in sorted(own) if own[r] and under[r] != {own[r]}}
 
-doc = dict(schema=1, source="Massachusetts Historical Commission inventory, 2022 precincts and open space from MassGIS (public domain); National Flood Hazard Layer, FEMA (public domain); zoning map, historic districts and list of significant buildings, Town of Belmont GIS (no terms stated)",
+maps = f"; zoning map, historic districts and list of significant buildings, {KIND} of {NAME} GIS (no terms stated)" if town_has("zoning") else ""
+doc = dict(schema=1, source="Massachusetts Historical Commission inventory, 2022 precincts and open space from MassGIS (public domain); National Flood Hazard Layer, FEMA (public domain)" + maps,
            zones=ZONES, overlays=OVERLAYS,
            town={str(k): town[k] for k in sorted(town)},
            buildings={str(k): buildings[k] for k in sorted(buildings)}, parcels={k: facts[k] for k in sorted(facts)}, parcel_of=other)

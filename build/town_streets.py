@@ -23,9 +23,10 @@ import shapely.ops
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import lsqr
 from shapely.geometry import LineString, Point, Polygon, box
+from town_config import ORIGIN as TOWN_ORIGIN
 
 RAW, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-ORIGIN = np.array([743000, 2969000])
+ORIGIN = np.array(TOWN_ORIGIN)
 TILE, FAR = 200, 12
 WIDE = {"motorway": 44, "trunk": 40, "primary": 40, "secondary": 34, "tertiary": 30, "unclassified": 24, "residential": 24,
         "living_street": 20, "service": 12, "track": 10, "busway": 12}  # as ROAD_FT in style.mjs

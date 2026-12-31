@@ -5,8 +5,9 @@
 // Interface: createHere(ctx, {opened, address}) -> {wire(), close(), foot(), sync(), credit(el)}
 import {writeAt, writeState} from "./geo.mjs";
 import {unproject} from "./vehicles.mjs";
+import {town} from "./town.mjs";
 
-const REPO = "https://github.com/qfennessy/openbelmont";
+const REPO = town.repo; // a town with none has no mistake button
 const PHOTO = "https://www.google.com/maps/@?api=1&map_action=pano";
 // Google's guidelines forbid copying from Street View, so the button says it wherever it is.
 const LOOK_ONLY = "Look only: don't copy, trace or measure anything from it.";
@@ -34,7 +35,7 @@ export function createHere(ctx, {opened, address}) {
   function reportURL() {
     const rec = !$("#info").hidden && ctx.W.selected?.row !== undefined ? ctx.W.selected : null;
     const s = mv().position(), far = p => Math.hypot(p.point[0] / 10 - s.x, p.point[1] / 10 - s.y);
-    const near = mv().street() || [...ctx.data.manifest.places].sort((a, b) => far(a) - far(b))[0]?.name || "Belmont";
+    const near = mv().street() || [...ctx.data.manifest.places].sort((a, b) => far(a) - far(b))[0]?.name || town.name;
     const fields = {template: "mistake.yml", title: "Mistake near " + near, spot: spotURL()};
     if (rec) fields.building = [address(rec), "record " + rec.struct].filter(Boolean).join(", ");
     return `${REPO}/issues/new?${new URLSearchParams(fields)}`;
@@ -98,7 +99,7 @@ export function createHere(ctx, {opened, address}) {
     const button = $("#hereButton"), menu = $("#hereMenu"), box = $("#report");
     menu.innerHTML = `<button type="button" role="menuitem" data-here="copy">Copy link to this spot</button>` +
       photoLink(`role="menuitem"`, "Street photo <span aria-hidden=\"true\">↗</span>") +
-      `<button type="button" role="menuitem" data-here="report">Spotted a mistake?</button>` +
+      (REPO ? `<button type="button" role="menuitem" data-here="report">Spotted a mistake?</button>` : "") +
       `<p class="small" data-here="why" id="hereWhy"></p>`;
     menu.querySelector("a").setAttribute("aria-describedby", "hereWhy");
     button.addEventListener("click", () => (menu.hidden ? open() : close()));
@@ -149,7 +150,7 @@ export function createHere(ctx, {opened, address}) {
 
   // The foot of a building's card: on a phone the street name is hidden while a card is open.
   const foot = () => `<div class="cardFoot">${photoLink("", "Street photo <span aria-hidden=\"true\">↗</span>")}` +
-    `<button type="button" data-here="report">Spotted a mistake?</button><p class="small" data-here="why"></p></div>`;
+    (REPO ? `<button type="button" data-here="report">Spotted a mistake?</button>` : "") + `<p class="small" data-here="why"></p></div>`;
 
   function credit(el) {
     el.insertAdjacentHTML("beforeend", ` · Street photo and mistake buttons: an idea from <a href="https://github.com/gregmiller00/open-dc" target="_blank" rel="noopener">Open DC</a>` +

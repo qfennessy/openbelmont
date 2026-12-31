@@ -7,12 +7,14 @@ import {fileURLToPath} from "node:url";
 import {chromium} from "playwright-core";
 import {serve} from "./serve.mjs";
 
-const out = fileURLToPath(new URL("../belmont/landing/img/", import.meta.url));
-const {places} = JSON.parse(await readFile(new URL("../data/walk/manifest.json", import.meta.url), "utf8"));
+const out = process.env.TOWN_DIR ? join(process.env.TOWN_DIR, "img") : fileURLToPath(new URL("../belmont/landing/img/", import.meta.url));
+// With TOWN_DIR, another town's pictures, into its own img/.
+const home = process.env.TOWN_DIR;
+const {places, start} = JSON.parse(await readFile(home ? join(home, "data/walk/manifest.json") : new URL("../data/walk/manifest.json", import.meta.url), "utf8"));
 const BARE = "body>:not(#scene){visibility:hidden!important}";
 const shots = [
-  {name: "hero", at: "#belmont-center", size: [1600, 1000], css: BARE},
-  {name: "share", at: "#belmont-center", size: [1200, 630], css: BARE},
+  {name: "hero", at: "#" + start.place, size: [1600, 1000], css: BARE},
+  {name: "share", at: "#" + start.place, size: [1200, 630], css: BARE},
   ...places.map(p => ({name: p.key, at: "#" + p.key, size: [640, 400], css: BARE})),
 ];
 const wanted = process.argv.slice(2);

@@ -3,10 +3,10 @@ import json, math
 from pathlib import Path
 import pyproj
 from places import PLACES
+from town_config import HOME, ROOT
 
-ROOT = Path(__file__).resolve().parents[1]
 to = pyproj.Transformer.from_crs(4326, 2249, always_xy=True).transform
-O = json.load(open(ROOT / "data/walk/manifest.json"))["origin"]
+O = json.load(open(HOME / "data/walk/manifest.json"))["origin"]
 
 
 def local(lon, lat):
@@ -14,7 +14,7 @@ def local(lon, lat):
     return x - O[0], y - O[1]
 
 
-ways = [f for k in ("streets", "paths") for f in json.load(open(ROOT / f"data/osm/{k}.json"))["features"] if f["kind"] == "line"]
+ways = [f for k in ("streets", "paths") for f in json.load(open(HOME / f"data/osm/{k}.json"))["features"] if f["kind"] == "line"]
 out = []
 for key, _, lon, lat, street, look in PLACES:
     x, y = local(lon, lat)
@@ -36,7 +36,8 @@ for key, _, lon, lat, street, look in PLACES:
     h = round(math.degrees(math.atan2(lx - q[0], ly - q[1]))) % 360
     print(key, round(d), "ft from", name, "facing", h)
     out.append(f'  "{key}": {{x: {q[0]:.0f}, y: {q[1]:.0f}, heading: {h}, street: {json.dumps(name)}}},')
-(ROOT / "belmont/walk/src/views.mjs").write_text("""// Opening views for the named places, written by build/views.py: a point on a mapped street and a heading.
+# Another town keeps its own beside its town.json, and bundle.mjs takes it from there.
+(HOME / "views.mjs" if HOME != ROOT else ROOT / "belmont/walk/src/views.mjs").write_text("""// Opening views for the named places, written by build/views.py: a point on a mapped street and a heading.
 // These are camera choices, not records.
 //
 // Interface: viewFor(key) -> {x, y, heading, street} in local feet, headings clockwise from north, or null.

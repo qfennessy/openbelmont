@@ -523,7 +523,7 @@ def jobs(only=None):
         row = b[0]
         if only and row not in only:
             continue
-        why = ("newer than the survey" if year.get(row, 0) >= L.YEAR or int(b[4][-4:]) > L.YEAR else
+        why = ("newer than the survey" if year.get(row, 0) >= L.YEAR or L.pictured(b) > L.YEAR else
                "drawn by its levels" if row in levels else "several outlines or a courtyard" if len(b[5]) > 1 or len(b[5][0]) > 1 else None)
         if why:
             skipped[why] = skipped.get(why, 0) + 1
@@ -578,7 +578,7 @@ def heights(middle):
 def main():
     t0 = time.time()
     todo, n = jobs()
-    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) - 4)) as pool:
+    with ProcessPoolExecutor(int(os.environ.get("WORKERS") or max(1, (os.cpu_count() or 2) - 4))) as pool:
         done = list(pool.map(work, todo, chunksize=40))
     shapes, flat, good, middle = [], [], [], {}
     for row, r in done:
@@ -593,7 +593,7 @@ def main():
     folder.mkdir(exist_ok=True)
     for f in sorted((DATA / "walk/tiles").glob("*.json")):
         rows = {b[0] for t in json.load(open(f)).values() for b in t["b"]}
-        doc = dict(source="USGS lidar of 2021, public domain: roof faces, heights above sea level (NAVD88)", survey=L.YEAR,
+        doc = dict(source=f"USGS lidar of {L.YEAR}, public domain: roof faces, heights above sea level (NAVD88)", survey=L.YEAR,
                    fields=["row", "high", "x0", "y0", "corners", "faces: [a, b, c, corners]"],
                    shapes=sorted(s for s in shapes if s[0] in rows), flat=sorted(r for r in flat if r in rows))
         json.dump(doc, open(folder / f.name, "w"), separators=(",", ":"))

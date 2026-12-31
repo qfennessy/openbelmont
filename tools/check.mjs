@@ -15,6 +15,7 @@ for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (options[args[i
 if (!places.length) places.push("belmont-center", "cushing-square");
 const [width, height] = options.size.split("x").map(Number);
 
+const {repo: REPO} = JSON.parse(await readFile(new URL("../town.json", import.meta.url)));
 const FAR = [790, -5000]; // near Cushing Square, across town from Belmont Center
 const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
@@ -167,7 +168,7 @@ async function reported(page, problems, open) {
   const text = await page.locator("#report").innerText();
   if (!/public/.test(text) || !/account/.test(text) || !/faces, car plates and private spaces/.test(text)) problems.push("the report does not warn: " + text);
   const url = new URL(await page.locator("#reportGo").getAttribute("href"));
-  if (url.origin + url.pathname !== "https://github.com/qfennessy/openbelmont/issues/new" || url.searchParams.get("template") !== "mistake.yml" || !/^Mistake near ./.test(url.searchParams.get("title"))) problems.push("the report address is wrong: " + url);
+  if (url.origin + url.pathname !== REPO + "/issues/new" || url.searchParams.get("template") !== "mistake.yml" || !/^Mistake near ./.test(url.searchParams.get("title"))) problems.push("the report address is wrong: " + url);
   const form = await readFile(new URL("../.github/ISSUE_TEMPLATE/mistake.yml", import.meta.url), "utf8");
   for (const k of url.searchParams.keys()) if (k !== "template" && k !== "title" && !form.includes("id: " + k + "\n")) problems.push("the issue form has no field " + k);
   await page.keyboard.press("Escape");

@@ -9,8 +9,8 @@
 <meta property="og:title" content="Walk any street in Belmont">
 <meta property="og:description" content="A 3D Belmont drawn from public records. Tap a building to read its public record.">
 <meta property="og:url" content="{{SITE}}/walk/">
-<meta property="og:image" content="{{SITE}}/img/share.jpg">
-<meta name="twitter:card" content="summary_large_image">
+<meta data-needs="pictures" property="og:image" content="{{SITE}}/img/share.jpg">
+<meta data-needs="pictures" name="twitter:card" content="summary_large_image">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="claude:search" content="A walkable 3D view of Belmont, Massachusetts, at street level: Belmont Center, Cushing Square, Waverley Square and every other street. Walk, bike, search an address or jump to a place, and tap a building to read its public record. Drawn from MassGIS, OpenStreetMap and USGS terrain, with an illustrated mode and a records-only Geometry mode.">
@@ -98,7 +98,7 @@
   <div class="yearTicks" aria-hidden="true"><span style="--at:0">1800</span><span style="--at:.2212">1850</span><span style="--at:.4425">1900</span><span style="--at:.6637">1950</span><span style="--at:.885">2000</span></div>
   <div class="yearRow">
     <label><input id="yearAges" type="checkbox"> Colour by age</label>
-    <button id="yearOld" type="button">1922 map</button>
+    <button data-needs="oldmap" id="yearOld" type="button">1922 map</button>
     <button id="yearLink" type="button">Copy link</button>
   </div>
   <ul id="ageKey" hidden></ul>
@@ -157,7 +157,7 @@
       <div id="cityYears" hidden></div>
       <p id="cityOldKey" hidden>March 1922. Pink: brick. Yellow: wood. Blue: stone or cement. Purple: today’s streets. Only 4 of 24 sheets could be placed, near Waverley Square and Belmont Street. Belmont Center has none.</p>
     </div>
-    <button id="cityOld" type="button" aria-pressed="false">1922 map</button>
+    <button data-needs="oldmap" id="cityOld" type="button" aria-pressed="false">1922 map</button>
     <p class="cityCredit"><span id="cityOldCredit" hidden><a href="https://www.loc.gov/item/sanborn03690_004/" target="_blank" rel="noopener">1922: Sanborn map, Library of Congress</a> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · MassGIS</p>
   </div>
   <div class="cityBar">
