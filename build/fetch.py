@@ -16,6 +16,8 @@ X0, Y0, X1, Y1 = T["ground_box"]  # a wider area in EPSG:2249, US survey feet
 AGENT = {"User-Agent": "open-city-walk-build/1.0"}
 MASSGIS = "https://s3.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/shapefiles/"
 TOWN = T["state_id"]  # the town's number in every MassGIS layer
+# The only columns kept of the assessor's table. The State's file also has owners, sales and values: massgis() drops them.
+ASKED = ["LOC_ID", "USE_CODE", "SITE_ADDR", "ADDR_NUM", "FULL_STR", "YEAR_BUILT", "UNITS", "STYLE", "STORIES"]
 
 
 def save(url, path, data=None, tries=4, timeout=600):
@@ -35,19 +37,42 @@ def save(url, path, data=None, tries=4, timeout=600):
 def massgis():
     for name, url in (("parcels", f"l3parcels/L3_SHP_M{TOWN:03d}_{NAME.upper().replace(' ', '_')}.zip"), ("structures", f"structures/structures_poly_{TOWN}.zip"), ("towns", "state/townssurvey_shp.zip")):
         to = RAW / name
-        if to.exists():
-            continue
-        save(MASSGIS + url, RAW / f"{name}.zip")
-        unzip(RAW / f"{name}.zip", to)
+        if not to.exists():
+            save(MASSGIS + url, RAW / f"{name}.zip")
+            unzip(RAW / f"{name}.zip", to, no_owners if name == "parcels" else None)
+    # The parcel zip has the whole table, and an older download may too.
+    (RAW / "parcels.zip").unlink(missing_ok=True)
+    no_owners(RAW / "parcels")
 
 
-def unzip(archive, to):
+def no_owners(folder):
+    """Write the assessor's table again with the ASKED columns only."""
+    import shapefile
+    for path in folder.glob("*Assess_*.dbf"):
+        new = path.with_suffix(".new")
+        with open(path, "rb") as f, shapefile.Reader(dbf=f, encoding="latin1") as r:
+            fields = [x for x in r.fields if x[0] in ASKED]
+            assert len(fields) == len(ASKED), f"{path.name} has no {set(ASKED) - {x[0] for x in fields}}"
+            if len(r.fields) - (r.fields[0][0] == "DeletionFlag") == len(ASKED):
+                continue
+            names = [x[0] for x in fields]
+            with open(new, "wb") as g, shapefile.Writer(dbf=g, encoding="latin1") as w:
+                for x in fields:
+                    w.field(*x)
+                for x in r.iterRecords(fields=names):
+                    w.record(**x.as_dict())
+        new.replace(path)
+
+
+def unzip(archive, to, then=None):
     part = to.with_name(to.name + ".part")  # so that a folder that is there is a whole one
     part.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive) as z:
         for m in z.infolist():
             if not m.is_dir():
                 (part / Path(m.filename).name).write_bytes(z.read(m))
+    if then:
+        then(part)
     part.rename(to)
 
 

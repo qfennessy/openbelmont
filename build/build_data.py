@@ -13,6 +13,7 @@ from shapely.ops import unary_union, polygonize
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).parent))
+from fetch import ASKED  # noqa: E402
 from places import PLACES  # noqa: E402
 from town_config import KIND, NAME, ORIGIN, TOWN as CFG  # noqa: E402
 from signs import kind as sign_kind, personal  # noqa: E402
@@ -227,7 +228,7 @@ for a, g in read(assessed("TaxPar"), ["LOC_ID", "POLY_TYPE"]):
         P[a["LOC_ID"]] = P[a["LOC_ID"]].union(g) if a["LOC_ID"] in P else g
 USE = {a["USE_CODE"]: a["USE_DESC"] for a in table(assessed("UC_LUT"), ["USE_CODE", "USE_DESC"])}
 rows = collections.defaultdict(list)
-ASKED = ["LOC_ID", "USE_CODE", "SITE_ADDR", "ADDR_NUM", "FULL_STR", "YEAR_BUILT", "UNITS", "STYLE", "STORIES"]  # never owners, sales or values
+# ASKED, from fetch.py, lists the only assessor fields that are read, and kept: never owners, sales or values.
 for a in table(assessed("Assess"), ASKED):
     rows[a["LOC_ID"]].append(a)
 FRONTS = ("house", "threedecker", "apartment", "shop", "office", "industrial", "civic", "outbuilding", "other")
