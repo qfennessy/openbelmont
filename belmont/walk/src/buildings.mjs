@@ -26,6 +26,7 @@ import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront,
 import {styleNote} from "./styles.mjs";
 import {LIBRARY} from "./library.mjs";
 import {FRONT, TOWN_HALL} from "./townhall.mjs";
+import {TURRETS} from "./turrets.mjs";
 import {OLD_STATION} from "./stations.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
@@ -235,6 +236,7 @@ export function createBuildings(ctx) {
         if (b[1] === LIBRARY && b.whole) p.library = b.part;
         p.front = frontWall(p, index);
         centerFront(p);
+        if (p.roof.form === "measured") p.turret = TURRETS[p.info?.listed?.id];
         if (p.info?.listed?.id === TOWN_HALL) { // its front is drawn by hand (townhall.mjs), so no door or window is put there
           p.townHall = true;
           p.front = -1;
@@ -263,6 +265,7 @@ export function createBuildings(ctx) {
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are drawn, not recorded."};
         if (p.library !== undefined) p.record.illustration = "Walls, windows, porch and overhangs stand where the drawings filed with the Planning Board in 2023 show them. " +
           "Colors, stone and brick follow photographs of the finished building. All are drawn.";
+        else if (p.turret) p.record.illustration = "The small tower on the roof stands where the laser survey of 2021 shows it, at the height it measured. The materials and colors are drawn after the Town's Historic Resources Survey.";
         else if (p.townHall) p.record.illustration = "The towers, cupolas and chimneys stand where the laser survey of 2021 shows them, at the height it measured. " +
           "The arch, windows, carved tiles and colors follow photographs. All are drawn.";
         else if (p.oldStation) p.record.illustration = "Stone below, stucco and timber above, the arches and the colonnade follow the words of its National Register form of 1998. " +

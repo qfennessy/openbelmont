@@ -357,6 +357,29 @@
      "drawn": "the trains, and how they run between stations"
     },
     {
+     "title": "Waverley Hall",
+     "text": "The building with the clock is thought to be the old Waverley Hall of the 1850s, a meeting place and general store. It was moved here from across the street before 1875. Shops use it today.",
+     "at": [
+      -3395,
+      -2800
+     ],
+     "look": [
+      -3310,
+      -2838
+     ],
+     "sources": [
+      {
+       "name": "Town of Belmont, Historic Resources Survey, Waverley",
+       "url": "https://belmont-ma.gov/DocumentCenter/View/2895/Waverley-Final-Report-PDF?bidId="
+      },
+      {
+       "name": "Massachusetts Historical Commission inventory, BLM.86",
+       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
+      }
+     ],
+     "drawn": "windows, shopfronts and colors"
+    },
+    {
      "title": "A grocery of 1931",
      "text": "This Art Deco building of 1931 is in the State’s inventory as a First National Store. Its listed uses include a grocery.",
      "at": [
@@ -377,14 +400,14 @@
     },
     {
      "title": "A school of 1873",
-     "text": "This began in 1873 as a grammar school. It later served as other things too, a library and a fire house among them. The assessors’ 2024 records list condominium homes here.",
+     "text": "This brick building began in 1873 as the first Daniel Butler Grammar School. It became a fire station in 1906, and condominium homes in 2006.",
      "at": [
-      -2500,
-      -2694
+      -2495,
+      -2822
      ],
      "look": [
-      -2425,
-      -2746
+      -2447,
+      -2756
      ],
      "sources": [
       {
@@ -392,11 +415,11 @@
        "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
       },
       {
-       "name": "Town of Belmont assessors, through MassGIS, 2024",
-       "url": "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
+       "name": "Town of Belmont, Historic Resources Survey, Waverley",
+       "url": "https://belmont-ma.gov/DocumentCenter/View/2895/Waverley-Final-Report-PDF?bidId="
       }
      ],
-     "drawn": "windows, doors and paint"
+     "drawn": "windows and colors"
     },
     {
      "title": "Trapelo Road in 1922",

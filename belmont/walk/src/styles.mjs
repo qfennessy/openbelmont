@@ -149,7 +149,7 @@ export function styleNote(look) {
 
 /**
  * Landmarks, by their number in the State's inventory. Colors and materials follow photographs on Wikimedia Commons
- * (listed in SOURCES.md), looked at and drawn by hand. No photograph is copied. `bands` are courses of another slate
+ * and in the Town's survey reports (listed in SOURCES.md), looked at and drawn by hand. No photograph is copied. `bands` are courses of another slate
  * on the roof, as shares of its height.
  */
 export const LANDMARKS = {
@@ -160,4 +160,9 @@ export const LANDMARKS = {
   "BLM.122": {finish: "stone", kind: "stone", wall: "#d9d2c4", trim: "#3a2a24", stone: "#3a2a24", accent: "#3a2a24", door: "#3a2a24", shape: "single", group: "one", panes: [[4, 3], [4, 3]], roofTint: [0.86, 0.42, 0.27]},
   // First Church, 1890: fieldstone under red slate, as the State's inventory form for it says.
   "BLM.223": {finish: "stone", kind: "stone", wall: "#c9bfae", trim: "#5a2f28", stone: "#8c4f42", accent: "#5a2f28", door: "#5a2f28", shape: "single", group: "one", roofTint: [0.56, 0.32, 0.28]},
+  // The first Daniel Butler School, 1873, later a fire station and now homes: red brick, dark green trim, gray slate, red doors.
+  "BLM.78": {finish: "brick", kind: "brick", wall: "#f6dcd2", trim: "#2b4038", stone: "#d3c6ae", accent: "#2b4038", door: "#8e2f28", shape: "single", group: "one", panes: [[2, 1], [2, 1]], roofTint: [0.4, 0.42, 0.44]},
+  // Waverley Hall, 1853, and the building of 1885 beside it: red clapboards and white trim over shops.
+  "BLM.86": {finish: "boards", kind: "wood", wall: "#a4473a", trim: "#f1ece0", stone: "#f1ece0", accent: "#22262a", door: "#23352f", shape: "shuttered", shutters: true, group: "one", panes: [[2, 1], [2, 1]], roofTint: [0.32, 0.33, 0.34]},
+  "BLM.85": {finish: "boards", kind: "wood", wall: "#a4473a", trim: "#f1ece0", stone: "#f1ece0", accent: "#22262a", door: "#23352f", shape: "shuttered", shutters: true, group: "one", panes: [[2, 1], [2, 1]], roofTint: [0.32, 0.33, 0.34]},
 };
