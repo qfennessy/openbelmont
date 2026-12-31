@@ -127,6 +127,18 @@ for (const place of places) {
       if (!found) problems.push("no building card opened");
       if (!await page.waitForFunction(() => (t => /Voting precinct/.test(t) && /What zoning allows/.test(t))(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) problems.push("the card has no State facts or no zoning");
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
+      // The Town's list: on Leonard Street one side is on it in part, and the other is not. Each card says what the data says.
+      const town = JSON.parse(await (await fetch(origin + "/walk/data/walk/card-facts.json")).text()).town, seen = {};
+      for (const [u, v] of [[0.95, 0.42], [0.85, 0.46], [0.05, 0.46], [0.15, 0.46], [0.1, 0.4]]) {
+        const row = await page.evaluate(([x, y]) => (belmontWalk.pick(x, y), document.querySelector("#info").hidden ? null : belmontWalk.selected?.row), [width * u, height * v]);
+        if (!row || !await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) continue;
+        const t = town[row] || {}, text = await page.evaluate(() => document.querySelector("#cardFacts").textContent);
+        const want = t.listed ? `${t.part ? "Part of this building" : "Listed"}, as ${t.listed.join(" and ")}` : "";
+        if (want ? !text.includes("Town demolition delay list" + want) : /demolition/.test(text)) problems.push(`building ${row}'s card is wrong about the demolition delay list`);
+        if (t.district ? !text.includes("Town historic district" + t.district[0]) : /Town historic district/.test(text)) problems.push(`building ${row}'s card is wrong about its historic district`);
+        seen[t.part ? "part" : t.listed || t.district ? "whole" : "none"] = 1;
+      }
+      if (!seen.part || !seen.none) problems.push("tapped cards for: " + Object.keys(seen) + ", not for both a listed building and an unlisted one");
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
       const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
       const from = await where(), wide = await page.locator("#map").click().then(() => page.locator("#cityCanvas").boundingBox());
