@@ -217,6 +217,8 @@ a[data-here=photo][aria-disabled=true],a[data-here=photo][aria-disabled=true]:ho
 #trainPanel button{justify-content:flex-start;padding:8px 9px;color:var(--pine)}
 #trainPanel #trainNote:empty{display:none}
 body:has(#info:not([hidden])) #trains,body:has(#display[open]) #trains{display:none}
+/* The list of turns is as wide as a phone allows: the train button would lie on it. */
+@media (max-width:790px){body:has(#turns:not([hidden])) #trains{display:none}}
 @media (max-width:1050px){#trains{left:12px;bottom:calc(var(--foot,24px) + 154px + var(--years,0px))}}
 @media (max-width:790px){#trains{left:11px;bottom:calc(var(--foot,24px) + 188px + var(--years,0px));font-size:12px;max-width:min(230px,calc(100vw - 150px))}#trainNext{padding:6px 10px}}
 @media (max-height:530px){#trains{bottom:calc(var(--foot,24px) + 108px);left:12px}}
