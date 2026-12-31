@@ -133,7 +133,7 @@ export function createTime(ctx) {
     $("#yearPlay path").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
     $("#yearAges").checked = ages;
     $("#ageKey").hidden = !ages;
-    if (ready) $("#yearUnknown").textContent = `${number(total - years.length)} buildings with no year on record stay, in grey.`;
+    if (ready) $("#yearUnknown").textContent = `${number(total - years.length)} buildings with no year on record stay, in gray.`;
   }
   function apply(at) {
     changedAt = at;

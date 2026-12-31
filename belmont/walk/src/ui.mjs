@@ -797,11 +797,11 @@ export function createUI(ctx) {
       h = `${rec.height.toFixed(rec.levels ? 0 : 1)} ft${isEstimate(rec.heightSource) ? ` <b class="est">estimated</b>` : ""}<small>${rec.levels ? `This part only. The building has ${rec.levels} roof levels, ${rec.surveyed ? "measured by laser from the air" : "from the drawings filed with the Town. It is newer than the laser survey"}. ` : ""}Source: ${esc(rec.heightSource)}.${isEstimate(rec.heightSource) ? " Many of these are a computer's reading of pictures." : ""}` +
         `${rec.was ? ` ${esc(rec.wasSource)}${isEstimate(rec.wasSource) ? ", estimated" : ""}: ${rec.was} ft${rec.levels ? " for the whole building" : ""}.` : ""}</small>`;
     else if (storeys && ctx.style().name === "illustrated")
-      h = `<span class="illus">Not recorded. Drawn from ${storeys} storeys: <b>estimated</b>.</span>` +
-        `<small>Storeys: Town assessor or OpenStreetMap record. In Geometry it stays a low marker.</small>`;
+      h = `<span class="illus">Not recorded. Drawn from ${storeys} stories: <b>estimated</b>.</span>` +
+        `<small>Stories: Town assessor or OpenStreetMap record. In Geometry it stays a low marker.</small>`;
     // [gauntlet buildings] a small outbuilding with no height and no storeys, drawn as a shed or garage
     else if (rec.drawnAs && ctx.style().name === "illustrated")
-      h = `<span class="illus">Height not recorded and no assessor storeys; drawn as ${esc(rec.drawnAs)}.</span>` +
+      h = `<span class="illus">Height not recorded and no assessor stories; drawn as ${esc(rec.drawnAs)}.</span>` +
         `<small>In Geometry it stays a low marker.</small>`;
     else h = "Height not recorded. Drawn as a low marker. No height is invented.";
     const f = rec.front;
@@ -809,7 +809,7 @@ export function createUI(ctx) {
     const area = areaOf(rec.whole || rec.rings);
     // [gauntlet buildings] Illustrated fronts: what is drawn from the assessor record, and what is illustration.
     const assessor = f ? `<dt>Assessor (parcel ${esc(f.loc)})</dt><dd>${esc(f.style || "no style")}` +
-      `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +
+      `${f.stories ? ", " + f.stories + " stories" : ""}${f.year ? ", built " + f.year : ""}` +
       `${f.use ? "; " + esc(f.use) : ""}${f.main ? "" : ". Not the largest structure on the parcel."}</dd>` : "";
     const illustrated = rec.illustration ? `<dt>Drawn</dt><dd>${esc(rec.illustration)}</dd>` : "";
     const loc = parcelOf(rec);
@@ -829,7 +829,7 @@ export function createUI(ctx) {
       row("Walls", rec.walls ? esc(plain(rec.walls)) : "") +
       row("Roof shape", rec.roofFaces ? (rec.roofHigh ? `${rec.roofFaces} ${rec.roofFaces === 1 ? "face" : "faces"}, up to ${Math.round(rec.roofHigh)} ft above the ground.` : "Flat.") + ` Measured by laser in ${rec.roofSurvey}` : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
-      row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
+      row("Stories", f && f.stories ? esc(String(f.stories)) : "") +
       row("Built", rec.opened ? `Opened in ${rec.opened}` : f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
@@ -841,7 +841,7 @@ export function createUI(ctx) {
       ${loc ? `<dt>Parcel LOC_ID</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}</dd>
       ${assessor}${illustrated}</dl>
-      <p class="small">Use, style, storeys and year come from the Town assessor's 2024 record of the parcel the building stands on;
+      <p class="small">Use, style, stories and year come from the Town assessor's 2024 record of the parcel the building stands on;
       the footprint is the outline's area. Records can be out of date or wrong.</p></details>` + here.foot(), byKey);
     here.sync();
     cardFacts().then(d => {

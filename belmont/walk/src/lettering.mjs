@@ -13,7 +13,7 @@ const FACES = ["600 40px Georgia, 'Times New Roman', serif", "700 40px 'Helvetic
 
 export const LETTERING_NOTE = "sign lettering: business names recorded in OpenStreetMap (Map data (c) " +
   "OpenStreetMap contributors, ODbL), each on the shop front nearest its point, and house numbers from the " +
-  "assessor site address; typeface and colours are illustration";
+  "assessor site address; typeface and colors are illustration";
 
 export function letteringMesh(THREE, labels) {
   if (!labels.length || typeof document === "undefined") return null;

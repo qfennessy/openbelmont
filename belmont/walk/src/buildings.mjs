@@ -256,10 +256,10 @@ export function createBuildings(ctx) {
         const info = p.info;
         p.record = {row: b[0], struct: b[1], imageryDate: b[2], imagery: b[3], type: b[4], ...box,
           bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.whole, address: info && info.address || "",
-          ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
+          ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-story garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
-          illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colours" : "wall finish"}, paint, windows, doors` +
+          illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colors" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are drawn, not recorded."};
         if (p.library !== undefined) p.record.illustration = "Walls, windows, porch and overhangs stand where the drawings filed with the Planning Board in 2023 show them. " +
           "Colors, stone and brick follow photographs of the finished building. All are drawn.";
@@ -291,7 +291,7 @@ export function createBuildings(ctx) {
             p.record.signs = names;
             p.record.illustration += ` Sign lettering (${names.join(", ")}) shows business names recorded in ` +
               "OpenStreetMap (Map data (c) OpenStreetMap contributors, ODbL) on the shop front nearest each " +
-              "point; typeface and colours are drawn.";
+              "point; typeface and colors are drawn.";
           }
       }
       if (planned.length) {

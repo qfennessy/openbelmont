@@ -50,17 +50,17 @@ import {roadWidth} from "./style.mjs";
 
 export const ILLUSTRATION = {
   roads: "road surface widened from OpenStreetMap centerlines to the City sidewalk edges",
-  finish: "asphalt grain and cracks, concrete slab joints, granite kerbs and worn paint; walks carried across driveway aprons; kerb ramp panels at mapped crossings; a brick band inside the kerb of wide sidewalks",
+  finish: "asphalt grain and cracks, concrete slab joints, granite curbs and worn paint; walks carried across driveway aprons; curb ramp panels at mapped crossings; a brick band inside the curb of wide sidewalks",
   crossings: "full-width ladder and continental crosswalks on OpenStreetMap marked crossings (the paint pattern is illustration)",
   stopBars: "stop bars only on approaches to OpenStreetMap traffic signals (illustration)",
   lanes: "lane paint drawn from OpenStreetMap lane and cycleway tags, not surveyed",
   centreLines: "yellow on paired City road lines",
-  curbs: "kerbs along City sidewalk edges beside a street",
+  curbs: "curbs along City sidewalk edges beside a street",
   markings: "paint line width",
   footpaths: "path width",
   walksFromLines: "sidewalk width from OpenStreetMap lines",
   townRoads: "paving of streets outside the Town's outline",
-  townCurbs: "a kerb along the Town's pavement edge where it maps a sidewalk",
+  townCurbs: "a curb along the Town's pavement edge where it maps a sidewalk",
   townCrossings: "bars inside the Town's crosswalk outlines (the pattern is illustration)",
 };
 
