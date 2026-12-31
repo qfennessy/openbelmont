@@ -9,7 +9,7 @@
   var places = {{PLACE_KEYS}};
   function forward() {
     var hash = location.hash;
-    if (/^#(to=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
+    if (/^#(to=|at=)?-?[\d.]+,-?[\d.]+/.test(hash) || places.indexOf(hash.slice(1)) >= 0 || /[?&](mode|city|light|pace|view)=/.test(location.search))
       location.replace("walk/" + location.search + hash);
   }
   addEventListener("hashchange", forward);
@@ -139,6 +139,7 @@
     <h2 id="similar">Similar projects</h2>
     <ul class="links">
       <li><a href="https://opencharlottesville.org">Open Charlottesville</a><p>Charlottesville, Virginia.</p></li>
+      <li><a href="https://github.com/gregmiller00/open-dc">Open DC</a><p>Washington, D.C. The walk’s street photo and mistake buttons follow its idea.</p></li>
       <li><a href="https://burhanazeem.github.io/open-cambridge/">Open Cambridge</a><p>Cambridge, Massachusetts.</p></li>
       <li><a href="https://openmedford.org/medford/">Open Medford</a><p>Medford, Massachusetts.</p></li>
       <li><a href="https://github.com/crschmidt/open-somerville">Open Somerville</a><p>Somerville, Massachusetts.</p></li>
