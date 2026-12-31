@@ -583,7 +583,7 @@ async function stationChecks(page, problems, name, illustrated) {
 // card that shows its source and covers nothing else, and Next, Back and close work.
 async function walkChecks() {
   const {walks} = JSON.parse(await readFile(new URL("../data/walk/walks.json", import.meta.url), "utf8"));
-  if (walks.length !== 3 || walks.some(w => w.stops.length < 6 || w.stops.length > 8)) failed++, console.log("FAIL walks: there should be three, of 6 to 8 stops");
+  if (walks.length !== 3 || walks.some(w => w.stops.length < 5 || w.stops.length > 8)) failed++, console.log("FAIL walks: there should be three, of 5 to 8 stops");
   for (const walk of walks) {
     const {page, problems} = await open();
     try {
@@ -594,7 +594,7 @@ async function walkChecks() {
         // There, and the tile under it is in, so that its walls are known.
         await page.waitForFunction(([x, y]) => {
           const W = belmontWalk, s = W.modules.movement.position();
-          return !W.modules.walks.open()?.gliding && Math.hypot(s.x - x, s.y - y) < 1 && W.tiles.has(Math.floor(x / 1000) + "_" + Math.floor(y / 1000));
+          return !W.modules.walks.open()?.moving && Math.hypot(s.x - x, s.y - y) < 1 && W.tiles.has(Math.floor(x / 1000) + "_" + Math.floor(y / 1000));
         }, stop.at, {timeout: 120000, polling: 300});
         const seen = await page.evaluate(([x, y]) => {
           const W = belmontWalk, b = W.ground.bounds, card = document.querySelector("#walkCard"), r = card.getBoundingClientRect();
@@ -612,11 +612,45 @@ async function walkChecks() {
         if (seen.covered.length) problems.push(`${name}'s card covers ${seen.covered}`);
         if (seen.out) problems.push(name + "'s card is out of view or its Next is covered");
         if (!stop.sources?.length || stop.sources.some(s => !s.name || !/^https:\/\//.test(s.url)) || seen.links.length !== stop.sources.length) problems.push(name + " does not show a source");
+        // A phone held upright keeps over half of its screen for the picture, and folding the text away frees more.
+        if (width < 791 && height > width) {
+          const room = () => page.evaluate(() => (document.querySelector("#walkCard").getBoundingClientRect().top - document.querySelector("#searchbox").getBoundingClientRect().bottom) / innerHeight);
+          const free = await room();
+          if (free < 0.5) problems.push(`${name}'s card leaves ${Math.round(free * 100)}% of the screen for the picture`);
+          if (!k) {
+            await page.locator("#walkFold").click();
+            if (await page.locator("#walkText").isVisible() || !await page.locator("#walk").isVisible()) problems.push("the walk's text does not fold away for the walk bar");
+            await page.locator("#walkFold").click();
+          }
+        }
         if (!seen.text.includes(stop.text) || !seen.text.includes(`Stop ${k + 1} of ${walk.stops.length}`)) problems.push(name + "'s card has the wrong words");
       };
       for (let k = 0; k < walk.stops.length; k++) {
-        if (k) await page.locator("#walkNext").click();
+        if (k) {
+          // The view never swings or rushes on the way: what is seen between two frames, as a speed. The move is made unseen.
+          await page.evaluate(() => {
+            const W = belmontWalk, m = W.modules.movement, fade = document.querySelector("#walkFade");
+            let was = m.position(), t = performance.now();
+            window.swing = window.rush = 0;
+            const look = now => {
+              const p = m.position(), dt = Math.max(0.016, Math.min(0.1, (now - t) / 1000));
+              // Under the faded picture a move is not seen.
+              if (!fade.classList.contains("on") && getComputedStyle(fade).opacity < 0.05) {
+                window.swing = Math.max(window.swing, Math.abs(Math.atan2(Math.sin(p.yaw - was.yaw), Math.cos(p.yaw - was.yaw))) * 180 / Math.PI / dt);
+                window.rush = Math.max(window.rush, Math.hypot(p.x - was.x, p.y - was.y) / dt);
+              }
+              [was, t] = [p, now];
+              window.looking = requestAnimationFrame(look);
+            };
+            requestAnimationFrame(look);
+          });
+          await page.locator("#walkNext").click();
+        }
         await there(k);
+        if (k) {
+          const [swing, rush] = await page.evaluate(() => (cancelAnimationFrame(window.looking), [window.swing, window.rush]));
+          if (swing > 1 || rush > 1) problems.push(`the way to stop ${k + 1} swings ${Math.round(swing)} degrees or moves ${Math.round(rush)} ft a second`);
+        }
         await page.screenshot({path: join(options.out, `walk-${walk.key}-${k + 1}-${options.size}.jpg`), type: "jpeg", quality: 70});
       }
       // Back goes a stop back, by keyboard too, and the close button and Escape end the walk.

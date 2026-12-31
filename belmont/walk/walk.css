@@ -552,6 +552,12 @@ body[data-riding] #nav,body[data-riding] #junction,body[data-riding] #placeBar{d
 .walkSteps button:disabled{opacity:.4;cursor:default;background:none}
 body:has(#years:not([hidden])) #walkCard{display:none}
 @media (max-width:1050px){#walkCard{right:10px;width:290px}}
+#walkFold{display:none}
+#walkMore>summary{display:none}
+#walkFade{position:fixed;inset:0;z-index:2;display:grid;place-items:center;padding:20px;background:var(--paper);text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s ease,visibility 0s .45s}
+#walkFade.on{opacity:1;visibility:visible;transition:opacity .45s ease}
+#walkFade p{display:grid;gap:4px;margin:0;font-size:15px}
+#walkFade b{font:normal 26px/1.15 Georgia,serif}
 @media (max-width:790px){
   #walkCard{left:8px;right:8px;width:auto;bottom:calc(var(--foot,24px) + 68px);max-height:min(272px,calc(100dvh - var(--head,150px) - var(--foot,24px) - 182px))}
   #walkBody h2{font-size:18px}
@@ -560,6 +566,23 @@ body:has(#years:not([hidden])) #walkCard{display:none}
   body[data-walk] #map,body[data-walk] #junction,body[data-walk] #liveChip,body[data-walk] #geoKey{display:none}
   body[data-walk] #trains{bottom:calc(var(--foot,24px) + 74px + var(--walk-h,0px))}
   body:has(#info:not([hidden])) #walkCard,body:has(#display[open]) #walkCard,body:has(#views[open]) #walkCard{display:none}
+}
+@media (max-width:790px) and (orientation:portrait){
+  /* A phone held upright: the picture keeps most of the screen. The rows of buttons go until the walk ends, and the
+     card takes the walk bar's place until its text is folded away. */
+  body[data-walk] #toolbar,body[data-walk] #placeBar{display:none}
+  body[data-walk]:not(.walkFolded):not(:has(#info:not([hidden]))):not(:has(#views[open])) #nav{display:none}
+  body[data-walk]:not(.walkTrains) #trains{display:none}
+  body[data-walk] #trains{bottom:calc(var(--foot,24px) + 14px + var(--walk-h,0px))}
+  body[data-walk].walkFolded #trains{bottom:calc(var(--foot,24px) + 74px + var(--walk-h,0px))}
+  #walkCard{bottom:calc(var(--foot,24px) + 8px);max-height:min(300px,50dvh);padding-bottom:8px}
+  .walkFolded #walkCard{bottom:calc(var(--foot,24px) + 68px)}
+  .walkTop>p{flex:1;min-width:0}
+  #walkName,#walkDot{display:none}
+  #walkFold{display:block;flex:none;min-height:40px;margin:-4px 0;padding:0 8px;font-size:12px;font-weight:600;color:var(--pine)}
+  #walkMore>summary{display:inline-block;padding:7px 0 5px;font-size:12px;font-weight:600;color:var(--pine);cursor:pointer}
+  .walkFolded #walkBody>:not(h2){display:none}
+  .walkSteps{margin-top:4px}
 }
 @media (orientation:landscape) and (max-height:530px){
   /* A short screen: the card takes the right side, below the buttons, and the two bars make room at the left. */
