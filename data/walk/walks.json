@@ -394,29 +394,6 @@
      "drawn": "shopfronts, windows and paint"
     },
     {
-     "title": "A church now lived in",
-     "text": "The State’s inventory records this as the Waverley Congregational Church of 1870, and names the architect Hammatt Billings. The assessors’ 2024 records list condominium homes here.",
-     "at": [
-      -2690,
-      -2712
-     ],
-     "look": [
-      -2659,
-      -2627
-     ],
-     "sources": [
-      {
-       "name": "Massachusetts Historical Commission inventory, BLM.73",
-       "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
-      },
-      {
-       "name": "Town of Belmont assessors, through MassGIS, 2024",
-       "url": "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
-      }
-     ],
-     "drawn": "windows, doors and paint"
-    },
-    {
      "title": "A school of 1873",
      "text": "This began in 1873 as a grammar school. It later served as other things too, a library and a fire house among them. The assessors’ 2024 records list condominium homes here.",
      "at": [
