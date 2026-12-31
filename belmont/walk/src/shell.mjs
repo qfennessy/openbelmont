@@ -5,6 +5,7 @@
 import {eaves, topAt} from "./roofs.mjs";
 import {drawLibrary} from "./library.mjs";
 import {drawTownHall, FRONT} from "./townhall.mjs";
+import {drawTurret} from "./turrets.mjs";
 import {drawOldStation} from "./stations.mjs";
 import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
 
@@ -367,8 +368,15 @@ export function shellMeshes(THREE, plans, mats, name = "") {
           }
         });
         let attic = null;
-        if (shop) shopRow(p, w, wi, zBody, footing);
-        else {
+        if (shop) {
+          shopRow(p, w, wi, zBody, footing);
+          // The gable over a shop, under a measured roof: without it the walker looks in under the roof.
+          if (w.tops) {
+            cur.col = paint;
+            wallOver(w, () => w.low, L);
+            if (wood && w.low >= zBody - 0.5) attic = atticWindows(w, L, w.low);
+          }
+        } else {
           if (big) {
             // A base storey in a lighter stone under a tall block.
             cur.col = q.set("#d6cdbd");
@@ -418,6 +426,10 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         }
       }
     });
+    if (p.turret) {
+      drawTurret(p.turret, pen);
+      [cur.cx, cur.cy] = site;
+    }
     if (p.townHall) {
       cur.base -= 4; // the shade at the foot of a wall: the tower stands lower down the slope
       drawTownHall(p.surface, pen);
