@@ -40,6 +40,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 - 8,583 buildings have the real shape of their roof, measured in the same survey: 8,384 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style. Small dormers and chimneys are often missing.
 - Pavement, sidewalks and crosswalks are the Town's own outlines of 2021. The Town states no terms for them. Curb height, lane paint and the bars of a crosswalk are drawn. Outside the outlines, streets come from OpenStreetMap, at the State's width where it gives one and else at a usual width. Driveways are mostly missing.
 - Zoning comes from the Town's map, by parcel. The words about what is allowed are our short version of the Zoning By-Law, without its exceptions. The Town's layer also holds owners and prices, and those fields are never asked for.
+- Historic districts and the demolition delay list come from the Town's own map and list, matched to buildings by outline and address. A listed place that fails either test is left out: 8 of 182 are, including 3 the list marks as removed.
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
 - Owner names, sale prices and values are never read from the assessor's file.
 
@@ -56,7 +57,7 @@ venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks 
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
 venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
-venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map and zoning for the cards
+venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map, zoning and the Town's historic districts and list for the cards
 venv/bin/python build/views.py                # where each place's visitor stands
 ```
 

@@ -19,7 +19,7 @@ export const ITEMS = [
   ["recorded", "The State’s width for {WIDTHS} stretches of street, used outside those outlines"],
   ["recorded", "The place, kind and size of {TOWN_TREES} public trees"],
   ["recorded", "{SIGNS} business names from OpenStreetMap, for shop signs"],
-  ["recorded", "What is on file for a parcel: its address, use, year built and zoning, and more"],
+  ["recorded", "What is on file for a parcel: its address, use, year built, zoning, historic district and more"],
   ["recorded", "Parks, water, bus routes, rail lines and the shape of the ground"],
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
   ["estimated", "In Illustrated, a height from the assessor’s number of storeys, where none is on record"],
