@@ -189,6 +189,7 @@ export function createTime(ctx) {
     range.max = last;
     $("#ageKey").innerHTML = KEY;
     $("#yearsButton").addEventListener("click", () => open(!on));
+    $("#yearOld").addEventListener("click", () => ctx.get("ui").cityMap().openOld());
     $("#yearsClose").addEventListener("click", () => {
       open(false);
       $("#yearsButton").focus({preventScroll: true});

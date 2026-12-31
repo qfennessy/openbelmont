@@ -1,12 +1,17 @@
 // The city map: the whole city, north up, over the walk. Drag and zoom it, tap a street or a named place,
 // then Go here. Everything on it is a record: City and OpenStreetMap parks, water, buildings and rail, the
 // mapped streets, the city line and the named places. The building outlines load the first time it opens
-// (data/walk/outlines.json, written by bundle.mjs from the walk tiles).
+// (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The insurance map of 1922 (oldmap.mjs)
+// can lie over it, left of a line that drags, with today's streets drawn across it.
 //
-// Interface: createCityMap(ctx, {find, go}) -> {open(), isOpen(), pickAt(clientX, clientY), view()}
+// Interface: createCityMap(ctx, {find, go}) -> {open(), openOld(), isOpen(), pickAt(clientX, clientY), view(), old()}
 //   find(text) -> Promise<[{kind, name, x, y}]> (search.mjs); go(item) moves the walker, item.kind as there.
+import {createOldMap} from "./oldmap.mjs";
+
 const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
+const WAVERLEY = [-1600, -2600]; // feet: the middle of the old sheets near Waverley Square
+const TODAY = "#7b2cbf"; // today's streets over the old map
 const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 const FINGER = 22; // px round a tap in which a named place, or a named street, wins over a nearer unnamed one
 const REACH_FT = 400; // a tap farther than this (and than a finger) from any street goes nowhere
@@ -60,6 +65,14 @@ export function createCityMap(ctx, {find, go}) {
   let k = 0, cx = 0, cy = 0, fit = 0; // px per foot, and the feet at the middle of the window
   let W = 0, H = 0, dpr = 1, drawn = null, timer = 0, queued = false;
   let layers = null, layersFor = null, outlines = null, shapes = [], shapesFor = -1, asked = false, chosen = null, aiming = false;
+
+  // The old map has its own drawing, so the line between the years moves without drawing either map again.
+  const oldSheet = document.createElement("canvas"), oo = oldSheet.getContext("2d"), split = $("#citySplit"), GRIP = 24; // px, half the line's handle
+  const old = createOldMap(() => {
+    if (!box.open || !drawn) return;
+    paintOld();
+    queue();
+  });
 
   const paths = () => (ctx.data.streets && ctx.data.streets.paths) || [];
   const toScreen = (x, y) => [W / 2 + (x - cx) * k, H / 2 - (y - cy) * k];
@@ -157,7 +170,44 @@ export function createCityMap(ctx, {find, go}) {
     o.setLineDash([]);
     o.restore();
     labels(w, h);
+    paintOld();
   }
+
+  function paintOld() {
+    if (!old.on()) return;
+    const {w, h, k, cx, cy} = drawn, px = 1 / k;
+    oldSheet.width = sheet.width;
+    oldSheet.height = sheet.height;
+    // Where 1922 has no sheet, today's map shows through, paler.
+    oo.drawImage(sheet, 0, 0);
+    oo.fillStyle = "#f7f4e8b8";
+    oo.fillRect(0, 0, oldSheet.width, oldSheet.height);
+    old.paint(oo, {cx, cy, k, w, h, dpr});
+    oo.save();
+    oo.setTransform(dpr, 0, 0, dpr, 0, 0);
+    oo.translate(w / 2 - cx * k, h / 2 + cy * k);
+    oo.scale(k, -k);
+    oo.lineCap = oo.lineJoin = "round";
+    const areas = new Path2D();
+    for (const {ring} of old.sheets()) {
+      for (let i = 0; i < ring.length; i += 2) areas[i ? "lineTo" : "moveTo"](ring[i], ring[i + 1]);
+      areas.closePath();
+    }
+    // Where the sheets are, seen even from far off.
+    oo.strokeStyle = "#263752";
+    oo.lineWidth = 1.6 * px;
+    oo.setLineDash([7 * px, 5 * px]);
+    oo.stroke(areas);
+    oo.setLineDash([]);
+    oo.clip(areas); // today's streets matter only where there is an old street to set them against
+    // Today's streets as a thin line down each: a new street has no street of 1922 under it, and a moved one lies off it.
+    oo.strokeStyle = TODAY;
+    oo.lineWidth = 1.7 * px;
+    oo.stroke(layers.streets);
+    oo.stroke(layers.major);
+    oo.restore();
+  }
+  const lineAt = () => GRIP + (W - 2 * GRIP) * split.value / 100;
 
   // Names: the places first, then streets along their lines where there is room.
   function labels(w, h) {
@@ -232,7 +282,33 @@ export function createCityMap(ctx, {find, go}) {
     g.fillStyle = "#f7f4e8";
     g.fillRect(0, 0, W, H);
     const s = k / drawn.k, w = drawn.w * s, h = drawn.h * s;
-    g.drawImage(sheet, W / 2 + (drawn.cx - cx) * k - w / 2, H / 2 - (drawn.cy - cy) * k - h / 2, w, h);
+    const at = [W / 2 + (drawn.cx - cx) * k - w / 2, H / 2 - (drawn.cy - cy) * k - h / 2, w, h];
+    g.drawImage(sheet, ...at);
+    if (old.on() && oldSheet.width) {
+      const line = lineAt();
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, line, H);
+      g.clip();
+      g.drawImage(oldSheet, ...at);
+      g.restore();
+      g.fillStyle = "#fff";
+      g.fillRect(line - 2.5, 0, 5, H);
+      g.fillStyle = "#263752";
+      g.fillRect(line - 1, 0, 2, H);
+      g.font = "700 14px " + FONT;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      const y = H * 0.62 + GRIP + 18; // under the handle (walk.css)
+      for (const [text, side] of [["1922", -1], ["Today", 1]]) {
+        const tw = g.measureText(text).width + 16, x = side < 0 ? line - 6 - tw : line + 6;
+        if (x < 2 || x + tw > W - 2) continue;
+        g.fillStyle = "#263752";
+        g.fillRect(x, y - 13, tw, 26);
+        g.fillStyle = "#fff";
+        g.fillText(text, x + 8, y + 1);
+      }
+    }
     const dot = (x, y, r, fill) => {
       g.beginPath();
       g.arc(x, y, r, 0, 2 * Math.PI);
@@ -437,6 +513,32 @@ export function createCityMap(ctx, {find, go}) {
   $("#cityClose").addEventListener("click", () => box.close());
   goButton.addEventListener("click", leave);
 
+  // ---------- the map of 1922 ----------
+
+  const oldButton = $("#cityOld");
+  let openings = 0; // a wait begun in one opening of the map must not move the next
+  function saySplit() {
+    split.setAttribute("aria-valuetext", `1922 on ${split.value} percent of the map, today on the rest`);
+    queue();
+  }
+  async function showOld(on) {
+    const ready = old.set(on), opening = openings;
+    oldButton.setAttribute("aria-pressed", String(on));
+    $("#cityOldKey").hidden = split.hidden = $("#cityOldCredit").hidden = !on;
+    if (!on) return void redraw();
+    saySplit();
+    await ready;
+    if (!old.on() || opening !== openings) return;
+    // Close enough to read, over the walker if a sheet reaches there, or else near Waverley Square.
+    const me = ctx.get("movement").position();
+    [cx, cy] = old.covers(me.x, me.y) ? [me.x, me.y] : WAVERLEY;
+    k = Math.max(k, 0.35);
+    moved();
+    redraw();
+  }
+  oldButton.addEventListener("click", () => showOld(!old.on()));
+  split.addEventListener("input", saySplit);
+
   // ---------- search ----------
 
   let found = [], active = 0, ask = 0;
@@ -506,6 +608,7 @@ export function createCityMap(ctx, {find, go}) {
 
   function open() {
     if (box.open) return;
+    openings++;
     ctx.get("movement").setWalking(false);
     k = 0;
     found = [];
@@ -520,7 +623,12 @@ export function createCityMap(ctx, {find, go}) {
     measure();
     redraw();
     loadOutlines();
+    showOld(old.on()); // as it was left
     canvas.focus({preventScroll: true});
   }
-  return {open, isOpen: () => box.open, pickAt, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines})};
+  function openOld() {
+    open();
+    showOld(true);
+  }
+  return {open, openOld, isOpen: () => box.open, pickAt, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines}), old: () => ({on: old.on(), line: lineAt(), sheets: old.sheets(), covers: old.covers, paint: old.paint})};
 }
