@@ -4,33 +4,50 @@ Downloads the sheets of the Sanborn map from the Library of Congress into <raw>/
 each to the ground it draws (so blank paper never looks like empty land), and writes data/oldmap/1922/: index.json and square WebP pictures in five sizes. The Library
 says the maps are in the public domain and free to use. The map itself is not changed, retouched or relabelled.
 
-A sheet goes in only if it can be shown to be in the right place. Each street crossing on it was placed on its
-own, by sliding today's property lines (MassGIS) over the sheet's ink. The sheet was then moved, turned and sized
-to fit all crossings but one, and the one left out was measured. The gate: the middle of those errors is 10 ft or
-less, and none is over 25 ft, on 5 crossings or more. Four of the 24 map sheets pass. The rest are left out, among
-them sheets 16 and 21 (Belmont Center), so no one is shown a map that may be in the wrong place. Sheet 1 is the
-index. SHEETS holds what was found; the two sheets with names of people on homes and the two with a label about
-a laundry owner's origin are among those left out.
+A sheet goes in only if it can be shown to be in the right place: on points left out of the fit, a middle error
+of 10 feet or less and none over 25, on 5 points or more spread over the sheet. Seven of the 24 map sheets are
+in. Five pass as old_map_place.py measures them, on houses that still stand, and are placed by it
+(old_map_places.json). Sheets 3 and 8 were placed earlier, on street crossings, by a script that was not kept;
+their numbers are in BEFORE. Sheet 3 is shown only from Irving Street south, where its crossings were: at its
+north end houses lie up to 60 feet from where that placement puts them. The rest are left out, among them sheets
+16 and 21 (Belmont Center), so no one is shown a map that may be in the wrong place. Sheet 1 is the index.
+
+WAITING sheets are left out whatever their numbers, until the owner decides: two have a label about a laundry
+owner's origin, and four a private person's name on a home or private land.
 """
 import json, math, sys, time, urllib.request
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
+from shapely.geometry import MultiPoint, Polygon
 
 RAW, OUT = Path(sys.argv[1]) / "sanborn1922", Path(sys.argv[2]) / "oldmap" / "1922"
 SHEET = "https://tile.loc.gov/image-services/iiif/service:gmd:gmd376m:g3764m:g3764bm:g036901922:03690_1922-00{:02}/full/pct:50/0/default.jpg"
 SIDE, SIZES = 512, (0.5, 1, 2, 4, 8)  # pixels along a picture, and feet to a pixel in each size
-# Sheet, place, crossings, middle and largest error in feet, and the part to keep. The place (a, b, c, d) puts
-# pixel (u, v) of the picture at x = a u + b v + c, y = b u - a v + d. The ring is on a sheet drawn 1200 wide.
-SHEETS = [
-    (3, (0.29118, -0.59991, -1211.2, -556.5), 9, 8.7, 16.8, "45,45 1042,15 1190,417 1190,491 1057,543 975,566 1005,1019 923,1161 900,1369 655,1332 476,1220 372,1265 372,1414 45,1414"),
-    (5, (0.31845, 0.10634, -2197.8, -2765.9), 6, 5.8, 16.5, "0,150 890,15 1075,140 1190,300 1190,1405 940,1405 920,1340 15,1400 15,620 90,280"),
-    (8, (0.53731, -0.41082, 218.4, -894.0), 13, 6.9, 22.9, "5,240 235,20 330,170 440,140 570,20 660,40 770,250 890,650 890,1340 500,1400 5,1400"),
-    (13, (0.04319, 0.32870, 4218.2, -6507.3), 6, 2.7, 3.3, "60,95 1160,15 1190,1405 560,1405 20,1320"),
-]
+WAITING = {2, 12, 14, 16, 17, 19}
+# Placed on street crossings: place, points, middle and largest error in feet. The place (a, b, c, d) puts pixel
+# (u, v) of the picture at x = a u + b v + c, y = b u - a v + d.
+BEFORE = {3: ((0.29118, -0.59991, -1211.2, -556.5), 9, 8.7, 16.8), 8: ((0.53731, -0.41082, 218.4, -894.0), 13, 6.9, 22.9)}
+# The part of each sheet that draws its own ground, on the sheet drawn 1200 wide.
+RINGS = {
+    3: "45,560 975,560 1005,1019 923,1161 900,1369 655,1332 476,1220 372,1265 372,1414 45,1414",
+    5: "0,150 890,15 1075,140 1190,300 1190,1405 940,1405 920,1340 15,1400 15,620 90,280",
+    8: "5,240 235,20 330,170 440,140 570,20 660,40 770,250 890,650 890,1340 500,1400 5,1400",
+    9: "380,60 1010,110 1180,660 1180,690 1010,720 1010,940 1035,1170 210,1420 180,1100 240,700 370,300",
+    11: "130,300 940,30 1010,120 1060,500 1060,900 1150,1140 1170,1380 1100,1400 880,1290 190,1180 150,1100 270,800 150,400",
+    13: "60,95 1160,15 1190,1405 560,1405 20,1320",
+    18: "60,340 1190,830 1190,880 730,880 730,1340 540,1415 100,1345 140,1000 20,760",
+}
+# How far past its points a sheet placed by old_map_place.py is shown: the reach its gate asks of it, in feet.
+SPREAD = 200
+found = json.load(open(Path(__file__).parent / "old_map_places.json"))
+placed = dict(BEFORE)
+for n, r in found.items():
+    if r["passes"] and int(n) not in WAITING:
+        placed[int(n)] = (tuple(r["place"]), r["points"], r["middle"], r["worst"])
 
 RAW.mkdir(parents=True, exist_ok=True)
 sheets = []
-for number, place, n, middle, worst, ring in SHEETS:
+for number, (place, n, middle, worst) in sorted(placed.items()):
     assert n >= 5 and middle <= 10 and worst <= 25, f"sheet {number} does not pass the gate"
     f = RAW / f"s{number:02}.jpg"
     if not f.exists():
@@ -42,13 +59,18 @@ for number, place, n, middle, worst, ring in SHEETS:
         time.sleep(1)
     picture = Image.open(f).convert("RGB")
     k = picture.width / 1200
-    part = [tuple(float(v) * k for v in p.split(",")) for p in ring.split()]
-    keep = Image.new("L", picture.size)
-    ImageDraw.Draw(keep).polygon(part, fill=255)
-    picture.putalpha(keep)
     a, b, c, d = place
-    feet = [(a * u + b * v + c, b * u - a * v + d) for u, v in part]
-    sheets.append((place, picture, dict(sheet=number, crossings=n, middle=middle, worst=worst,
+    part = [tuple(float(v) * k for v in p.split(",")) for p in RINGS[number].split()]
+    ground = Polygon([(a * u + b * v + c, b * u - a * v + d) for u, v in part])
+    if number not in BEFORE:
+        ground = ground.intersection(MultiPoint(found[str(number)]["at"]).convex_hull.buffer(SPREAD, quad_segs=4)).simplify(2)
+    feet = list(getattr(ground, "geoms", [ground]))
+    feet = max(feet, key=lambda g: g.area).exterior.coords[:-1]
+    q = a * a + b * b
+    keep = Image.new("L", picture.size)
+    ImageDraw.Draw(keep).polygon([((a * (x - c) + b * (y - d)) / q, (b * (x - c) - a * (y - d)) / q) for x, y in feet], fill=255)
+    picture.putalpha(keep)
+    sheets.append((place, picture, dict(sheet=number, points=n, middle=middle, worst=worst,
                                         ring=[round(v) for p in feet for v in p])))
 
 xs = [v for _, _, s in sheets for v in s["ring"][0::2]]
