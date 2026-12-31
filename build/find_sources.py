@@ -95,7 +95,7 @@ def terms(text):
 def look(name):
     t = T[name]
     area, out = t["area"], {k: t[k] for k in ("id", "kind", "people", "miles")}
-    file = f"l3parcels/L3_SHP_M{t['id']:03d}_{name.replace(' ', '_')}.zip"
+    file = f"l3parcels/L3_SHP_M{t['id']:03d}_{name.replace(' ', '')}.zip"
     status, head, _ = ask(fetch.MASSGIS + file, "HEAD")
     out["parcels"] = head.get("Last-Modified", "")[5:16] if status == 200 else None
     status, head, _ = ask(fetch.MASSGIS + f"structures/structures_poly_{t['id']}.zip", "HEAD")
