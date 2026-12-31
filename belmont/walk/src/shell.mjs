@@ -252,7 +252,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const tint = cur.col.clone();
     shape.faces.forEach((f, n) => {
       const s = Math.hypot(f.a, f.b), flat = s < 0.1, b = get(flat ? "flat" : "roof");
-      if (flat) cur.col = q.setScalar(L.flatTint).clone();
+      if (flat) cur.col = q.setRGB(...L.flatTint).clone();
       else cur.col = tint;
       // Courses run level across the face, and up its slope.
       const ux = flat ? 1 : f.a / s, uy = flat ? 0 : f.b / s, long = Math.hypot(1, s);
@@ -530,7 +530,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     } else {
       // Flat roof: a membrane on every outline at the top of the walls.
       const fb = get("flat");
-      cur.col = q.setScalar(L.flatTint);
+      cur.col = q.setRGB(...L.flatTint);
       for (const r of p.rings) poly2(fb, r.pts, () => p.top - 0.05, P => [P[0] / 12, P[1] / 12]);
       cur.col = paint;
       // Cornice: a projecting band around the main outline for flat-roofed blocks and three-deckers; a

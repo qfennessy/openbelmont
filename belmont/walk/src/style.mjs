@@ -126,7 +126,7 @@ const ILLUSTRATED = {
   illustrations: ["sky and clouds", "sunlight and shadows", "ground color", "surface colors and textures",
     "curb lines and height", "paint line width",
     // [gauntlet buildings] fronts drawn from the assessor record
-    "roof covers, and the roof form where the laser survey shows no clear roof", "eaves, rakes and cornices", "paint colors and wall finishes",
+    "roof covers (their color is read from an aerial picture where one shows it), and the roof form where the laser survey shows no clear roof", "eaves, rakes and cornices", "paint colors and wall finishes",
     "window bays and rhythm, glass, its reflections and rooms",
     "windows in dormers and gables", "doors, side entries, stoops, porches, porticoes, lanterns, foundations and bay windows",
     "shopfronts, shop doors, window displays, awnings, sign boards and their lamps (only on a retail, mixed-use or office assessor record)",

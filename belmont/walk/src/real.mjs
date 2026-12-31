@@ -28,6 +28,7 @@ export const ITEMS = [
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
   ["estimated", "In Illustrated, a height from the assessor’s number of stories, where none is on record"],
   ["estimated", "{CROWNS} tree crowns, read from satellite pictures", "tree crowns"],
+  ["estimated", "{ROOF_COLORS} roof colors, read from the State’s aerial pictures of spring 2025", "roof colors"],
   ["estimated", "The width of a street with no outline and no State width: a usual one for its kind", "some street widths"],
   ["estimated", "{EYE} street islands, read by eye from aerial pictures"],
   ["estimated", "The time of a train that does not stop in town, worked out from the stations on each side"],
@@ -89,6 +90,7 @@ export function cardParts(rec, illustrated) {
   }
   if (rec.signs?.length && illustrated) recorded.push(rec.signs.length > 1 ? "shop names" : "shop name");
   if (illustrated) {
+    if (stands && rec.roofColor) estimated.push("roof color");
     if (s.special === "library") drawn.push("brick", "stone", "colors");
     else if (stands) {
       if (rec.drawnAs) drawn.push("garage shape");

@@ -1,6 +1,6 @@
 # Open Belmont
 
-Created: 2026-12-29. Last edited: 2026-12-30.
+Created: 2026-12-29. Last edited: 2026-12-31.
 
 A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search an address, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
 
@@ -39,6 +39,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 - Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing, except the new Belmont Public Library, which opened in January 2026.
 - 8,870 of the 9,740 buildings have a height measured in the USGS laser survey of 2021. Another 164 have an Overture Maps or OpenStreetMap figure, often an estimate, and 705 have none. The library's come from the drawings filed with the Town. A card says "estimated" beside an Overture figure.
 - 8,583 buildings have the real shape of their roof, measured in the same survey: 8,384 with sloping or stepped faces and 199 flat. 31 large buildings have flat roof levels. The other roofs are drawn from the assessor's style. Small dormers and chimneys are often missing.
+- 8,728 roofs have the color that the State's aerial pictures of spring 2025 show. It is an estimate, because sun and haze change a color. The other roofs take a made-up one.
 - Pavement, sidewalks and crosswalks are the Town's own outlines of 2021. The Town states no terms for them. Curb height, lane paint and the bars of a crosswalk are drawn. Outside the outlines, streets come from OpenStreetMap, at the State's width where it gives one and else at a usual width. Driveways are mostly missing.
 - Zoning comes from the Town's map, by parcel. The words about what is allowed are our short version of the Zoning By-Law, without its exceptions. The Town's layer also holds owners and prices, and those fields are never asked for.
 - Historic districts and the demolition delay list come from the Town's own map and list, matched to buildings by outline and address. A listed place that fails either test is left out: 8 of 182 are, including 3 the list marks as removed.
@@ -75,6 +76,7 @@ venv/bin/python build/islands.py data        # islands down the middle of a stre
 venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks and crosswalks. Run islands.py again before a second run
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
 venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
+venv/bin/python build/roof_colors.py raw data # the color of each roof, from aerial pictures: about 1 minute, and 5 more the first time, with a large download
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
 venv/bin/python build/rail_bed.py raw data    # the railway's own bed and banks between those places. Run after bridges.py
 venv/bin/python build/stations.py raw data    # platforms, stairs, ramps and benches of the two stations. Run after bridges.py

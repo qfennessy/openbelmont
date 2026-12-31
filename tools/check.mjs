@@ -765,6 +765,12 @@ for (const place of places.filter(p => p !== "walks")) {
       });
       if (!guessed) problems.push("found no building with an Overture height to check");
       else if (!/ ft estimated/.test(guessed.height) || !/Estimated: [^.]*height/.test(guessed.line) || /Recorded: [^.]*height/.test(guessed.line)) problems.push("a card with an Overture height does not say estimated: " + JSON.stringify(guessed));
+      // A roof with a color read from the aerial pictures says so, as an estimate, and only where the roof is drawn in it.
+      const roof = await page.evaluate(() => {
+        const {modules} = belmontWalk, at = modules.movement.position(), rec = modules.buildings.near(at.x, at.y, 1500).find(r => r.roofColor);
+        return rec ? (modules.ui.card(rec), document.querySelector("#info").innerText) : "";
+      });
+      if (options.mode === "geometry" ? roof : !/Roof color[^]*aerial picture/i.test(roof) || !/Estimated: [^.]*roof color/.test(roof)) problems.push("a roof's color is not on its card: " + roof.slice(0, 200));
       // The panel: opens from the keyboard, keeps the keys from the walker, fits the screen, and switches the drawing.
       const panel = () => page.evaluate(() => (d => ({open: d.open, fits: d.getBoundingClientRect().right <= innerWidth && d.scrollWidth <= d.clientWidth, text: d.innerText}))(document.querySelector("#whatIsReal")));
       const open = async () => {

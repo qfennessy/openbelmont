@@ -23,7 +23,7 @@ import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
 import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
-import {styleNote} from "./styles.mjs";
+import {roofPaint, styleNote} from "./styles.mjs";
 import {LIBRARY} from "./library.mjs";
 import {FRONT, TOWN_HALL} from "./townhall.mjs";
 import {TURRETS} from "./turrets.mjs";
@@ -38,6 +38,8 @@ const FRONTS = "data/walk/fronts.json";
 const SIGNS = "data/walk/signs.json";
 // The styles in the State's historic inventory, by building (bundle.mjs makes it from card-facts.json).
 const LISTED = "data/walk/listed.json";
+// The color of each roof in the State's aerial pictures of 2025 (build/roof_colors.py).
+const ROOF_COLORS = "data/walk/roof-colors.json";
 
 export function createBuildings(ctx) {
   const {THREE, data} = ctx;
@@ -66,7 +68,7 @@ export function createBuildings(ctx) {
   const byTile = new Map(), plansByTile = new Map();
   const shopRows = new Set(); // buildings with a shopfront or roll-up doors: no shrubs in front of them (green.mjs)
   let fronts = null, index = null;
-  let signs = [];
+  let signs = [], roofColors = null;
   const gunzip = async res => {
     if (!res.ok) throw new Error(res.url + " " + res.status);
     return res.json();
@@ -76,6 +78,8 @@ export function createBuildings(ctx) {
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
+    fetch(ROOF_COLORS).then(gunzip).then(doc => (roofColors = roofPaint(doc)))
+      .catch(err => console.warn("Roof colors not loaded; roofs take a made-up one.", err)),
   ]);
 
   // ---------- relief near the walker ----------
@@ -233,6 +237,9 @@ export function createBuildings(ctx) {
           rest.push(b);
           continue;
         }
+        // The color seen from the air, except where the roof is drawn by hand after a photograph.
+        const seen = p.look.landmark || p.look.given || b[1] === LIBRARY ? null : roofColors?.get(b[0]);
+        if (seen) Object.assign(p.look, seen.look);
         if (b[1] === LIBRARY && b.whole) p.library = b.part;
         p.front = frontWall(p, index);
         centerFront(p);
@@ -258,10 +265,10 @@ export function createBuildings(ctx) {
         const info = p.info;
         p.record = {row: b[0], struct: b[1], imageryDate: b[2], imagery: b[3], type: b[4], ...box,
           bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.whole, address: info && info.address || "",
-          ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-story garage or shed" : "",
+          ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", roofColor: seen?.color || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-story garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
-          illustration: `${data.roofs.has(b[0]) || b.whole ? "Roof cover" : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colors" : "wall finish"}, paint, windows, doors` +
+          illustration: `${data.roofs.has(b[0]) || b.whole ? (seen ? "Roof texture" : "Roof cover") : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colors" : "wall finish"}, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are drawn, not recorded."};
         if (p.library !== undefined) p.record.illustration = "Walls, windows, porch and overhangs stand where the drawings filed with the Planning Board in 2023 show them. " +
           "Colors, stone and brick follow photographs of the finished building. All are drawn.";

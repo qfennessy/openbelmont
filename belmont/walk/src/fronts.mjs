@@ -196,7 +196,7 @@ export function lookOf(row, cls, info, area = 0) {
     trim: trimFor(wall, seed),
     accent: ACCENT[(seed >>> 3) % ACCENT.length],
     roofTint: cover ? cover[1][(seed >>> 6) % cover[1].length] : ROOFS[(seed >>> 6) % ROOFS.length],
-    flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025,
+    flatTint: Array(3).fill(0.62 + ((seed >>> 20) % 10) * 0.025),
   };
 }
 
@@ -213,7 +213,7 @@ function homeOf(seed, cls, info, area) {
   // A garage is wood, or brick beside a brick house, and has no shutters.
   return {...home, seed, styleFrom: found.from, style: home.period, bayStyle: home.period, kind: wood ? "wood" : home.finish,
     shape: found.key === "modern" ? "modern" : home.shutters && cls !== "outbuilding" ? "shuttered" : home.group === "pair" ? "paired" : "single",
-    shutters: home.shutters && cls !== "outbuilding", stone: home.finish === "brick" ? "#9a5546" : home.trim, flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025};
+    shutters: home.shutters && cls !== "outbuilding", stone: home.finish === "brick" ? "#9a5546" : home.trim, flatTint: Array(3).fill(0.62 + ((seed >>> 20) % 10) * 0.025)};
 }
 
 /** A shop, office, school, church or block of flats: Belmont's red brick with light stone (styles.mjs). */
@@ -224,7 +224,7 @@ function publicLook(seed, cls, info) {
     wall: finish === "brick" ? BRICK_TINTS[(seed >>> 4) % BRICK_TINTS.length] : finish === "stone" ? "#e6e0d6" : masonry ? "#dfe0e4" : STUCCO[(seed >>> 4) % STUCCO.length],
     kind: finish === "stone" ? "stone" : masonry ? "brick" : "stucco", shape: modern ? "modern" : "single", group: "one", panes: [[3, 2], [3, 2]], shutters: false,
     trim: modern ? "#dcd8cf" : "#f3efe4", stone: STONE_TRIM[(seed >>> 6) % STONE_TRIM.length], accent: modern ? "#3b4044" : ACCENT[(seed >>> 3) % 4], door: ACCENT[(seed >>> 3) % ACCENT.length],
-    roofTint: SLATES[(seed >>> 6) % SLATES.length], flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025};
+    roofTint: SLATES[(seed >>> 6) % SLATES.length], flatTint: Array(3).fill(0.62 + ((seed >>> 20) % 10) * 0.025)};
 }
 
 /** Roof form and pitch (rise over half span), from the class and assessor style. Illustration. */
