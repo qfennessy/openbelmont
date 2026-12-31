@@ -132,6 +132,9 @@ export function createWalks(ctx) {
     glide.mine = [q.x, q.y, q.yaw];
   }
 
+  // The train button stands above the card on a phone (walk.css). Set as the words change too: the observer
+  // waits for a frame, and on a busy computer the button would lie on the card until then.
+  const lift = () => document.body.style.setProperty("--walk-h", card.offsetHeight + "px");
   function show() {
     const stop = on.stops[at], last = at === on.stops.length - 1;
     $("#walkName").textContent = on.title;
@@ -148,6 +151,7 @@ export function createWalks(ctx) {
     $("#walkBack").disabled = !at;
     $("#walkNext").textContent = last ? "Finish" : "Next";
     $("#walkBody").scrollTop = 0;
+    lift();
   }
   function step(d) {
     if (!on) return;
@@ -185,8 +189,7 @@ export function createWalks(ctx) {
       `<div id="walkBody" aria-live="polite"><h2 id="walkTitle"></h2><p id="walkText"></p><button id="walkMap" type="button">See the 1922 map</button><p id="walkDrawn" class="small"></p><p id="walkSource" class="small"></p></div>` +
       `<div class="walkSteps"><button id="walkBack" type="button">Back</button><button id="walkNext" type="button" class="pine">Next</button></div>`;
     document.body.append(card);
-    // The train button stands above the card on a phone (walk.css).
-    new ResizeObserver(() => document.body.style.setProperty("--walk-h", card.offsetHeight + "px")).observe(card);
+    new ResizeObserver(lift).observe(card);
     $("#walkClose").addEventListener("click", close);
     $("#walkBack").addEventListener("click", () => step(-1));
     $("#walkNext").addEventListener("click", () => step(1));
