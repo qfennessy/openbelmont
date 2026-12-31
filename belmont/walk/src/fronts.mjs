@@ -13,7 +13,7 @@
 
 import {cutTop, roofFaces, stepsIn, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
-import {BRICK_TINTS, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
+import {BRICK_TINTS, GIVEN, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
 
 export const STOREY_FT = 10.5;
 export const BAY_FT = 8.1;
@@ -207,6 +207,8 @@ function homeOf(seed, cls, info, area) {
   const own = !info || info.main || cls !== "outbuilding", row = own ? seed : hash(info.house);
   const found = familyOf(info, (own ? info?.listed : info.houseListed)?.style) || {key: "colonial", from: "", word: ""};
   const home = homeLook(row, found.key, {year: info?.year, big: area > 1900, word: found.word, garage: cls === "outbuilding"});
+  const given = GIVEN[info?.address];
+  if (given) Object.assign(home, given, {shutters: true, given: true});
   const wood = home.finish === "boards" || home.finish === "shingle";
   // A garage is wood, or brick beside a brick house, and has no shutters.
   return {...home, seed, styleFrom: found.from, style: home.period, bayStyle: home.period, kind: wood ? "wood" : home.finish,
