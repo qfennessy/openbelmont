@@ -1,5 +1,6 @@
 // Browser check: node tools/check.mjs [place ...] [--size 390x844] [--mode geometry] [--out shots]
 // Checks the landing page: it must not load the walk's code or data, scroll sideways or break old walk links.
+// Checks that nothing scrolls sideways or lies off the screen at 320 wide.
 // Checks the place pages and the files for search engines and agents.
 // Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
 // fails on a page error, a missing file, or a request to another site.
@@ -68,6 +69,21 @@ async function oldMap(page, problems) {
   await page.locator("#cityClose").click();
   page.off("request", note);
 }
+// The narrowest phones: nothing scrolls sideways at 320 wide, and nothing to press lies off the screen.
+async function narrow(page, problems, what) {
+  const size = page.viewportSize();
+  await page.setViewportSize({width: 320, height: 640});
+  await page.waitForTimeout(300);
+  const wide = await page.evaluate(() => {
+    const out = [...document.querySelectorAll("a, button, input, select, summary")].filter(e => {
+      const r = e.getBoundingClientRect();
+      return e.checkVisibility({visibilityProperty: true}) && !e.closest(".scroll, .skip") && r.width && (r.right > innerWidth + 0.5 || r.left < -0.5);
+    }).map(e => e.id || e.textContent.trim());
+    return document.documentElement.scrollWidth > innerWidth ? "scrolls sideways" : out.length ? "off the screen: " + out.join(", ") : "";
+  });
+  if (wide) problems.push(`${what} at 320 wide ${wide}`);
+  await page.setViewportSize(size);
+}
 async function report(name, page, problems) {
   failed += problems.length;
   console.log(problems.length ? "FAIL" : "ok  ", name, [...new Set(problems)].join("; "));
@@ -87,6 +103,7 @@ async function report(name, page, problems) {
   if (real.join() !== "Recorded,Estimated,Drawn,Missing" || /\{|undefined|NaN/.test(await page.locator("#real ~ .split").innerText())) problems.push("the landing page's lists of what is real are wrong");
   await page.evaluate(() => scrollTo({top: 0, behavior: "instant"}));
   await page.screenshot({path: join(options.out, `landing-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
+  await narrow(page, problems, "the landing page");
   // The walk is not needed to check where a link goes, so it is not loaded.
   await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
   const keys = await page.evaluate(() => [...document.querySelectorAll(".places a:not(.about)")].map(a => a.hash));
@@ -125,6 +142,7 @@ async function report(name, page, problems) {
     await page.goto(origin + path);
     if (!/Buildings drawn/.test(await page.locator("main").innerText())) problems.push(path + " has no facts");
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push(path + " scrolls sideways");
+    await narrow(page, problems, path);
   }
   await page.goto(origin + "/places/belmont-center/");
   await page.screenshot({path: join(options.out, `place-page-${options.size}.jpg`), type: "jpeg", quality: 80, fullPage: true});
@@ -614,6 +632,7 @@ for (const place of places) {
         if (again !== drawn) problems.push(`${again} pieces of near detail came back of ${drawn}`);
       }
     }
+    await narrow(page, problems, "the walk");
   } catch (e) {
     problems.push(e.message.split("\n")[0]);
   }

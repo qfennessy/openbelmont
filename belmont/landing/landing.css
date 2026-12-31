@@ -24,7 +24,7 @@ main>.wrap{padding-top:clamp(56px,8vw,96px)}
 
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 24px;padding:12px clamp(20px,4vw,48px)}
 .brand{display:inline-flex;align-items:center;gap:11px;font-weight:800;font-size:1.12rem;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
-.top nav{display:flex;margin-right:-12px}
+.top nav{display:flex;flex-wrap:wrap;margin-right:-12px}
 .top nav a{padding:10px 12px;font-weight:600;color:var(--ink);text-decoration:none}
 .top nav a:hover{text-decoration:underline}
 

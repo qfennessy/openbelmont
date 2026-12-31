@@ -24,7 +24,7 @@ button:active{transform:translateY(1px)}
 /* header: search, places, drawing toggle, display */
 .bar{position:fixed;left:20px;right:20px;top:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;z-index:6}
 .bar>*{pointer-events:auto}
-#searchbox{width:min(380px,36vw);min-width:170px;position:relative}
+#searchbox{width:min(380px,36vw);min-width:170px;position:relative;z-index:3}
 #searchbox .back{border-right:1px solid var(--edge);border-radius:9px 0 0 9px;padding:10px;color:var(--pine)}
 #search{min-width:0;flex:1;padding:10px 6px 10px 10px;border:0;background:none;font-size:15px;font-weight:650;outline:none}
 #search{text-overflow:ellipsis}
@@ -379,6 +379,10 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #nav #bike svg{display:none}
   #nav #faster{min-width:70px;font-size:12px;padding-inline:4px}
   #style button{padding-inline:6px}
+}
+/* A short, narrow phone has no room above the years panel: the round map, Turn and the next train wait until it closes. */
+@media (max-width:790px) and (max-height:720px){
+  body:has(#years:not([hidden])) :is(#map,#junction,#trains){display:none}
 }
 @media (max-height:530px){
   #info{max-height:calc(100dvh - 130px)}
