@@ -402,6 +402,28 @@ async function trainChecks(page, problems) {
   await clock(null);
 }
 
+// Square feet of lawn drawn over the open part of a railway cutting, 5 ft and more inside its edges and clear of its bridges.
+const lawnOverCut = () => {
+  const {scene, ctx} = belmontWalk, m = scene.getObjectByName("Lawns and parks");
+  if (!m) return 0;
+  const at = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : at.count, v = new ctx.THREE.Vector3();
+  const under = (x, y, {sides: [[a, b], [c, d]]}) => {
+    const s = (p, q) => ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return s(a, b) * s(c, d) < 0 || Math.min(Math.abs(s(a, b)), Math.abs(s(c, d))) < 5;
+  };
+  let area = 0;
+  for (let i = 0; i < n; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => (v.fromBufferAttribute(at, ix ? ix.getX(i + k) : i + k), m.localToWorld(v), [v.x, -v.z]));
+    const x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3;
+    const open = ctx.data.cuts.some(cut => !cut.over.some(o => under(x, y, o)) && cut.rows.some(([X, Y, nx, ny, , l, r], k, rows) => {
+      if (!k || k === rows.length - 1) return false;
+      const off = (x - X) * nx + (y - Y) * ny, near = rows.slice(Math.max(0, k - 1), k + 2); // the narrower of its neighbours
+      return Math.abs((x - X) * ny - (y - Y) * nx) < 5 && off < Math.min(...near.map(q => q[5])) - 5 && off > 5 - Math.min(...near.map(q => q[6]));
+    }));
+    if (open) area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+  }
+  return area;
+};
 // The station's platforms are drawn, with the old station at Belmont Center, and nothing of either stands in a train's
 // way: within 5.5 ft of the middle of either track, at any height.
 async function stationChecks(page, problems, name, illustrated) {
@@ -435,6 +457,8 @@ async function stationChecks(page, problems, name, illustrated) {
   if (!seen.platforms) problems.push("the platforms of " + name + " station are not drawn");
   if (seen.nearest < 5.5) problems.push(`something of ${name} station stands ${seen.nearest.toFixed(1)} ft from the middle of the track`);
   if (name === "Belmont" && illustrated && !seen.old) problems.push("the old Belmont Center station is not drawn by hand");
+  const lawn = illustrated ? await page.evaluate(lawnOverCut) : 0;
+  if (lawn > 60) problems.push(`${Math.round(lawn)} square feet of lawn hang over the railway cutting`);
 }
 
 for (const place of places) {

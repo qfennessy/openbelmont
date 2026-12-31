@@ -64,18 +64,22 @@ function cutBed(cut, x, y) {
   return best[0] < 22 ? best[1] : null; // a track may run 17 ft off the line the cutting was measured on
 }
 
+const AROUND = [0, 1, 2, 3, 4, 5].map(k => [8 * Math.cos(k * Math.PI / 3), 8 * Math.sin(k * Math.PI / 3)]); // ft
 const FLUSH = 1.27, RAMP = 60; // ft the track sinks at a level crossing so its rails meet the road, and the run-up on each side
 
 /** Height of the railway's bed: the drawn ground, the measured line on a bridge or in a cutting, or sunk to the road at a level crossing. */
 export const railBed = (data, ground) => (x, y) => {
   const z = ground(x, y), b = bridgeAt(data.bridges, x, y);
   if (b) return Math.max(z, lerp(b.line, x) - UNDER);
+  const cut = cutAt(data.cuts, x, y), bed = cut && cutBed(cut, x, y);
+  if (bed != null) return bed;
+  // A bed is flat from side to side, so on sloping ground it lies as high as the ground on its upper side.
+  const flat = AROUND.reduce((m, [dx, dy]) => Math.max(m, ground(x + dx, y + dy)), z);
   for (const c of data.levelCrossings) {
     const far = Math.hypot(x - c.at[0], y - c.at[1]) - c.half;
-    if (far < RAMP) return z - FLUSH * Math.min(1, 1 - far / RAMP);
+    if (far < RAMP) return z - FLUSH + (flat - z + FLUSH) * Math.max(0, far / RAMP);
   }
-  const cut = cutAt(data.cuts, x, y), bed = cut && cutBed(cut, x, y);
-  return bed == null || bed === undefined ? z : bed;
+  return flat;
 };
 
 /** Underside of the arch above the road, in feet, at a share u (-1 to 1) of the half span. */
@@ -271,10 +275,25 @@ export function cutMeshes(THREE, cut, section, i, j, ground) {
     q = pad(q);
     for (let m = 1; m < p.length; m++) {
       const [c, d, e, f] = [p[m - 1], p[m], q[m], q[m - 1]], run = Math.max(1, Math.abs(d[3] - c[3]), Math.abs(e[3] - f[3]));
-      const steep = Math.max(Math.abs(d[2] - c[2]), Math.abs(e[2] - f[2])) / run, along = k * 10;
-      if (steep > 1.25) hard.quad([c, d, e, f], [[along - 10, c[2]], [along - 10, d[2]], [along, e[2]], [along, f[2]]], WALL);
+      let steep = Math.max(Math.abs(d[2] - c[2]), Math.abs(e[2] - f[2])) / run;
+      const along = k * 10, g = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], h = [f[0] - d[0], f[1] - d[1], f[2] - d[2]];
+      const nx = g[1] * h[2] - g[2] * h[1], ny = g[2] * h[0] - g[0] * h[2], nz = Math.abs(g[0] * h[1] - g[1] * h[0]);
+      // Where the cutting changes width, a side can rise along the track instead of across it.
+      if (c === d || e === f) steep = Math.max(steep, Math.hypot(nx, ny) / Math.max(nz, 1e-6));
+      // The courses of stone run along the face, whichever way it looks.
+      const facing = Math.abs(nx * a[2] + ny * a[3]) < 0.7 * Math.hypot(nx, ny), u = (x, o) => (facing ? o : x);
+      if (steep > 1.25) hard.quad([c, d, e, f], [[u(along - 10, c[3]), c[2]], [u(along - 10, d[3]), d[2]], [u(along, e[3]), e[2]], [u(along, f[3]), f[2]]], WALL);
       else soft.quad([c, d, e, f], [[along - 10, c[3]], [along - 10, d[3]], [along, e[3]], [along, f[3]]],
         Math.max(Math.abs(c[3]), Math.abs(d[3])) <= 15 ? GRAVEL : GRASS[(k * 7 + m * 3) % 3]);
+    }
+  }
+  // Each end is closed up to the ground beyond it, so no sky shows between the two.
+  for (const r of [cut.rows[0], cut.rows[cut.rows.length - 1]]) {
+    if (Math.floor(r[0] / TILE_FT) !== i || Math.floor(r[1] / TILE_FT) !== j) continue;
+    const p = profile(r), up = ([x, y, z, o]) => [x, y, Math.max(z, ground(x, y) + 0.32), o];
+    for (let m = 1; m < p.length; m++) {
+      const c = p[m - 1], d = p[m], e = up(d), f = up(c);
+      if (e[2] > d[2] || f[2] > c[2]) soft.quad([c, d, e, f], [c, d, e, f].map(q => [q[3], q[2]]), GRASS[0]);
     }
   }
   out.push(soft.mesh(earthMaterial(THREE), "railway cutting", CUT_LABEL), hard.mesh(stoneMaterial(THREE), "walls of the railway cutting", CUT_LABEL));
@@ -288,12 +307,12 @@ export function deckMesh(THREE, deck, ground) {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l;
     return t => [p[0] + ux * (t * (l + 2 * OUT) - OUT), p[1] + uy * (t * (l + 2 * OUT) - OUT)];
   };
-  const A = stretch(a0, a1), C = stretch(c0, c1), N = 10, M = deck.foot ? 1 : 6;
+  const A = stretch(a0, a1), C = stretch(c0, c1), N = deck.foot ? 10 : 24, M = deck.foot ? 1 : 12;
   const at = (t, w) => {
     const p = A(t), q = C(t);
     return [p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w];
   };
-  const top = p => ground(p[0], p[1]) + (deck.foot ? 0.42 : -0.12);
+  const top = p => ground(p[0], p[1]) + (deck.foot ? 0.42 : -0.5); // the road and its sidewalks are drawn over a road deck
   for (let k = 0; k < N; k++)
     for (let m = 0; m < M; m++) {
       const ps = [at(k / N, m / M), at((k + 1) / N, m / M), at((k + 1) / N, (m + 1) / M), at(k / N, (m + 1) / M)], uv = ps.map(p => [p[0], 0.3 + (p[1] % 0.6)]);
