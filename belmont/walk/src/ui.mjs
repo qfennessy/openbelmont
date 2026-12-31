@@ -581,7 +581,8 @@ export function createUI(ctx) {
       "Public trees: the Town of Belmont's public tree map, copied December 30, 2026",
       "Tree crowns: Meta and World Resources Institute, Canopy Height Maps v2, 2026 (CC BY 4.0), source imagery © 2016 Vantor",
       // --- end green.mjs ---
-      "Bus routes and stops, rail lines and stations: MassDOT and MBTA",
+      "Bus routes and stops, rail lines, stations and commuter train times (from the schedule, not live): MassDOT and MBTA, under the MassDOT Developers License Agreement",
+      "Railway tracks and platforms: OpenStreetMap contributors (ODbL). The trains and the crossing's lights and arms are drawn",
       city ? `${m.city.notice}. Credit: ${m.city.credit}` : `State and Town layers ${m.city ? "off" : "not in this build"}`];
     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
       (city ? `<span class="notice">${m.city.notice}</span>` : `<span>State and Town layers ${m.city ? "off" : "not in this build"}</span>`) +
@@ -910,6 +911,10 @@ export function createUI(ctx) {
     const hits = castAt(cx, cy, r, ctx.world.children), hit = hits[0];
     closeMenus();
     if (!hit) return hideInfo();
+    if (hit.object.userData.train) {
+      ctx.W.selected = {transit: true};
+      return showInfo(hit.object.userData.train());
+    }
     for (let o = hit.object; o && o !== ctx.world; o = o.parent)
       if (o.userData.transit) {
         ctx.W.selected = {transit: true};

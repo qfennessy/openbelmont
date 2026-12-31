@@ -268,6 +268,140 @@ async function cardChecks(page, problems) {
   if (!fields.get("building")?.endsWith("record " + struct)) problems.push("the report does not name the building: " + fields);
 }
 
+// The commuter trains, by a clock held at chosen times on a Wednesday of the schedule.
+async function trainChecks(page, problems) {
+  const trains = () => page.evaluate(() => belmontWalk.modules.trains.state());
+  const clock = wall => page.evaluate(w => belmontWalk.modules.trains.setClock(w), wall);
+  // Each wait is for what is asked about, not for a set time: a busy machine may draw no frame for seconds.
+  const wait = (test, what) => page.waitForFunction(test, null, {timeout: 120000, polling: 200}).catch(() => problems.push(what));
+  const frames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const stand = async name => {
+    await page.evaluate(n => {
+      const s = belmontWalk.modules.trains.spots[n];
+      belmontWalk.goTo(s.x, s.y, s.heading);
+    }, name);
+    await frames();
+    await page.waitForFunction(() => belmontWalk.stats().settled, null, {timeout: 240000, polling: 1000});
+  };
+  const shot = name => page.screenshot({path: join(options.out, `${name}-${options.size}.jpg`), type: "jpeg", quality: 80});
+  const run = await page.evaluate(() => belmontWalk.modules.trains.runs("2026-12-30").find(r => r.dir === 0 && r.stops === 3 && r.belmont % 86400 > 9 * 3600));
+  if (!run) return problems.push("no train by the timetable on December 30, 2026");
+  const tracks = await page.evaluate(() => belmontWalk.ctx.data.trains.tracks);
+  await clock(run.belmont - 8);
+  if (options.mode === "geometry") {
+    await frames();
+    if ((await trains()).on || await page.locator("#trains").isVisible()) problems.push("Geometry mode draws a train or names the next one");
+    return;
+  }
+  await stand("belmont");
+  await wait(() => belmontWalk.modules.trains.state().trains.some(t => t.cars.length), "no train is drawn at Belmont station at its time");
+  let now = await trains();
+  const mine = s => s.trains.find(t => t.number === run.number);
+  const atStop = now.marks[0].length - now.marks[0].belmont;
+  if (!mine(now) || Math.abs(mine(now).p - atStop) > 1) problems.push("the train is not standing at Belmont's platform at its time: " + JSON.stringify(mine(now)));
+  // Each car is on a track.
+  const off = mine(now)?.cars.filter(([x, y]) => Math.min(...tracks.map(t => Math.min(...t.slice(1).map((b, k) => {
+    const a = t[k], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(a[0] + u * dx - x, a[1] + u * dy - y);
+  })))) > 2);
+  if (off?.length) problems.push("cars of the train are off the track: " + JSON.stringify(off));
+  await shot("train-belmont");
+  const chip = await page.locator("#trainNext").innerText();
+  if (!/^Train in town: 9|^Train in town: 1/.test(chip)) problems.push("the button does not name the train in town: " + chip);
+  // A tap on a car of the train says what it is.
+  const card = await page.evaluate(() => {
+    const {scene, camera, ctx, pick} = belmontWalk, cars = [];
+    scene.updateMatrixWorld();
+    ctx.world.getObjectByName("trains").children.forEach(m => m.visible && cars.push(m));
+    for (const m of cars) {
+      const at = m.position.clone();
+      at.y += 9;
+      at.project(camera);
+      if (Math.abs(at.x) > 0.9 || Math.abs(at.y) > 0.9 || at.z > 1) continue;
+      pick((at.x + 1) / 2 * innerWidth, (1 - at.y) / 2 * innerHeight);
+      const text = document.querySelector("#info").hidden ? "" : document.querySelector("#info").innerText;
+      if (/Commuter train/.test(text)) return text;
+    }
+    return "";
+  });
+  if (!card.includes("Train " + run.number + " to " + run.to) || !/Drawn:/.test(card) || !/Not live/.test(card)) problems.push("a tap on the train does not say what it is: " + card);
+  await page.evaluate(() => (document.querySelector("#info").hidden = true));
+
+  // Brighton Street: warned before it, down as it crosses, up after.
+  const {from, to, reach} = mine(now).times;
+  const arms = () => page.evaluate(() => {
+    const turns = [], lamps = [];
+    belmontWalk.ctx.world.getObjectByName("level crossing")?.traverse(o => (o.name === "crossing arm" ? turns.push(o.rotation.z) : o.userData.lamp !== undefined && lamps.push(o.material.color.r)));
+    return {turns, lit: Math.max(...lamps)};
+  });
+  await clock(from - 5);
+  await stand("brighton");
+  await wait(() => !!belmontWalk.ctx.world.getObjectByName("level crossing"), "the level crossing is not drawn");
+  await frames();
+  let a = await arms();
+  if (a.turns.length !== 2 || a.turns.some(t => t < 1.4) || a.lit > 0.2) problems.push("the arms are not up before the train: " + JSON.stringify(a));
+  await clock(reach + 2);
+  await wait(() => belmontWalk.modules.trains.state().crossing.down === 1, "the arms do not come down");
+  await frames();
+  now = await trains();
+  a = await arms();
+  const front = mine(now).p + now.length / 2;
+  if (!now.crossing.closed || !now.crossing.train || a.turns.some(t => t > 0.1) || a.lit < 0.2) problems.push("the arms are not down as the train crosses: " + JSON.stringify([now.crossing, a]));
+  if (front < now.at[0] - 25 || mine(now).p - now.length / 2 > now.at[0]) problems.push("the train is not at Brighton Street when the arms say so");
+  // Nothing drawn stands on the tracks while it crosses, and no parked car is ever on them.
+  const onTrack = await page.evaluate(() => {
+    const {ctx, modules} = belmontWalk, at = ctx.data.levelCrossings[0].at, seen = [];
+    const near = (x, y) => Math.min(...ctx.data.trains.tracks.map(t => Math.min(...t.map(p => Math.hypot(p[0] - x, p[1] - y)))));
+    for (const o of ctx.world.getObjectByName("street life").children)
+      if (o.visible && o.name !== "trains" && !o.isInstancedMesh && Math.abs(o.position.x - at[0]) < 30 && Math.abs(-o.position.z - at[1]) < 13) seen.push(o.name);
+    for (const p of modules.life.near(...at, 400).parked) if (near(p.x, p.y) < 8) seen.push("parked car");
+    return seen;
+  });
+  if (onTrack.length) problems.push("on the tracks as the train crosses: " + onTrack.join(", "));
+  const stops = await page.evaluate(() => {
+    const c = belmontWalk.ctx.data.levelCrossings[0], t = belmontWalk.modules.trains;
+    return [t.stopFor(c.at[0], c.at[1] - 80, 0, 15), t.stopFor(c.at[0], c.at[1] + 80, Math.PI, 15), t.stopFor(c.at[0], c.at[1] - 80, Math.PI, 15)];
+  });
+  if (!(stops[0] > 0 && stops[0] < 70 && stops[1] > 0 && stops[1] < 70) || stops[2] !== null && stops[2] < 1e9) problems.push("cars are not held at the arms: " + stops);
+  await shot("train-brighton");
+  await clock(to + 15);
+  await wait(() => belmontWalk.modules.trains.state().crossing.down === 0, "the arms do not go up");
+  await frames();
+  now = await trains();
+  a = await arms();
+  if (now.crossing.closed || a.turns.some(t => t < 1.4) || a.lit > 0.2) problems.push("the arms are not up after the train: " + JSON.stringify([now.crossing, a]));
+
+  // "Street life" off takes the trains and the button with it.
+  await clock(run.belmont - 8);
+  await page.evaluate(() => document.querySelector("#life").click());
+  await frames();
+  now = await trains();
+  if (now.on || now.trains.length || await page.locator("#trains").isVisible()) problems.push("trains stay with Street life off");
+  await page.evaluate(() => document.querySelector("#life").click());
+  // Brought early, and said so.
+  await clock((run.belmont - run.belmont % 86400) + 10 * 3600);
+  await frames();
+  await wait(() => /Next train|Train in town/.test(document.querySelector("#trainNext").textContent), "the next train is not named");
+  await page.locator("#trainNext").click();
+  const menu = await page.locator("#trains").innerText();
+  if (!/schedule of December 21, 2026 to April 3, 2027, not live/.test(menu)) problems.push("the next train's panel does not say where the time is from: " + menu);
+  await shot("train-panel");
+  await page.locator("#trainBring").click();
+  await wait(() => belmontWalk.modules.trains.state().trains.some(t => t.brought), "no train comes when asked");
+  const said = await page.locator("#trains").innerText();
+  now = await trains();
+  if (!/not by the timetable/i.test(said) || now.trains.find(t => t.brought)?.times.from < now.wall) problems.push("a brought train is not labelled, or gives no warning: " + said);
+  await page.keyboard.press("Escape");
+  // After the schedule's last day no train is claimed.
+  await clock((run.belmont - run.belmont % 86400) + 140 * 86400);
+  await wait(() => /No train timetable|Not by the timetable/.test(document.querySelector("#trainNext").textContent), "the button does not say the timetable has ended");
+  await frames();
+  now = await trains();
+  const ended = await page.locator("#trains").textContent();
+  if (now.trains.some(t => !t.brought) || !/schedule in this map ended on April 3, 2027/.test(ended)) problems.push("an ended schedule still runs trains: " + ended);
+  await clock(null);
+}
+
 for (const place of places) {
   const {page, problems} = await open();
   try {
@@ -389,6 +523,7 @@ for (const place of places) {
       if (await page.evaluate(() => document.querySelector("#cityMap").open)) problems.push("the city map stayed open");
       await oldMap(page, problems);
     }
+    if (place === "belmont-center") await trainChecks(page, problems);
     if (place === "town-hall") {
       // Town Hall stands in a Town historic district: its card says so once, from the Town's map.
       const text = () => page.evaluate(() => document.querySelector("#info").hidden ? "" : document.querySelector("#cardFacts")?.textContent || "");

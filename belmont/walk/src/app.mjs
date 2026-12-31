@@ -22,6 +22,7 @@ import {createDistance} from "./distance.mjs";
 import {createGreen} from "./green.mjs";
 import {createMovement} from "./movement.mjs";
 import {createLife} from "./life.mjs";
+import {createTrains} from "./trains.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createTime} from "./time.mjs";
@@ -262,6 +263,7 @@ async function start() {
   modules.buildings = createBuildings(ctx);
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);
+  modules.trains = createTrains(ctx); // after life: they are hidden with it
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
   modules.sound = W.sound = createSound(ctx);
   modules.ui = createUI(ctx);

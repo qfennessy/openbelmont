@@ -65,6 +65,7 @@ venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks 
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
 venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
+venv/bin/python build/trains.py raw data      # the two tracks and the commuter train times. Run again when the MBTA puts out a new schedule
 venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map, zoning and the Town's historic districts and list for the cards
 venv/bin/python build/old_map.py raw data      # the fire insurance map of 1922, the sheets that could be placed (about 4 MB to download)
 venv/bin/python build/views.py                # where each place's visitor stands

@@ -61,7 +61,7 @@ function cutBed(cut, x, y) {
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))), d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
     if (!best || d < best[0]) best = [d, a[4] + t * (b[4] - a[4])];
   }
-  return best[0] < 15 ? best[1] : null;
+  return best[0] < 22 ? best[1] : null; // a track may run 17 ft off the line the cutting was measured on
 }
 
 const FLUSH = 1.27, RAMP = 60; // ft the track sinks at a level crossing so its rails meet the road, and the run-up on each side
@@ -318,10 +318,10 @@ export function deckMesh(THREE, deck, ground) {
 export const LEVEL_LABEL = "road panels, signs, lights and arms of the level crossing (its place and half barriers are records)";
 
 /** A level crossing: panels between the rails, and on each approach a post with a crossed sign, two red lights and an arm. */
-export function levelCrossing(THREE, c, dir, ground) {
+export function levelCrossing(THREE, c, dir, ground, tracks = [0]) {
   const group = new THREE.Group(), b = builder(THREE), [x, y] = c.at, [ux, uy] = dir, vx = -uy, vy = ux; // u along the track, v along the street
   const at = (s, t) => [x + ux * s + vx * t, y + uy * s + vy * t];
-  for (const [t, w] of [[0, 4.1], [3.8, 2.6], [-3.8, 2.6]])
+  for (const [t, w] of tracks.flatMap(o => [[o, 4.1], [o + 3.8, 2.6], [o - 3.8, 2.6]]))
     for (let s = -c.half + 3; s < c.half - 3; s += 8) {
       const p = at(s, t), q = at(Math.min(c.half - 3, s + 7.9), t);
       b.beam(p, q, w, [ground(...p) - 0.2, ground(...q) - 0.2], [ground(...p) + 0.09, ground(...q) + 0.09], [0.36, 0.36, 0.37]);
@@ -340,9 +340,10 @@ export function levelCrossing(THREE, c, dir, ground) {
     for (const s of [-1.5, 1.5]) {
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({color: 0x3a0e0b}));
       lamp.position.set(face[0] + ux * s, z + 8.15, -(face[1] + uy * s));
+      lamp.userData.lamp = Math.sign(s); // trains.mjs lights them
       group.add(lamp);
     }
-    // The arm stands up, because no train is drawn.
+    // The arm stands up until a train comes: trains.mjs turns it.
     const arm = builder(THREE), reach = c.road / 2 + 1;
     for (let k = 0; k * 2.5 < reach; k++) arm.beam([k * 2.5, 0], [Math.min(reach, k * 2.5 + 2.5), 0], 0.3, [-0.2, -0.2], [0.2, 0.2], k % 2 ? red : white);
     const m = arm.mesh(earthMaterial(THREE), "crossing arm", LEVEL_LABEL), hinge = new THREE.Group();

@@ -6,8 +6,8 @@
 //               structures), and kerbside bins, benches, bike racks, newspaper boxes, meters and sign posts
 //               along the frontage of structures whose assessor record is a shop or office
 //   moving      cars that follow the street graph and stop for the illustrated signal phases, people on
-//               the sidewalks, buses on MBTA route shapes that pause at their stops, and trains on the
-//               MBTA lines that pause at stations. None of it is a live position.
+//               the sidewalks and buses on MBTA route shapes that pause at their stops. Commuter trains
+//               are trains.mjs, which also holds cars at the level crossing. None of it is a live position.
 //   live        with Live vehicles on (live.mjs), the illustrated buses and trains are not drawn; buses and
 //               trains are drawn where the MBTA reports them instead, named and labelled as live positions
 //               (userData.live), never as illustration.
@@ -351,7 +351,9 @@ export function createLife(ctx) {
       g, signals, signalOf, stops, walks, drives, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
-      parked, parkedCells: cells, busLines, railLines, tracks,
+      parked, parkedCells: cells, busLines, railLines,
+      // The two tracks as OpenStreetMap has them (build/trains.py), where the trains run; else the MBTA shapes.
+      tracks: data.trains ? data.trains.tracks.map(t => measure(Float64Array.from(t.flat()))) : tracks,
       counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, names: f.names.length, kerbside: 0},
     };
   }
@@ -510,7 +512,7 @@ export function createLife(ctx) {
       for (const m of cutMeshes(THREE, c, data.section, t.i, t.j, ground)) group.add(m);
       for (const d of c.over) if (tileKey(...tileOf(...d.sides[0][0])) === t.key) group.add(deckMesh(THREE, d, ground));
     }
-    for (const c of data.levelCrossings) if (tileKey(...tileOf(...c.at)) === t.key) group.add(levelCrossing(THREE, c, crossingLine(c), ground));
+    for (const c of data.levelCrossings) if (tileKey(...tileOf(...c.at)) === t.key) group.add(levelCrossing(THREE, c, crossingLine(c), ground, trackOffsets(c)));
     return group.children.length ? group : null;
   }
   ctx.on("untile", key => {
@@ -1081,10 +1083,32 @@ export function createLife(ctx) {
     list.splice(i, 1);
   }
 
+  /** A station's marker, moved off the track where the MBTA's point falls on one. */
+  function clearOfTracks(station) {
+    let [x, y] = station.point;
+    for (let k = 0; k < 2; k++)
+      for (const t of data.trains?.tracks || []) {
+        const l = measure(Float64Array.from(t.flat())), hit = projectOn(l, [x, y]);
+        if (hit.d >= 14) continue;
+        const q = along(l, hit.s, {}), side = (x - q.x) * -q.dy + (y - q.y) * q.dx >= 0 ? 14 : -14;
+        [x, y] = [q.x - q.dy * side, q.y + q.dx * side];
+      }
+    return {...station, point: [x, y]};
+  }
+
   /** Direction of the track at a level crossing. */
   function crossingLine(c) {
     const l = plan.railLines[0], q = l && along(l, projectOn(l, c.at).s, {});
     return q ? [q.dx, q.dy] : [1, 0];
+  }
+
+  /** How far each drawn track lies from the middle of a level crossing's street, along that street. */
+  function trackOffsets(c) {
+    const [ux, uy] = crossingLine(c);
+    return plan.tracks.map(l => {
+      const q = along(l, projectOn(l, c.at).s, {});
+      return (q.x - c.at[0]) * -uy + (q.y - c.at[1]) * ux;
+    });
   }
 
   function signalStop(car, ahead) {
@@ -1282,7 +1306,8 @@ export function createLife(ctx) {
         // Still too close in passing: hold back.
         if (fwd > 0 && Math.abs(lat) < 6.5) gap = Math.min(gap, fwd - c.len / 2 - 34);
       }
-      const stop = signalStop(c, 160);
+      const trains = ctx.get("trains");
+      const stop = Math.min(signalStop(c, 160), trains ? trains.stopFor(pos[i].x, pos[i].y, pos[i].heading, c.len, gap - 6, c.v) : Infinity);
       const room = Math.min(gap - 6, stop);
       const target = room < Infinity ? Math.max(0, Math.min(c.vmax, Math.sqrt(Math.max(0, 2 * 9 * room)))) : c.vmax;
       // A comfortable 20 ft/s² braking; hard braking (45) when the way ahead is nearly gone.
@@ -1322,6 +1347,8 @@ export function createLife(ctx) {
       // A live bus follows the MBTA's report and cannot wait: an illustrated car it would drive
       // through (one that pulled out beside it, or that it came up behind) is not drawn meanwhile.
       if (body.visible && liveBoxes.some(b => overlapsBus(b, p.x, p.y, c.len))) body.visible = false;
+      // Nothing is left standing where a train is crossing.
+      if (trains?.covers(p.x, p.y, c.len / 2)) body.visible = false;
       c.at = p;
     }
     for (let i = cars.length - 1; i >= 0; i--) if (Math.hypot(cars[i].at.x - x, cars[i].at.y - y) > (ctx.phone() ? 560 : 780)) drop(cars, i);
@@ -1347,6 +1374,9 @@ export function createLife(ctx) {
           return c.v > 1 && fwd > 0 && fwd < c.len / 2 + c.v * 2.5 + 6 && lat < w + 3;
         });
       }
+      // At a lowered crossing arm: wait outside it.
+      const trains = ctx.get("trains");
+      if (a.at && a.move && trains?.holds(a.at.x, a.at.y, a.move[0] * 3, a.move[1] * 3)) hold = true;
       a.waiting = hold;
       if (!hold) advance(a, a.v * dt, a.accept);
       // Follow the City sidewalk where it swings toward or away from the kerb, at an easy walking angle.
@@ -1447,6 +1477,7 @@ export function createLife(ctx) {
         a.npc.place(p.x, p.y, a.shown, ground(p.x, p.y) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
         a.lag = 0;
       }
+      if (a.npc.object) a.npc.object.visible = !trains?.covers(p.x, p.y);
       if (d > (ctx.phone() ? 330 : 440)) drop(people, i);
     }
   }
@@ -1592,9 +1623,12 @@ export function createLife(ctx) {
           if (ahead > 0 && off < (c.bike ? 5.5 : 7) && Math.cos(c.at.heading - b.at[2]) > 0.5) b.block = Math.min(b.block, ahead - (BUS_LEN + c.len) / 2 - 4);
         }
       }
+      const trains = ctx.get("trains");
+      if (b.at && trains) b.block = Math.min(b.block, trains.stopFor(b.at[0], b.at[1], b.at[2], BUS_LEN, Infinity, b.v));
       runLiner(b, dt, 40, 0, 4);
       const [x, y, h] = poseBus(b, b.meshes[0], b.line, b.s, 5.5, ROAD_Z);
       b.at = [x, y, h];
+      b.meshes[0].visible = !trains?.covers(x, y, BUS_LEN / 2);
       const cam = ctx.camera.position;
       if (b.s >= b.line.len - 1 || Math.hypot(x - cam.x, y + cam.z) > 1500) drop(buses, i);
     }
@@ -2048,7 +2082,7 @@ export function createLife(ctx) {
   let worstFrame = 0, lastFrame = 0;
   function step(dt) {
     if (!stations && ctx.ready() && data.stations.length) {
-      stations = stationSigns(THREE, data.stations, railGround);
+      stations = stationSigns(THREE, data.stations.map(clearOfTracks), railGround);
       ctx.world.add(stations);
     }
     if (!illustrated() || !ctx.ready() || !ensure()) return;
