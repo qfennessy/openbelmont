@@ -251,7 +251,7 @@ async function start() {
   const m = data.manifest;
   W.manifest = m;
   W.ground = data.terrain;
-  ctx.state = W.state = readState(location.search, location.hash, m.places, m.start);
+  ctx.state = W.state = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
   if (!m.city) ctx.state.city = false;
   // Order matters only for frame(): movement first, the light last before render.
   modules.movement = createMovement(ctx);
@@ -283,7 +283,7 @@ async function start() {
   };
   addEventListener("hashchange", () => {
     if ((target = readTarget(location.hash))) return faceTarget();
-    const s = readState(location.search, location.hash, m.places, m.start);
+    const s = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
     if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1) modules.movement.goTo(s.x, s.y, s.heading);
   });
   modules.movement.goTo(ctx.state.x, ctx.state.y, ctx.state.heading);

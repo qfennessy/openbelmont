@@ -5,7 +5,7 @@
 // fails on a page error, a missing file, or a request to another site.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker.
-import {mkdir} from "node:fs/promises";
+import {mkdir, readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {chromium} from "playwright-core";
 import {serve} from "./serve.mjs";
@@ -50,7 +50,7 @@ async function report(name, page, problems) {
   // The walk is not needed to check where a link goes, so it is not loaded.
   await page.route(/\/walk\/app\.js/, r => r.fulfill({contentType: "text/javascript", body: ""}));
   const keys = await page.evaluate(() => [...document.querySelectorAll(".places a:not(.about)")].map(a => a.hash));
-  for (const old of ["#-300.0,900.0,20", "#to=-300,900", "?mode=geometry#belmont-center", ...keys]) {
+  for (const old of ["#-300.0,900.0,20", "#to=-300,900", "#at=42.3958,-71.1765,90", "?mode=geometry#belmont-center", ...keys]) {
     await page.goto("about:blank");
     await page.goto(origin + "/" + old);
     await page.waitForURL(origin + "/walk/" + old, {timeout: 5000}).catch(() => problems.push("old link not sent on: " + old));
@@ -94,6 +94,140 @@ async function report(name, page, problems) {
   console.log(problems.length ? "FAIL" : "ok  ", "pages and files for search engines", [...new Set(problems)].join("; "));
 }
 
+// Where the walker stands and faces, and the same spot as latitude and longitude. The figures are not the walk's own
+// formula: they are a straight-line fit to three points that pyproj converted from EPSG:2249, good to a few feet here.
+const lonLat = ([x, y]) => [-71.17854376 + 3.701959e-6 * x + 1.3949e-8 * y, 42.39463863 - 1.00437e-8 * x + 2.744017e-6 * y];
+const standing = page => page.evaluate(() => {
+  const mv = belmontWalk.modules.movement, s = mv.position(), nav = belmontWalk.ctx.data.nav, road = nav.sample(nav.nearest(s.x, s.y));
+  return {x: s.x, y: s.y, street: [road.x, road.y], heading: ((s.yaw * 180 / Math.PI) % 360 + 360) % 360};
+});
+const turn = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+const feet = (lat, lon, [x, y]) => {
+  const [wantLon, wantLat] = lonLat([x, y]);
+  return Math.hypot((lat - wantLat) / 2.744017e-6, (lon - wantLon) / 3.701959e-6);
+};
+function photoProblem(href, at) {
+  const m = /^https:\/\/www\.google\.com\/maps\/@\?api=1&map_action=pano&viewpoint=(-?[\d.]+),(-?[\d.]+)&heading=(\d+)$/.exec(href || "");
+  if (!m) return "the street photo address is wrong: " + href;
+  if (feet(+m[1], +m[2], at.street) > 10 || turn(+m[3], at.heading) > 1) return `the street photo is not at this spot, facing this way: ${href} against ${JSON.stringify(at)}`;
+}
+const photo = "#hereMenu a[data-here=photo]", links = [];
+async function menu(page, problems) {
+  await page.locator("#hereButton").click();
+  const href = await page.locator(photo).getAttribute("href"), wrong = photoProblem(href, await standing(page));
+  if (wrong) problems.push(wrong);
+  const box = await page.locator("#hereMenu").boundingBox(), {width: w, height: h} = page.viewportSize();
+  if (box.x < 0 || box.y < 0 || box.x + box.width > w || box.y + box.height > h) problems.push("the spot menu does not fit at " + w + " wide");
+  if (!/Look only/.test(await page.locator("#hereMenu").innerText())) problems.push("the spot menu does not say to copy nothing");
+  return href;
+}
+// The report: what its dialog says, and the issue it would open. It is never opened.
+async function reported(page, problems, open) {
+  await open();
+  const text = await page.locator("#report").innerText();
+  if (!/public/.test(text) || !/account/.test(text) || !/faces, car plates and private spaces/.test(text)) problems.push("the report does not warn: " + text);
+  const url = new URL(await page.locator("#reportGo").getAttribute("href"));
+  if (url.origin + url.pathname !== "https://github.com/qfennessy/openbelmont/issues/new" || url.searchParams.get("template") !== "mistake.yml" || !/^Mistake near ./.test(url.searchParams.get("title"))) problems.push("the report address is wrong: " + url);
+  const form = await readFile(new URL("../.github/ISSUE_TEMPLATE/mistake.yml", import.meta.url), "utf8");
+  for (const k of url.searchParams.keys()) if (k !== "template" && k !== "title" && !form.includes("id: " + k + "\n")) problems.push("the issue form has no field " + k);
+  await page.keyboard.press("Escape");
+  if (await page.locator("#report").isVisible()) problems.push("Escape does not close the report");
+  return url.searchParams;
+}
+async function spotChecks(page, problems) {
+  const button = page.locator("#hereButton"), shown = () => page.locator("#hereMenu").isVisible();
+  // By keyboard: it opens on its first entry, the arrows move in it and not the walker, and Escape goes back.
+  const from = await standing(page), focused = () => page.evaluate(() => document.activeElement.textContent || document.activeElement.id);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const first = await focused();
+  await page.keyboard.press("ArrowDown");
+  const second = await focused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  if (!/Copy link/.test(first) || !/Street photo/.test(second) || !/mistake/.test(await focused())) problems.push("the spot menu does not work by keyboard");
+  await page.keyboard.press("Escape");
+  if (await shown() || await page.evaluate(() => document.activeElement.id) !== "hereButton") problems.push("Escape does not close the spot menu");
+  if (JSON.stringify(await standing(page)) !== JSON.stringify(from)) problems.push("keys in the spot menu moved the walker");
+  await button.click();
+  await page.locator("#credits").dispatchEvent("pointerdown");
+  if (await shown()) problems.push("a tap outside does not close the spot menu");
+  await button.click();
+  await page.locator("#views>summary").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  if (await shown()) problems.push("opening Places does not close the spot menu");
+  await button.focus(); // the open Places list lies over the street name
+  await page.keyboard.press("Enter");
+  if (!await shown() || await page.evaluate(() => document.querySelector("#views").open)) problems.push("opening the spot menu does not close Places");
+  await page.keyboard.press("Escape");
+  await page.locator("#roof").click();
+  await button.click();
+  const gray = page.locator(photo);
+  if (await gray.getAttribute("href") !== null || await gray.getAttribute("aria-disabled") !== "true" || !/street level/.test(await page.locator("#hereMenu").innerText())) problems.push("the street photo is not grayed out from the rooftops");
+  await page.keyboard.press("Escape");
+  await page.locator("#street").click();
+  // Turned a quarter, so the links are checked facing somewhere other than the opening view.
+  await page.evaluate(() => (({x, y}) => belmontWalk.goTo(x, y, 110))(belmontWalk.modules.movement.position()));
+  await page.waitForTimeout(500);
+  await menu(page, problems);
+  await page.screenshot({path: join(options.out, `menu-${options.size}.jpg`), type: "jpeg", quality: 80});
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("#hereMenu [data-here=copy]").click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText()), there = await standing(page);
+  const fields = await reported(page, problems, async () => {
+    await button.click();
+    await page.locator("#hereMenu [data-here=report]").click();
+    await page.screenshot({path: join(options.out, `report-${options.size}.jpg`), type: "jpeg", quality: 80});
+  });
+  if (fields.get("spot") !== copied || fields.has("building")) problems.push("the report has the wrong fields: " + fields);
+  const at = /#at=(-?[\d.]+),(-?[\d.]+),110$/.exec(copied);
+  if (!at || feet(+at[1], +at[2], [there.x, there.y]) > 10) problems.push("the copied link is wrong: " + copied);
+  const old = copied.split("#")[0] + await page.evaluate(() => "#" + belmontWalk.ctx.link().split("#")[1]);
+  links.push({link: copied, there}, {link: old, there});
+  if (width < 600) {
+    await page.setViewportSize({width: 340, height: 640});
+    await page.waitForTimeout(500);
+    await menu(page, problems);
+    await page.screenshot({path: join(options.out, "menu-340x640.jpg"), type: "jpeg", quality: 80});
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({width, height});
+    await page.waitForTimeout(500);
+  }
+}
+// A copied link, opened afresh, puts the visitor at the same spot facing the same way, as an old
+// #east,north,heading link does. Run once the page that made them is closed: two walks at once are too slow to draw.
+async function linkChecks() {
+  for (const {link, there} of links.splice(0)) {
+    const {page, problems} = await open();
+    try {
+      await page.goto(link);
+      // The streets are in, so the walker stands where the link says; the drawing itself is checked place by place.
+      await page.waitForFunction(() => window.belmontWalk?.ready, null, {timeout: 90000, polling: 500});
+      const back = await standing(page);
+      if (Math.hypot(back.x - there.x, back.y - there.y) > 3 || turn(back.heading, there.heading) > 1) problems.push(`opens at ${JSON.stringify(back)}, not ${JSON.stringify(there)}`);
+      // A spot in another town, as another city's map could send, opens at the start instead.
+      await page.evaluate(() => (location.hash = "#at=38.0293,-78.4767,0"));
+      await page.waitForTimeout(500);
+      const home = await standing(page), b = await page.evaluate(() => belmontWalk.ground.bounds);
+      if (home.x < b.west || home.x > b.east || home.y < b.south || home.y > b.north) problems.push("a link from another town left the walker off the map");
+    } catch (e) {
+      problems.push(e.message.split("\n")[0]);
+    }
+    await report("link " + link.replace(origin, ""), page, problems);
+  }
+}
+// The foot of the open building's card.
+async function cardChecks(page, problems) {
+  const link = page.locator("#info a[data-here=photo]");
+  await link.focus();
+  const wrong = photoProblem(await link.getAttribute("href"), await standing(page));
+  if (wrong) problems.push(wrong);
+  const struct = await page.evaluate(() => belmontWalk.ctx.W.selected.struct);
+  const fields = await reported(page, problems, () => page.locator("#info [data-here=report]").click());
+  if (!fields.get("building")?.endsWith("record " + struct)) problems.push("the report does not name the building: " + fields);
+}
+
 for (const place of places) {
   const {page, problems} = await open();
   try {
@@ -120,7 +254,11 @@ for (const place of places) {
     });
     if (!link) problems.push('the "What is real?" link is out of view or covered');
     const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
+    await menu(page, problems);
+    await page.keyboard.press("Escape");
     if (place === "belmont-center") {
+      const opening = await standing(page);
+      await spotChecks(page, problems);
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
       if (await sound() !== "false") problems.push("sound is on at a first visit");
@@ -137,10 +275,20 @@ for (const place of places) {
       }
       if (!found) problems.push("no building card opened");
       if (!await page.waitForFunction(() => (t => /Voting precinct/.test(t) && /What zoning allows/.test(t))(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) problems.push("the card has no State facts or no zoning");
+      await cardChecks(page, problems);
+      if (!found) throw Error("no card");
+      await page.locator("#info .cardFoot").scrollIntoViewIfNeeded();
+      await page.screenshot({path: join(options.out, `card-foot-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.locator("#info").evaluate(e => e.scrollTo(0, 0));
       await page.screenshot({path: join(options.out, `card-${options.size}.jpg`), type: "jpeg", quality: 80});
       // The Town's list: on Leonard Street one side is on it in part, and the other is not. Each card says what the data says.
+      await page.evaluate(a => belmontWalk.goTo(a.x, a.y, a.heading), opening); // the spot menu's check turned the walker
+      // A tap goes by the last picture drawn, and on a busy computer the next one can take seconds.
+      await page.waitForFunction(() => Math.cos(belmontWalk.ctx.camera.rotation.y + belmontWalk.modules.movement.position().yaw) > 0.9999, null, {timeout: 30000});
       const town = JSON.parse(await (await fetch(origin + "/walk/data/walk/card-facts.json")).text()).town, seen = {};
-      for (const [u, v] of [[0.95, 0.42], [0.85, 0.46], [0.05, 0.46], [0.15, 0.46], [0.1, 0.4]]) {
+      // Traffic can stand in the way, so tap along each side until both kinds are found.
+      for (const [u, v] of [0.95, 0.05, 0.85, 0.15, 0.1, 0.2, 0.25, 0.3].flatMap(u => [0.46, 0.42, 0.36].map(v => [u, v]))) {
+        if (seen.part && seen.none) break;
         const row = await page.evaluate(([x, y]) => (belmontWalk.pick(x, y), document.querySelector("#info").hidden ? null : belmontWalk.selected?.row), [width * u, height * v]);
         if (!row || !await page.waitForFunction(() => /Voting precinct/.test(document.querySelector("#cardFacts")?.textContent), null, {timeout: 10000}).catch(() => 0)) continue;
         const t = town[row] || {}, text = await page.evaluate(() => document.querySelector("#cardFacts").textContent);
@@ -257,6 +405,7 @@ for (const place of places) {
     problems.push(e.message.split("\n")[0]);
   }
   await report(place, page, problems);
+  await linkChecks();
 }
 await browser.close();
 server.close();
