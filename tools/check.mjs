@@ -855,18 +855,21 @@ for (const place of places.filter(p => p !== "walks")) {
         for (let i = 0; i < 20 * SLOW && changed < 25; i++) await page.waitForTimeout(150), changed = differ(plain, await shade());
         if (changed < 25) problems.push(`the map layer ${l.name} changes only ${changed} dots of the map`);
         if (/^(zoning|photo-2025|built)$/.test(l.name)) await page.screenshot({path: join(options.out, `layer-${l.name}-${options.size}.jpg`), type: "jpeg", quality: 80});
-        if (l.name === "zoning") {
-          // A tap says what the layer records there: Belmont Center is a business district.
-          const [zx, zy] = await page.evaluate(() => belmontWalk.modules.ui.cityMap().view().toScreen(789, 925));
-          await page.mouse.click(wide.x + zx, wide.y + zy);
-          const said = await page.locator("#cityRecord").innerText();
-          if (!/Business/.test(said)) problems.push("a tap on the zoning layer does not say the zone: " + said);
-        }
       }
       await page.locator("#cityLayer").selectOption("");
       let left = Infinity;
       for (let i = 0; i < 20 * SLOW && left > 60; i++) await page.waitForTimeout(150), left = differ(plain, await shade());
       if (left > 60 || await page.locator("#cityLayerKey").isVisible() || await page.locator("#cityRecord").innerText()) problems.push(`a map layer stays on: ${left} dots still differ`);
+      // A tap says what the layer records there: this lot behind Leonard Street is in a business zone. (It also marks a street, so it comes last.)
+      await page.locator("#cityLayer").selectOption("zoning");
+      await page.waitForFunction(() => belmontWalk.modules.maplayers.loaded(), null, {timeout: 15000 * SLOW});
+      const [zx, zy] = await page.evaluate(() => belmontWalk.modules.ui.cityMap().view().toScreen(1097, 1166));
+      await page.mouse.click(wide.x + zx, wide.y + zy);
+      const zone = await page.locator("#cityRecord").innerText();
+      if (!/Local Business I\./.test(zone)) problems.push("a tap on the zoning layer does not say the zone: " + zone);
+      await page.screenshot({path: join(options.out, `layer-tap-${options.size}.jpg`), type: "jpeg", quality: 80});
+      await page.locator("#cityLayer").selectOption("");
+      if (await page.locator("#cityRecord").innerText()) problems.push("the record of a layer stays after the layer has gone");
       await page.mouse.click(wide.x + 4, wide.y + wide.height - 40);
       if (await page.locator("#cityGo").isVisible()) problems.push("the city map offers to go where there is no street");
       const [px, py] = await page.evaluate(at => belmontWalk.modules.ui.cityMap().view().toScreen(...at), FAR);

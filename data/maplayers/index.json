@@ -190,6 +190,7 @@
     ]
    ],
    "say": "{0}. {1}{2}",
+   "none": "No zone is recorded at that spot. The Town gives a zone to each lot, not to streets.",
    "note": "In short, not the full rule. Ask the Town before you plan anything.",
    "source": "Town of Belmont, zoning map",
    "url": "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/OpenGov_Flags/FeatureServer",
