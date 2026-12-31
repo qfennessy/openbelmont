@@ -784,7 +784,7 @@ export function createUI(ctx) {
     return zoning + historic + records.map(r => `<details class="fold"><summary>Historic inventory${records.length > 1 ? ": " + esc(r.name || r.id) : ""}</summary><dl>` +
       row("Name", esc(r.name || "")) + row("Listed", list(listed(r.listed))) + row("Built", esc(r.built || "")) + row("Style", list(r.style)) +
       row("Architect or builder", list(r.maker)) + row("Record", esc(r.id)) +
-      `</dl><p class="small">Massachusetts Historical Commission. A building in the inventory is not always protected. The record may cover more than this building, and its year can differ from the assessor's.</p></details>`).join("") +
+      `</dl>${r.now ? `<p>The assessors date the building here to ${r.now}. It may be a new building, or an old one that was made over.</p>` : ""}<p class="small">Massachusetts Historical Commission. A building in the inventory is not always protected. The record may cover more than this building, and its year can differ from the assessor's.</p></details>`).join("") +
       (around ? `<details class="fold"><summary>Around this building</summary><dl>${around}</dl>` +
         `<p class="small">State and federal records for the parcel, not only this building. Not an official flood determination.</p></details>` : "");
   }

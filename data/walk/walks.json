@@ -377,14 +377,14 @@
     },
     {
      "title": "A school of 1873",
-     "text": "This began in 1873 as a grammar school. It later served as other things too, a library and a fire house among them. The assessors’ 2024 records list condominium homes here.",
+     "text": "This brick building began in 1873 as the first Daniel Butler Grammar School. It became a fire station in 1906, and condominium homes in 2006.",
      "at": [
-      -2500,
-      -2694
+      -2532,
+      -2788
      ],
      "look": [
-      -2425,
-      -2746
+      -2440,
+      -2748
      ],
      "sources": [
       {
@@ -392,11 +392,11 @@
        "url": "https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory"
       },
       {
-       "name": "Town of Belmont assessors, through MassGIS, 2024",
-       "url": "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
+       "name": "Town of Belmont, Historic Resources Survey, Waverley",
+       "url": "https://belmont-ma.gov/DocumentCenter/View/2895/Waverley-Final-Report-PDF?bidId="
       }
      ],
-     "drawn": "windows, doors and paint"
+     "drawn": "windows and colors"
     },
     {
      "title": "Trapelo Road in 1922",

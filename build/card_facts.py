@@ -58,11 +58,13 @@ FRONTS = json.load(open(DATA / "walk/fronts.json"))
 front, parcels = {s[0]: s for s in FRONTS["structures"]}, FRONTS["parcels"]
 
 # ---------- the historic inventory: a point for each record, on or near its building ----------
+# Torn down, though the State's record doesn't say so yet.
+GONE = {"BLM.73"}  # the Waverley church of 1870, torn down in January 2013 (Boston Globe, 2013-01-31)
 buildings, how = {}, collections.Counter()
 points = collections.Counter(lk[i] for i in lt.query([shape(f) for f in DOC["historic"]], "within")[1])
 for f in DOC["historic"]:
     a = f["attributes"]
-    if a["TYPE"] != "Building" or (a["DEMOLISHED"] or "").strip():
+    if a["TYPE"] != "Building" or (a["DEMOLISHED"] or "").strip() or a["MHCN"] in GONE:
         how["not a building, or torn down"] += 1
         continue
     p = shape(f)
@@ -83,6 +85,11 @@ for f in DOC["historic"]:
     year = str(a["CONSTRUCTI"] or "").strip()
     r = dict(id=a["MHCN"], built=year if re.search(r"\d{4}", year) else "", style=words(a["ARCHITECTU"]), listed=list(dict.fromkeys(DESIGNATIONS[d] for d in str(a["DESIGNATIO"] or "").split())),
              use=kinds[:3], name="" if home else (a["HISTORIC_N"] or "").strip(), maker=words(a["MAKER"]))
+    # The assessors date the building here much later: a new building, or an old one made over. They give the Town's own
+    # buildings a round year, so those are left out.
+    lot = parcels[front[row][1]] if row in front else None
+    if lot and r["built"] and FRONTS["fronts"][lot[6]] != "civic" and lot[4] >= 1975 and lot[4] - int(re.search(r"\d{4}", r["built"])[0]) >= 40:
+        r["now"] = lot[4]
     buildings.setdefault(row, []).append({k: v for k, v in r.items() if v})
 print("historic records:", dict(how), "on", len(buildings), "buildings")
 
