@@ -1,7 +1,7 @@
 // The distance: what lies beyond the walk's loading range, so a street ends in a roofline and hills
 // rather than a white band. Illustrated mode only; Geometry mode hides it, since it is simplified.
 //
-// - Distant ground: the USGS terrain grid (data.terrain) as one mesh at its full 125 ft spacing, the
+// - Distant ground: the USGS terrain grid (data.terrain) as one mesh with a post every 100 ft, the
 //   same triangles the ground tiles use, drawn only beyond the loaded range (a shader discard inside
 //   it), so it never fights the near ground. Its colour is illustration.
 // - Distant skyline: MassGIS outlines simplified to turned boxes (data/medford/walk/skyline/boxes.gz,
@@ -46,9 +46,9 @@ export function createDistance(ctx) {
   let land = null, skyline = null, boxes = null, loading = null, dirty = true, shown = 0;
 
   function buildLand() {
-    // Phones take every other post. Inside the walk range the mesh is discarded, so the coarser
+    // Phones take half as many each way. Inside the walk range the mesh is discarded, so the coarser
     // triangles only ever show past the ground tiles.
-    const t = data.terrain, step = t.step * (ctx.phone() ? 4 : 2);
+    const t = data.terrain, step = ctx.phone() ? 200 : 100; // ft
     const cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
     const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3);
     const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color();

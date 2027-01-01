@@ -1,5 +1,5 @@
 // Vector ground near the camera: every mapped line, point and area of a tile as triangles lying on
-// the drawn terrain. Each shape is cut to the two triangles of each 125 ft terrain cell it crosses,
+// the drawn terrain. Each shape is cut to the two triangles of each terrain cell it crosses,
 // so every vertex lies in the plane of the ground triangle under it and edges stay sharp at eye height.
 // Pure: `triangulate(contour, holes)` (THREE.ShapeUtils.triangulateShape) and `toRGBA` are passed in.
 import {TILE_FT} from "./geo.mjs";

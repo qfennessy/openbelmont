@@ -42,7 +42,7 @@ const DATA = [
   ["layers/bus-routes.json", "MBTA bus routes and stops", "MassDOT and MBTA", "https://www.mbta.com/developers/gtfs", null, "MassDOT Developers License Agreement. Read it before you reuse them.", "Positions in feet from the origin, not tenths"],
   ["walk/trains.json", "The two railway tracks and the commuter train times through town, from the schedule, not live", "MassDOT and MBTA, and " + OSM, "https://www.mbta.com/developers/gtfs", null, "Times: MassDOT Developers License Agreement. Read it before you reuse them. Tracks and platforms: ODbL 1.0", "Feet from the origin. Times in seconds from the start of the service day"],
   ["walk/stop-times.json", "When the schedule has a bus at each stop, not live", "MassDOT and MBTA", "https://www.mbta.com/developers/gtfs", null, "MassDOT Developers License Agreement. Read it before you reuse them", "Minutes from the start of the service day. The first number of a row is a time and each one after it is the step to the next"],
-  ["layers/terrain.json", "Height of the ground on a 50 ft grid", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first"],
+  ["layers/terrain.json", "Height of the ground on a 25 ft grid, set to keep each street as level as it was measured", "USGS 3D Elevation Program", "https://www.usgs.gov/3d-elevation-program", PUBLIC, "Public domain", "grid in feet from the origin. values in tenths of a foot above sea level (NAVD88), north row first"],
 ];
 
 export function siteFiles({root, dist, site, json, esc, n, day}) {

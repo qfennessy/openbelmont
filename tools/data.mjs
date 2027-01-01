@@ -5,6 +5,7 @@
 import {existsSync, readFileSync, readdirSync} from "node:fs";
 import {join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
+import {terrain} from "../belmont/walk/src/geo.mjs";
 
 const root = resolve(process.argv[2] || fileURLToPath(new URL("..", import.meta.url)));
 const read = f => readFileSync(join(root, f), "utf8");
@@ -60,6 +61,25 @@ for (const row of sources.split("\n").filter(l => /^\|(?!\s*-)/.test(l))) if (ro
 for (const [row, h] of docs.get("walk/heights.json").rows) if (!(h >= 3 && h <= 250)) fail("data/walk/heights.json", `building ${row} is ${h} ft tall`);
 for (const p of docs.get("walk/manifest.json").places) if (!existsSync(join(root, `belmont/landing/img/${p.key}.jpg`))) fail("data/walk/manifest.json", `no picture for the place ${p.key}`);
 if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json").rows.length) fail("data/walk/manifest.json", "the number of tree crowns is not the number in canopy.json: run laser_trees.py and town_trees.py");
+
+// ---------- streets that lie level from side to side ----------
+// Every 20 ft along a street, the drawn ground may not rise or fall over 2 ft from the middle to 10 ft out. A few real corners
+// and steep lanes do. A hundred means the ground has gone back to a coarse grid (build/level_streets.py).
+{
+  const {surface} = terrain(docs.get("layers/terrain.json")), tilted = [];
+  for (const f of docs.get("osm/streets.json").features) {
+    if (!/^(primary|secondary|tertiary|unclassified|residential)$/.test(f.tags.highway)) continue;
+    for (const g of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < g.length; i += 2) {
+      const [ax, ay, bx, by] = g.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(bx - ax, by - ay), u = (bx - ax) / n, v = (by - ay) / n;
+      for (let s = 10; s < n; s += 20) {
+        const x = ax + u * s, y = ay + v * s, z = surface(x, y);
+        if (Math.max(...[10, -10].map(o => Math.abs(surface(x - v * o, y + u * o) - z))) > 2) tilted.push(f.tags.name);
+      }
+    }
+  }
+  if (tilted.length > 100) fail("data/layers/terrain.json", `streets tilt to one side at ${tilted.length} places, such as ${tilted[0]}`);
+  else console.log(`     streets tilt over 1 in 5 at ${tilted.length} places`);
+}
 
 for (const p of problems.slice(0, 40)) console.log("FAIL " + p);
 if (problems.length > 40) console.log(`and ${problems.length - 40} more`);

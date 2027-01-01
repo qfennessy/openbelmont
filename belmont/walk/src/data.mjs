@@ -41,7 +41,7 @@ export function viewerTerrain(t, normal) {
   };
   return {
     enabled: true,
-    data: {grid: {west: t.west, north: t.north}},
+    data: {grid: {west: t.west, north: t.north, split: "ne"}},
     elevationAt: (x, y) => t.surface(x, y),
     slopeAt,
     normalAt(x, y, target) {
