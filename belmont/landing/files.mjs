@@ -190,7 +190,7 @@ ${m.places.map(p => `- [${p.name}](${site}/places/${p.key}/): what the records s
 ## Limits
 
 ${LIMITS.map(l => "- " + l).join("\n")}
-- Owner names of today, crime and contact details are left out on purpose. The maps of 1922 and 1931 print a few names of their time, and a card can give the owner of 1931.
+- Owner names of today, crime and contact details are left out on purpose. The maps of 1898, 1922 and 1931 print names of their time, and a card can give the owner of 1931.
 - When you use the data, credit MassGIS and OpenStreetMap contributors.
 `);
 

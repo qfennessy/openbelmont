@@ -1,7 +1,7 @@
 // The city map: the whole city, north up, over the walk. Drag and zoom it, tap a street or a named place,
 // then Go here. Everything on it is a record: City and OpenStreetMap parks, water, buildings and rail, the
 // mapped streets, the city line and the named places. The building outlines load the first time it opens
-// (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The old maps of 1922 and 1931 (oldmap.mjs)
+// (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The old maps of 1898, 1922 and 1931 (oldmap.mjs)
 // can lie over it, left of a line that drags, with today's streets drawn across it. One layer of records at a time
 // (maplayers.mjs) can be laid over it, and a tap then also says what that record is there.
 //
