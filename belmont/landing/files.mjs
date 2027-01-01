@@ -15,7 +15,7 @@ const LIMITS = ["Facades, windows, doors, colors, tree shapes, cars, people and 
   "Building outlines were traced from pictures of 2011 to 2025. A building finished after April 2025 is missing.",
   "Most building heights were measured by laser from the air in 2021. Others are estimated: they come from Overture Maps, where many are a computer’s reading of pictures. Some are missing.",
   "Train and bus times are the schedule, not live. Parcel lines are not for legal or survey use.",
-  "Years built are the Town assessor's for 2024. Buildings that were torn down are missing."];
+  "Years built are the Town assessor's for 2024. Buildings that were torn down are missing, except some of 1922."];
 
 // The published data files: [path under /walk/data/, what it holds, source, source page, licence address or null, licence name, units].
 const DATA = [
@@ -134,7 +134,7 @@ ${body}
 <p class="hint">The picture is from the walk. Facades, tree shapes, cars and people are drawn, not recorded.</p>
 <h2>Within ${NEAR} ft</h2>
 <div class="scroll"><table><tbody>${rows.join("\n")}</tbody></table></div>
-<p class="hint">From MassGIS, the Town assessor, OpenStreetMap, Overture Maps and USGS, put together on ${day(m.snapshot)}. Buildings that were torn down are missing, and many old years look like round guesses.</p>
+<p class="hint">From MassGIS, the Town assessor, OpenStreetMap, Overture Maps and USGS, put together on ${day(m.snapshot)}. Most buildings that were torn down are missing, and many old years look like round guesses.</p>
 <h2>Other places</h2>
 <ul class="others">${m.places.filter(q => q !== p).map(q => `<li><a href="../${esc(q.key)}/">${esc(q.name)}</a></li>`).join("")}</ul>`}));
   }

@@ -113,12 +113,14 @@ export function createBuildings(ctx) {
     for (const w of tilesNear(x, y, r + 60))
       for (const p of plansByTile.get(w.key) || [])
         if (Math.hypot(p.roof.box.cx - x, p.roof.box.cy - y) < r && !(time.on() && (!time.built(p.row) || time.gone(p.row)))) plans.push(p);
+    plans.push(...ctx.get("gone").plans(x, y, r)); // the buildings of 1922 (gone.mjs)
     plans.sort((a, b) => Math.hypot(a.roof.box.cx - x, a.roof.box.cy - y) - Math.hypot(b.roof.box.cx - x, b.roof.box.cy - y));
     relief.job = {gen: reliefSteps(THREE, plans, {eye: [x, y], fine: fine(), mats: walls, sky: windowSky(),
       ground: data.terrain.surface, mobile: ctx.phone()}), x, y, r, t0: performance.now(), work: 0};
     relief.at = [x, y];
     relief.dirty = false;
   }
+  ctx.on("near", () => (relief.dirty = true)); // gone.mjs
   ctx.on("year", () => { // time.mjs
     dropRelief();
     relief.dirty = true;
@@ -348,6 +350,8 @@ export function createBuildings(ctx) {
       dropRelief();
     },
     ready: () => frontsReady,
+    walls: () => walls,
+    streetIndex: () => (index ??= data.streets ? streetIndex(data.streets.paths) : null),
     built: row => fronts ? fronts.built(row) : 0,
     years: () => fronts ? fronts.years() : [],
     plans: () => [...plansByTile.values()].flat(),

@@ -924,8 +924,16 @@ for (const place of places.filter(p => !/^walks(:|$)/.test(p))) {
       await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(1500);
       const old = await state();
+      // The buildings of 1922 that are gone stand here in the years round it, in Illustrated only, and a card says what they are.
+      if (options.mode !== "geometry") await page.waitForFunction(() => belmontWalk.modules.gone.stats().left === 0, null, {timeout: 30000 * SLOW}).catch(() => problems.push("the buildings of 1922 did not load"));
+      const lost = await page.evaluate(() => {
+        const {modules, ctx} = belmontWalk, at = modules.movement.position(), rec = modules.gone.near(at.x, at.y, 2500)[0];
+        if (rec) modules.ui.card(ctx.W.selected = rec);
+        return {...modules.gone.stats(), card: rec ? document.querySelector("#info").innerText : "", panel: document.querySelector("#yearLost").textContent};
+      });
+      if (options.mode === "geometry" ? lost.shown || lost.card : !lost.shown || !lost.built || !/Gone today/.test(lost.card) || !/Estimated: height/.test(lost.card) || !/\d+ lost buildings/.test(lost.panel)) problems.push("the buildings of 1922 are wrong: " + JSON.stringify(lost));
       if (before.gone || !old.gone || old.gone === old.here || old.wrong || old.life || !/^1920 [\d,]+ buildings/.test(old.said) || !/year=1920/.test(old.link)) problems.push("the year 1920 is wrong: " + JSON.stringify(old));
-      if (!/torn down are missing/.test(await page.locator("#years").innerText())) problems.push("the years panel does not say what is missing");
+      if (!/are missing/.test(await page.locator("#years").innerText())) problems.push("the years panel does not say what is missing");
       await page.screenshot({path: join(options.out, `year-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
       const tapped = await page.evaluate(() => {
         const {modules, pick, ctx} = belmontWalk, seen = [];
@@ -941,6 +949,7 @@ for (const place of places.filter(p => !/^walks(:|$)/.test(p))) {
       if (!/^1921 /.test((await state()).said)) problems.push("the arrow keys do not move the year");
       await page.locator("#yearsClose").click();
       const after = await state();
+      if (!await page.waitForFunction(() => !belmontWalk.modules.gone.stats().shown && !/Gone today/.test(document.querySelector("#info:not([hidden])")?.innerText || ""), null, {timeout: 5000 * SLOW}).catch(() => 0)) problems.push("a building of 1922 stays after the years are closed");
       if (after.gone || /year=/.test(after.link) || await page.locator("#years").isVisible()) problems.push("closing the years does not go back to today");
       if (drawn) {
         await page.waitForTimeout(500);

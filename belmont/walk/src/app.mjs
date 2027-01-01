@@ -26,6 +26,7 @@ import {createTrains} from "./trains.mjs";
 import {createUI} from "./ui.mjs";
 import {createSound} from "./sound.mjs";
 import {createTime} from "./time.mjs";
+import {createGone} from "./gone.mjs";
 import {createStations} from "./stations.mjs";
 import {createStops} from "./stops.mjs";
 import {createMapLayers} from "./maplayers.mjs";
@@ -277,6 +278,7 @@ async function start() {
   modules.access = createAccess(ctx); // before ui, whose words it says (access.mjs)
   modules.ui = createUI(ctx);
   modules.time = createTime(ctx);
+  modules.gone = createGone(ctx); // the buildings of 1922 that are gone (gone.mjs)
   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
   modules.distance = createDistance(ctx);
   // --- end light builder ---
