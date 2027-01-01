@@ -217,7 +217,7 @@ export function detailBay(p, box, pane) {
   if (typeof box !== "function" || typeof pane !== "function")
     throw new TypeError("detailBay needs box and pane callbacks");
   p = p || {};
-  const W = clamp(num(p.width, 6), 3.2, 11),
+  const W = clamp(num(p.width, 6), 3.2, p.group === "triple" ? 14 : 11),
     H = clamp(num(p.height, 9), 6, 14);
   const kind = ["wood", "brick", "stone", "stucco", "metal", "glass"].includes(p.kind)
     ? p.kind
@@ -262,12 +262,13 @@ export function detailBay(p, box, pane) {
     (0.96 + r() * 0.08);
   const roomForOne = W - 2 * (cas + over) - 0.12;
   const paired =
-    (p.group ? p.group === "pair" : per === "threedecker" || per === "apartment" || per === "colonial") &&
+    (p.group ? p.group !== "one" : per === "threedecker" || per === "apartment" || per === "colonial") &&
     roomForOne >= 2 * unit + 0.4 &&
     W >= 7.5;
-  let ow = paired ? 2 * unit + 0.4 : unit; // opening width
+  const count = !paired ? 1 : p.group === "triple" && roomForOne >= 3 * unit + 0.8 ? 3 : 2;
+  let ow = count * unit + (count - 1) * 0.4; // opening width
   // A house that asks for shutters gets narrower ones where the bay is tight.
-  const shutterW = shutters ? (p.shutters ? Math.min(ow / 2, Math.max(0.85, (roomForOne - 2.4) / 2)) : ow / 2) : 0;
+  const shutterW = shutters ? (p.shutters ? Math.min(p.group === "triple" || p.group === "pair" ? unit / 2 : ow / 2, Math.max(0.85, (roomForOne - 2.4) / 2)) : ow / 2) : 0;
   ow = Math.min(ow, roomForOne - 2 * shutterW > 2.0 ? roomForOne - 2 * shutterW : roomForOne);
   const useShutters = shutters && roomForOne - ow >= 2 * shutterW - 1e-9 && shutterW > 0.8;
   const headH =
@@ -297,20 +298,16 @@ export function detailBay(p, box, pane) {
   C.B(xL + st - 0.01, xR - st + 0.01, yT - 0.16, yT - 0.004, 0.08, 0.175, sashColor);
   C.B(xL + st - 0.01, xR - st + 0.01, yB, yB + rail + 0.04, 0.05, 0.155, sashColor);
   C.B(xL + st - 0.01, xR - st + 0.01, mid - 0.06, mid + 0.07, 0.05, 0.185, sashColor);
-  if (paired) {
+  const light = (ow - (count - 1) * 0.4) / count, left = i => xL + i * (light + 0.4);
+  for (let i = 1; i < count; i++) {
     C.feature(0);
-    C.B(-0.2, 0.2, yB, yT + 0.012, 0.04, 0.2, trim);
+    C.B(left(i) - 0.4, left(i), yB, yT + 0.012, 0.04, 0.2, trim);
   }
 
   // ---- muntins
   const choice = MUNTINS[per] || MUNTINS.threedecker;
   const [up, lo] = p.panes || choice[(r() * choice.length) | 0];
-  const lites = paired
-    ? [
-        [xL + st, -0.2],
-        [0.2, xR - st],
-      ]
-    : [[xL + st, xR - st]];
+  const lites = Array.from({length: count}, (_, i) => [left(i) + (i ? 0 : st), left(i) + light - (i < count - 1 ? 0 : st)]);
   const mw = 0.065,
     mz0 = 0.075,
     mz1 = 0.145;
@@ -522,7 +519,10 @@ export function detailBay(p, box, pane) {
     );
     if (paired) {
       C.feature(1);
-      C.B(-0.2, 0.2, yB + 0.004, yT - 0.004, 0.05, 0.17, frame);
+      for (let i = 1; i < count; i++) {
+        const x = xL + i * ((ow + 0.4) / count);
+        C.B(x - 0.4, x, yB + 0.004, yT - 0.004, 0.05, 0.17, frame);
+      }
     } else {
       C.feature(2);
       C.B(cL + 0.05, cR - 0.05, yB - 0.48, yB - 0.2, EPS, 0.09, lint);

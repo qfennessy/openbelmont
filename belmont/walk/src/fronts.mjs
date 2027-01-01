@@ -13,7 +13,8 @@
 
 import {cutTop, roofFaces, stepsIn, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
-import {BRICK_TINTS, GIVEN, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
+import {GIVEN, setWalls} from "./given.mjs";
+import {BRICK_TINTS, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
 
 export const STOREY_FT = 10.5;
 export const BAY_FT = 8.1;
@@ -164,6 +165,8 @@ export function lookOf(row, cls, info, area = 0) {
   const mark = LANDMARKS[info?.listed?.id];
   if (mark) return {...publicLook(seed, cls, info), ...mark, landmark: true};
   if (HOMES.has(cls)) return homeOf(seed, cls, info, area);
+  const given = GIVEN[info?.address];
+  if (given) return {...publicLook(seed, cls, info), ...given, given: true};
   if (PUBLIC.has(cls) && !info?.walls) return publicLook(seed, cls, info);
   const year = info?.year || 0;
   const style = periodStyle(info?.style);
@@ -208,7 +211,7 @@ function homeOf(seed, cls, info, area) {
   const found = familyOf(info, (own ? info?.listed : info.houseListed)?.style) || {key: "colonial", from: "", word: ""};
   const home = homeLook(row, found.key, {year: info?.year, big: area > 1900, word: found.word, garage: cls === "outbuilding"});
   const given = GIVEN[info?.address];
-  if (given) Object.assign(home, given, {shutters: true, given: true});
+  if (given) Object.assign(home, {shutters: false, group: "one"}, given, {given: true});
   const wood = home.finish === "boards" || home.finish === "shingle";
   // A garage is wood, or brick beside a brick house, and has no shutters.
   return {...home, seed, styleFrom: found.from, style: home.period, bayStyle: home.period, kind: wood ? "wood" : home.finish,
@@ -350,10 +353,11 @@ export function plan(b, box, info, ground, index = null, measured = null) {
   const eave = surveyed ? surveyed.eave : roof.form === "flat" ? top : top - rise;
   // Storeys: the assessor count when it fits the wall, else the height over 10.5 ft.
   const wallH = eave - floor - (roof.form === "flat" ? 1.6 : 0.4);
-  let levels = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0;
-  if (!levels || wallH / levels < 7.6 || wallH / levels > 14.5)
+  const seen = b.whole && b.part === b.levels.parts.length - 1 ? look.levels : 0; // counted in a photograph
+  let levels = seen || (info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0);
+  if (!seen && (!levels || wallH / levels < 7.6 || wallH / levels > 14.5))
     levels = Math.max(1, Math.round(wallH / (cls === "industrial" ? 14 : STOREY_FT)));
-  if (wallH / levels > 14.5) levels = Math.ceil(wallH / 13);
+  if (!seen && wallH / levels > 14.5) levels = Math.ceil(wallH / 13);
   let storey = wallH / levels, groundH = storey;
   if (COMMERCIAL.has(cls)) {
     // A shop or office block: a tall ground storey for the shopfronts, the upper storeys share the rest.
@@ -430,9 +434,11 @@ export function plan(b, box, info, ground, index = null, measured = null) {
       steps.push({...s, from, levels: s.len >= 5.5 ? under(hi) : 0, dormer: (cls === "house" || cls === "threedecker") && s.len >= 3 && s.len < 30 && hi - lo >= 3 && hi - lo < 8 ? [lo, hi] : null});
     }
   }
-  return {row: b[0], cls, look, steps, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
+  const made = {row: b[0], cls, look, steps, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
     ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info,
     trade: tradeOf(info), surface: ground};
+  setWalls(made);
+  return made;
 }
 
 /** The walls under a measured roof, whole between corners and steps, and the height of most of its eaves. */
@@ -569,9 +575,9 @@ export function streetWalls(p, index) {
     if (!w.body || w.inner || w.facet || w.len < 9) return;
     if (k === p.front) return void out.push(k);
     const f = facing(index, w);
-    if (f && f.d < 60) {
+    if (w.shops || f && f.d < 60) { // within 60 ft of a street, or with shops in a photograph
       w.street = true;
-      w.streetD ??= f.d;
+      w.streetD ??= f?.d ?? 60;
       out.push(k);
     }
   });
@@ -650,6 +656,12 @@ export function frontGround(pts, index, ground, inner = () => false) {
 /** The wall a front door or shopfront goes on: the longest-facing, nearest wall that looks at a street. */
 export function frontWall(p, index) {
   if (!index) return -1;
+  // The wall with the front door in a photograph.
+  const seen = p.walls.findIndex(w => w.layout?.[0].some(t => t.kind === "D"));
+  if (seen >= 0) {
+    Object.assign(p.walls[seen], {street: true, streetD: facing(index, p.walls[seen])?.d ?? 40});
+    return seen;
+  }
   let best = -1, score = -Infinity;
   p.walls.forEach((w, k) => {
     if (!w.body || w.inner || w.len < 7.5) return;
@@ -748,6 +760,7 @@ export function frontSegments(p, w, wi) {
       awning: (h >>> 21) % 5 < 2,
       shape: end ? L.shape : ["paired", "single", "modern", "paired"][(h >>> 23) % 4],
       ...(p.trade?.awning === "none" ? {awning: false} : {}),
+      ...(L.row ? {finish: L.finish, shape: L.shape, ...L.row} : {}),
       // One building, so one cornice; the longer part has the doors.
       ...(doors ? {doors: i === doorAt ? doors : null, windows, finish: L.finish, wall: L.wall, cornice: 1, crown: 0, parapet: p.roof.form === "flat" ? 1 : 0, trim: SEG_TRIM[seed0 % SEG_TRIM.length], one: true} : {}),
     });
@@ -758,6 +771,7 @@ export function frontSegments(p, w, wi) {
 /** Upper-storey window bays inside one shop-row segment (fronts.mjs frontSegments): shared by the
  * painted mask in the shell and the relief windows so the two line up. */
 export const SEG_INSET = 0.9;
+export const RECESS_FT = 6; // how far a porch is set into the house (given.mjs)
 export function segBays(sg) {
   const usable = sg.u1 - sg.u0 - 2 * SEG_INSET;
   const n = Math.max(1, Math.round(usable / BAY_FT));

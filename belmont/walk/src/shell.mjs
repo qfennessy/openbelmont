@@ -7,7 +7,7 @@ import {drawLibrary} from "./library.mjs";
 import {drawTownHall, FRONT} from "./townhall.mjs";
 import {drawTurret} from "./turrets.mjs";
 import {drawOldStation} from "./stations.mjs";
-import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, groundAlong, SEG_INSET, RECESS_FT, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -221,14 +221,56 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     smallWindows(w, L, mid - half, mid + half, zBody + 0.5, z, count);
     return [mid - half, mid + half, z];
   }
+  /** The storeys of a wall seen in a photograph (given.mjs): plain wall with each window where it stands, and a porch set into the house. */
+  function drawLayout(p, w, L, levels, zG, zBody) {
+    const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len, was = cur.col, near = [cur.cx, cur.cy];
+    for (let l = 0; l < levels; l++) {
+      const z0 = l ? zG + (l - 1) * p.storey : p.floor, z1 = Math.min(zBody, l ? z0 + p.storey : zG), look = l && L.upper ? L.upper : L;
+      if (z1 - z0 < 1) continue;
+      const D = l < w.recess ? RECESS_FT : 0, back = {...w, x0: w.x0 - w.nx * D, y0: w.y0 - w.ny * D, x1: w.x1 - w.nx * D, y1: w.y1 - w.ny * D};
+      const plain = get("plain:" + look.finish), uv = (u, z) => [u / 8.1, (z - z0) / 10.5];
+      cur.col = l && L.upper ? new THREE.Color(L.upper.wall) : was;
+      wallQuad(plain, back, 0, w.len, z0, z0, z1, z1, uv);
+      if (D) {
+        // Its two ends, floor and ceiling.
+        for (const [x0, y0, x1, y1] of [[w.x0, w.y0, back.x0, back.y0], [back.x1, back.y1, w.x1, w.y1]]) wallQuad(plain, {x0, y0, x1, y1, len: D}, 0, D, z0, z0, z1, z1, uv);
+        for (const [z, color] of [[z0 + 0.02, "#8d867c"], [z1 - 0.02, L.trim]]) {
+          const c = [[w.x0, w.y0, z], [w.x1, w.y1, z], [back.x1, back.y1, z], [back.x0, back.y0, z]];
+          cur.col = new THREE.Color(color);
+          tri(get("trim"), [c[0], c[1], c[2]], [[0, 0], [1, 0], [1, 1]]);
+          tri(get("trim"), [c[0], c[2], c[3]], [[0, 0], [1, 1], [0, 1]]);
+        }
+        cur.col = was;
+      }
+      // Painted windows for the distance, a little out from the wall. The relief draws them close up.
+      const out = {...back, x0: back.x0 + w.nx * 0.04, y0: back.y0 + w.ny * 0.04, x1: back.x1 + w.nx * 0.04, y1: back.y1 + w.ny * 0.04};
+      for (const t of w.layout[l] || []) {
+        if (t.kind !== "window") continue;
+        const wide = t.count === 3 ? 12.15 : 8.1, half = Math.min(wide / 2, t.count * 1.7 + (t.shut && t.count === 1 ? 1.7 : 0.4));
+        wallQuad(get("mask:" + look.finish + ":" + (t.count === 3 ? "triple" : t.count === 2 ? "paired" : t.shut ? "shuttered" : "single")), out, t.u - half, t.u + half, z0, z0, z1, z1, (u, z) => [(u - t.u) / wide + 0.5, (z - z0) / (z1 - z0)]);
+      }
+      for (const t of w.layout[l] || []) if (t.kind === "G") {
+        const g = groundAlong(p.surface, w, t.u - 4.5, t.u + 4.5) + 0.1;
+        cur.col = cur.frame;
+        prism(get("trim"), w, t.u - 4.9, t.u + 4.9, g, g + 7.9, 0.14, "ftse");
+        cur.col = new THREE.Color("#dcdbd5");
+        prism(get("trim"), w, t.u - 4.4, t.u + 4.4, g, g + 7.3, 0.2, "ftse");
+        cur.col = was;
+      }
+    }
+    cur.col = was;
+    [cur.cx, cur.cy] = near;
+  }
   /** Dark boards over stucco on the upper storey and in the gable of an English Revival house. */
   function halfTimber(p, w, levels, zG, zBody, attic) {
     const tb = get("trim"), {n, slot, inset} = bays(w), from = levels > 1 ? zG : zBody, was = cur.col;
     cur.col = cur.frame;
     if (levels > 1) {
       prism(tb, w, 0, w.len, zG - 0.35, zG + 0.35, 0.1, "ftb");
-      for (let i = 0; i <= n; i++) {
-        const u = Math.max(0.3, Math.min(w.len - 0.3, inset + slot * i));
+      // Between the windows, or along their casings where a photograph shows where they stand.
+      const studs = w.layout ? [0.3, ...w.layout[1].flatMap(t => [-1, 1].map(s => t.u + s * (t.count * 1.65 + 0.55))), w.len - 0.3].filter(u => u >= 0.3 && u <= w.len - 0.3)
+        : Array.from({length: n + 1}, (_, i) => Math.max(0.3, Math.min(w.len - 0.3, inset + slot * i)));
+      for (const u of studs) {
         prism(tb, w, u - 0.28, u + 0.28, zG + 0.35, zBody, 0.09, "fse");
       }
     }
@@ -288,9 +330,11 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         cur.col = was;
         continue;
       }
-      wallOver(w, low, L, w.hi);
+      if (L.upper) cur.col = new THREE.Color(L.upper.wall);
+      wallOver(w, low, L.upper || L, w.hi);
+      cur.col = paint;
       const lo = Math.max(...w.lo.map(t => t[1])), n = Math.max(1, Math.round((w.len - 1.6) / 8.1));
-      if (w.dormer) smallWindows(w, L, w.len * 0.12, w.len * 0.88, w.dormer[0] + 0.2, w.dormer[1], Math.max(1, Math.round(w.len / 5)));
+      if (w.dormer) smallWindows(w, L.upper || L, w.len * 0.12, w.len * 0.88, w.dormer[0] + 0.2, w.dormer[1], Math.max(1, Math.round(w.len / 5)));
       else for (let l = w.from; l < w.levels; l++) {
         const z = p.floor + (l ? p.ground + (l - 1) * p.storey : 0);
         smallWindows(w, L, 0.8, w.len - 0.8, Math.max(z, lo), Math.min(z + (l ? p.storey : p.ground), ...w.hi.map(t => t[1])), n);
@@ -377,7 +421,8 @@ export function shellMeshes(THREE, plans, mats, name = "") {
             if (wood && w.low >= zBody - 0.5) attic = atticWindows(w, L, w.low);
           }
         } else {
-          if (big) {
+          if (w.layout) cur.col = paint;
+          else if (big) {
             // A base storey in a lighter stone under a tall block.
             cur.col = q.set("#d6cdbd");
             firstStorey("stucco", "mask:stucco:" + L.shape);
@@ -386,11 +431,18 @@ export function shellMeshes(THREE, plans, mats, name = "") {
             // Even storeys: one quad for the whole body.
             wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zBody, zBody, (u, z) => [bu(u), (z - p.floor) / p.storey]);
           } else firstStorey(L.finish, mask);
-          if (levels > 1 && (big || stepped || covered.includes(true) || Math.abs(p.ground - p.storey) >= 1e-6))
+          if (w.layout) {
+            if (foot < p.floor - 0.01) wallQuad(get("plain:" + L.finish), w, 0, w.len, foot, foot, p.floor, p.floor, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
+            drawLayout(p, w, L, levels, zG, zBody);
+          }
+          else if (levels > 1 && (big || stepped || covered.includes(true) || Math.abs(p.ground - p.storey) >= 1e-6))
             wallQuad(get(mask), w, 0, w.len, zG, zG, zBody, zBody, (u, z) => [bu(u), (z - zG) / p.storey]);
           // Above the window storeys: the parapet strip of a flat roof or the gable of a pitched one.
           if (w.tops) {
-            wallOver(w, () => zBody, L);
+            const was = cur.col;
+            if (L.upper && levels > 1) cur.col = new THREE.Color(L.upper.wall);
+            wallOver(w, () => zBody, L.upper && levels > 1 ? L.upper : L);
+            cur.col = was;
             attic = wood || p.cls === "house" ? atticWindows(w, L, zBody) : null;
           }
           else if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
@@ -417,7 +469,12 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         }
         cur.col = paint;
       } else {
-        if (w.tops) wallOver(w, () => Math.min(foot, w.low), L);
+        if (w.tops && L.upper && p.levels > 1 && w.low > zG + 2) { // brick below, another wall above
+          wallQuad(get("plain:" + L.finish), w, 0, w.len, foot, foot, zG, zG, (u, z) => [u / 8.1, z / 10.5]);
+          cur.col = new THREE.Color(L.upper.wall);
+          wallOver(w, () => zG, L.upper);
+          cur.col = paint;
+        } else if (w.tops) wallOver(w, () => Math.min(foot, w.low), L);
         else wallQuad(get("plain:" + L.finish), w, 0, w.len, foot, foot, top0, top1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
         if (wood && w.len >= 6) {
           cur.col = trimCol;

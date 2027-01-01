@@ -172,19 +172,11 @@ export const BRICK_TINTS = BRICK, STUCCO_TINTS = STUCCO, SLATES = SLATE, STONE_T
 
 /** The words on the card: how a building was given its style. */
 export function styleNote(look) {
+  if (look.given) return "Its colors, windows and doors follow a photograph taken for this map. The rest is drawn.";
   if (!look.family) return "";
-  if (look.given) return "Paint, shutters, windows and door follow a photograph given for this map. The rest is drawn.";
   const from = look.styleFrom === "inventory" ? "the style in the State's historic inventory" : "the assessor's style and year";
   return `Drawn as ${FAMILIES[look.family].name}, from ${from}.`;
 }
-
-/**
- * Homes whose owner gave a photograph for this map, by the assessor's address. Looked at and drawn by hand: the photograph
- * is not copied or published. The wall also covers the garage.
- */
-export const GIVEN = {
-  "34 Palfrey Rd": {finish: "boards", kind: "wood", wall: "#cfd2d6", trim: "#f4f3ef", stone: "#f4f3ef", accent: "#7a2f27", door: "#8e2b2f", group: "one", panes: [[1, 1], [1, 1]], roofTint: [0.33, 0.33, 0.35]},
-};
 
 /**
  * Landmarks, by their number in the State's inventory. Colors and materials follow photographs on Wikimedia Commons
