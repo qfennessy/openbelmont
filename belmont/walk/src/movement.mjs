@@ -205,7 +205,7 @@ export function createMovement(ctx) {
     ease = 0;
   }
 
-  // Exactly here (an address with coordinates, the capture views, the hash), "over" or "under" a bridge where the link says so.
+  // Exactly here (an address with coordinates, the capture views, the hash), "over" or "under" a bridge where the link says so, else on the road that runs the way h.
   function goTo(x, y, h, on = null) {
     clearTurn();
     ctx.emit("jump");
@@ -218,7 +218,7 @@ export function createMovement(ctx) {
       [x, y, h] = [v.x, v.y, tall ? v.portrait : v.heading];
     }
     state.level = on;
-    level = ctx.get("decks").stand(x, y, on);
+    level = ctx.get("decks").stand(x, y, on, h);
     foot = [x, y];
     pos = rail(x, y);
     onLine();
@@ -260,7 +260,7 @@ export function createMovement(ctx) {
   ctx.on("jump", () => (level = null));
   ctx.on("layers", () => {
     layersIn = true;
-    level = ctx.get("decks").stand(...(foot || line || [state.x, state.y]), state.level);
+    level = ctx.get("decks").stand(...(foot || line || [state.x, state.y]), state.level, yaw / RAD);
     if (snapWanted) snap();
     else if (foot) {
       pos = rail(...foot);
@@ -281,11 +281,12 @@ export function createMovement(ctx) {
     goTo(x, y, h);
     state.place = null;
   }
-  // A point on the map: the nearest street to it, facing along the way you were looking.
-  function goStreet(x, y) {
+  // A point on the map: the nearest street to it, facing along the way you were looking. At a bridge over a road the map says which of the two.
+  function goStreet(x, y, on = null) {
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
+    if (on) level = ctx.get("decks").stand(x, y, on);
     const road = rail(x, y);
     if (!road) return goTo(x, y, yaw / RAD);
     pos = road;
@@ -482,7 +483,7 @@ export function createMovement(ctx) {
   function stand(x, y, h, t) {
     clearTurn();
     setWalking(false);
-    level = ctx.get("decks").stand(x, y, null);
+    level = ctx.get("decks").stand(x, y, null, h);
     foot = [x, y];
     pos = rail(x, y);
     onLine();

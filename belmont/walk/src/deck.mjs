@@ -8,7 +8,7 @@
 //   deckIndex(doc, ground) -> {list, at(x, y, out), top(d, at, j, s), rings(open), under(line), streets(features)}   no browser needed (tools/floors.mjs)
 //   cutLayer(features, decks, split) -> the features without the parts that lie on a deck
 //   createDecks(ctx) -> {tile(t), base(x, y, dx, dy), apart(a, b), walk(x, y, height, dx, dy), may(from, to, height), clear(x, y, out),
-//     level(x, y, height), stand(x, y, level), reach(x, y, height)}, where level is "over", "under" or null, as in a link
+//     level(x, y, height), way(x, y, dx, dy), stand(x, y, level, heading), reach(x, y, height)}, where level is "over", "under" or null, as in a link
 import {TILE_FT, tileOf} from "./geo.mjs";
 import {lines, offRoadSteps} from "./streets.mjs";
 
@@ -200,10 +200,15 @@ export function createDecks(ctx) {
     const hit = at(x, y), g = ground(x, y);
     return !hit || Math.abs(hit.base - g) < DROP ? null : Math.abs(hit.base - height) < Math.abs(g - height) ? "over" : "under";
   }
-  /** The height of someone who arrives at (x, y) on that level. Null where a link does not say which, and while the bridges are not in yet. */
-  function stand(x, y, on) {
+  /** The level of the road at (x, y) that runs the way (dx, dy). Where that does not decide it, the road on top. */
+  function way(x, y, dx, dy) {
     const hit = at(x, y);
-    return !data.decks || hit && !on ? null : hit && on === "over" ? hit.base : ground(x, y);
+    return !hit ? null : Math.abs(dx * hit.d.c[0] + dy * hit.d.c[1]) > ALONG * Math.hypot(dx, dy) ? "under" : "over";
+  }
+  /** The height of someone who arrives at (x, y) on that level. Where a link does not say which, the road that runs the way they look. Null while the bridges are not in yet. */
+  function stand(x, y, on, heading = 0) {
+    const a = heading * Math.PI / 180, hit = at(x, y);
+    return !data.decks ? null : hit && (on || way(x, y, Math.sin(a), Math.cos(a))) === "over" ? hit.base : ground(x, y);
   }
   /** For the navigator's nearest(): turns down the streets on the other level from someone at (x, y) and `height`. */
   const reach = (x, y, height) => (px, py, dx, dy) => !apart({x, y, z: height}, {x: px, y: py, z: base(px, py, dx, dy)});
@@ -371,5 +376,5 @@ export function createDecks(ctx) {
     return group.children.length ? group : null;
   }
 
-  return {tile, at, base, apart, walk, may, clear, level, stand, reach};
+  return {tile, at, base, apart, walk, may, clear, level, way, stand, reach};
 }

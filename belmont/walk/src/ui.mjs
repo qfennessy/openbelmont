@@ -107,7 +107,7 @@ export function createUI(ctx) {
       return showStop(it, byKey, true);
     }
     if (it.kind === "Place") mv().goPlace(it.x, it.y, 0);
-    else mv().goStreet(it.x, it.y);
+    else mv().goStreet(it.x, it.y, it.on);
     hideInfo();
   }
 
