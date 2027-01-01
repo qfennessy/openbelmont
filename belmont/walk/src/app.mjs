@@ -13,6 +13,7 @@ import {STYLES} from "./style.mjs";
 import {illustrationsIn} from "./meshes.mjs";
 import {createData} from "./data.mjs";
 import {createGround} from "./ground.mjs";
+import {createDecks} from "./deck.mjs";
 import {createBuildings} from "./buildings.mjs";
 import {createLight} from "./light.mjs";
 // --- light builder: pacing for sliced building (pace.mjs) ---
@@ -267,6 +268,7 @@ async function start() {
   // --- end light builder ---
   modules.ground = createGround(ctx);
   modules.buildings = createBuildings(ctx);
+  modules.decks = createDecks(ctx); // the two bridges over Route 2 (deck.mjs)
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);
   modules.trains = createTrains(ctx); // after life: they are hidden with it

@@ -28,8 +28,8 @@ from scipy.ndimage import map_coordinates
 from scipy.sparse import csr_matrix, diags
 from scipy.sparse.linalg import cg
 from scipy.spatial import cKDTree
-from shapely import distance, line_merge, points, union_all
-from shapely.geometry import LineString, MultiLineString
+from shapely import distance, line_merge, make_valid, points, prepare, union_all
+from shapely.geometry import LineString, MultiLineString, Polygon
 
 from ground import Ground
 
@@ -40,6 +40,7 @@ OX, OY, M = 743000, 2969000, 3937 / 1200  # the grid's origin, and US survey fee
 NO_STREET = {"footway", "path", "steps", "cycleway", "pedestrian", "corridor", "proposed", "construction"}
 HIGHWAY = {"motorway", "motorway_link", "trunk", "trunk_link"}
 FINE, BESIDE, MISS, NEARLY = 5, 110, (1, 5), 0.7  # feet: between fine posts, from the middle of Route 2, and off the survey on a street and elsewhere
+RIM = 3  # feet past the edge of the Town's pavement
 JOINT = 65  # feet: every square this close to a bridge over Route 2 is a fine one, so that the two ends of its deck meet the ground
 SMALL = {"service", "track"}  # driveways and tracks count once, as lawns do
 
@@ -153,6 +154,22 @@ main = np.flatnonzero((weight[:len(off)] > 1) & (np.arange(len(off)) % 7 == 3)) 
 tree, reach = cKDTree(middle[main]), np.abs(off[main - 3])
 
 
+class Outlines:
+    """The Town's pavement near Route 2."""
+
+    def __init__(self, path, near):
+        rings = [[np.reshape(r, (-1, 2)) / 10 for r in f["g"]] for f in json.loads(path.read_text())["features"] if f["p"]["part"] == "road"]
+        shapes = [make_valid(Polygon(r[0], [h for h in r[1:] if len(h) > 2])) for r in rings if len(r[0]) > 2]
+        self.shape = union_all([s for s in shapes if s.distance(near) < 300]).intersection(near.buffer(250))
+        prepare(self.shape)
+
+    def distance_to(self, p):
+        return distance(points(p), self.shape)
+
+
+town_road = Outlines(DATA / "city/pavement.json", highway)
+
+
 def target(p):
     """The height that a fine post should have: the survey, held within NEARLY feet of a street's own level on a street. And whether it is on one."""
     z, paved = survey(p), np.zeros(len(p), bool)
@@ -165,6 +182,23 @@ def target(p):
         here, m, out = here[on], m[on], out[on]
         own = (left[m] + right[m]) / 2 + (left[m] - right[m]) / (2 * INNER) * out
         z[here], paved[here] = np.clip(z[here], own - NEARLY, own + NEARLY), True
+    # The Town's pavement can be wider than that. Its edge, and RIM feet past it, is as high as the street it belongs to: the one whose
+    # side is nearest. So a wall beside the pavement rises outside it.
+    left_over = np.flatnonzero(~paved & (town_road.distance_to(p) < RIM))
+    if len(left_over):
+        q, best, level_at = p[left_over], np.full(len(left_over), 15.0), np.full(len(left_over), np.nan)
+        for far, k in zip(*(v.T for v in tree.query(q, 24, distance_upper_bound=50))):
+            here = np.flatnonzero(far < 50)
+            m = main[k[here]]
+            d = q[here] - middle[m]
+            out, along = (d * side[m]).sum(1), np.abs(d[:, 0] * side[m][:, 1] - d[:, 1] * side[m][:, 0])
+            past = np.abs(out) - reach[k[here]]
+            on = (along < ALONG) & (past < best[here])
+            here, m, out = here[on], m[on], out[on]
+            edge_of = np.sign(out) * np.minimum(np.abs(out), reach[k[here]])
+            best[here], level_at[here] = past[on], (left[m] + right[m]) / 2 + (left[m] - right[m]) / (2 * INNER) * edge_of
+        ok = ~np.isnan(level_at)
+        z[left_over[ok]], paved[left_over[ok]] = np.clip(z[left_over[ok]], level_at[ok] - NEARLY, level_at[ok] + NEARLY), True
     return z, paved
 
 

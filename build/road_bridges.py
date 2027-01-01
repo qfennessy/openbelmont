@@ -20,8 +20,8 @@ import roof_levels as L
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 DECK, GROUND = 17, 2  # classes of the survey
-STEP, ON = 10, 20  # feet: between two lines across the deck, and how far its top runs on over the ground at each end
-BEYOND = 45  # feet past each end of a deck where the fine posts of the ground are set from the laser's points, so that street and deck meet
+STEP = 10  # feet between two lines across the deck
+BEYOND, UNDER = 45, 6  # feet past each end of a deck, and below it, where the fine posts of the ground are set from the laser's points, so that street and deck meet
 # outline: OpenStreetMap's. over: the two corners at its south end and the two at its north end, each west first, as they come in the outline.
 BRIDGES = [dict(name="Park Avenue", outline=1334545320, near=(-857, 5905), south=((-884, 5833), (-804, 5815)), north=((-909, 6009), (-829, 5990))),
            dict(name="Pleasant Street", outline=1335185947, near=(3970, 4070), south=((3856, 4022), (3949, 3986)), north=((3995, 4155), (4084, 4120)))]
@@ -71,7 +71,7 @@ def meet(M, sw, long, west, east, p):
             j, i = divmod(k, part + 1)
             x = np.array([g["west"] + c * g["step"] + i * T["fine"]["step"], g["north"] - r * g["step"] - j * T["fine"]["step"]], float)
             s, f = M @ (x - sw)
-            if not (-BEYOND < s < 0 or long < s < long + BEYOND) or not west(s) - 5 < f < east(s) + 5:
+            if not (-BEYOND < s < UNDER or long - UNDER < s < long + BEYOND) or not west(s) - 5 < f < east(s) + 5:
                 continue
             # A post just off the sidewalk is as high as its edge, so that the sidewalk is level out to the edge.
             near = tree.query_ball_point(x + M_[:, 1] * (np.clip(f, west(s) + 2, east(s) - 2) - f), 3.5)
@@ -137,8 +137,8 @@ for b in BRIDGES:
     print(f"  the strip is {2 * half:.1f} ft wide and {np.median(bump.max(1)):.2f} ft high, from {strip(0):.1f} to {strip(long):.1f} ft")
     line = lambda k: lambda s: np.polyval(lines[k], s)  # noqa: E731
     lines_at = [line("west edge"), line("west kerb"), lambda s: strip(s) - half, lambda s: strip(s) + half, line("east kerb"), line("east edge")]
-    rows, s_all = [], np.r_[np.arange(-ON, 0, STEP), S, np.arange(long + STEP, long + ON + 1, STEP)]
-    for s in s_all:
+    rows = []
+    for s in S:
         near = (abs(at[:, 0] - s) < 6) & (on | (at[:, 0] < 0) | (at[:, 0] > long))
         f, h, e = at[near, 1], z[near], [q(s) for q in lines_at]
         pick = lambda a, b_: float(np.median(h[(f > a) & (f < b_)])) if ((f > a) & (f < b_)).sum() > 2 else np.nan  # noqa: E731
@@ -148,16 +148,15 @@ for b in BRIDGES:
     print("  gaps filled:", int(np.isnan(Z).sum()), "of", Z.size)
     for k in range(Z.shape[1]):
         v, ok = Z[:, k], ~np.isnan(Z[:, k])
-        Z[:, k] = steady(np.interp(s_all, s_all[ok], v[ok]))
-    meet(M, sw, long, lines_at[0], lines_at[5], p[c == GROUND])
-    xy = [[[round(float(v), 1) for v in sw + u * s + skew * q(s)] for q in lines_at] for s in s_all]
-    out.append(dict(name=b["name"], outline=f"way/{b['outline']}", ends=[round(float(ON), 1), round(float(ON + long), 1)], at=[round(float(s + ON), 1) for s in s_all], xy=xy, z=np.round(Z, 2).tolist()))
+        Z[:, k] = steady(np.interp(S, S[ok], v[ok]))
+    meet(M, sw, long, lines_at[0], lines_at[5], p[top])
+    xy = [[[round(float(v), 1) for v in sw + u * s + skew * q(s)] for q in lines_at] for s in S]
+    out.append(dict(name=b["name"], outline=f"way/{b['outline']}", at=[round(float(s), 1) for s in S], xy=xy, z=np.round(Z, 2).tolist()))
     print(f"{b['name']}: {long:.0f} by {wide:.0f} ft, top {Z.min():.1f} to {Z.max():.1f} ft")
 
 (DATA / "walk/road-bridges.json").write_text(json.dumps(dict(
     source="2021 USGS lidar, public domain. Outlines: OpenStreetMap", unit="feet from the origin, heights in feet NAVD88",
-    fields=dict(ends="Where the deck begins and ends, in feet along it. Beyond that its top lies on the ground",
-                at="The lines across the deck, in feet along it", xy="For each line across: west edge, kerb, two sides of the strip in the middle, kerb, east edge",
+    fields=dict(at="The lines across the deck, in feet along it", xy="For each line across: west edge, kerb, two sides of the strip in the middle, kerb, east edge",
                 z="For each line across: the sidewalk at its edge and at the kerb, the road from kerb to strip, the strip, the road again, the other sidewalk"),
     bridges=out), separators=(",", ":")))
 (DATA / "layers/terrain.json").write_text(json.dumps(T, separators=(",", ":"), ensure_ascii=False))

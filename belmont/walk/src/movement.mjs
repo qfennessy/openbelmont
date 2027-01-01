@@ -74,6 +74,7 @@ export function createMovement(ctx) {
   let yaw = 0, tilt = 0, shownYaw = 0, shownTilt = 0, ease = 0;
   const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   let pos = null, foot = [0, 0], auto = false, pendingTurn = null, snapWanted = null;
+  let feet = null; // the height the walker stands at: on a bridge over Route 2 or below it (deck.mjs). Null after a jump
   let line = null, lineHeading = null; // the smoothed walked point on a street, and the heading Walk steers by
   let pace = readPace(), lastStreet = null, captureOn = false, holding = 0;
   let roof = readView() === "roof", range = ROOF.range, angle = ROOF.angle, riding = false, keep = null, kept = false;
@@ -242,7 +243,9 @@ export function createMovement(ctx) {
     ease = 0;
     place();
   }
+  ctx.on("jump", () => (feet = null));
   ctx.on("layers", () => {
+    feet = null;
     if (snapWanted) snap();
     else if (foot) {
       pos = rail(...foot);
@@ -435,6 +438,7 @@ export function createMovement(ctx) {
       const c = Math.cos(t), s = Math.sin(t);
       const p = w.move(...from, (dir[0] * c + dir[1] * s) * feet, (dir[1] * c - dir[0] * s) * feet);
       if (Math.hypot(p[0] - from[0], p[1] - from[1]) < 1e-4) continue;
+      if (feet !== null && !ctx.get("decks").may(from, p, feet)) continue; // a railing, or the wall under a bridge
       if (cars.length) {
         const g = gap(p);
         if (g < CAR_GAP && g < g0) continue;
@@ -462,6 +466,7 @@ export function createMovement(ctx) {
   function stand(x, y, h, t) {
     clearTurn();
     setWalking(false);
+    feet = null;
     foot = [x, y];
     pos = rail(x, y);
     onLine();
@@ -471,6 +476,7 @@ export function createMovement(ctx) {
   }
 
   const api = {
+    feet: () => feet,
     stand, goTo, goStreet, goPlace, goAddress, setWalking, setPace,
     walking: () => auto,
     riding: () => riding,
@@ -715,7 +721,8 @@ export function createMovement(ctx) {
     shownYaw += wrap(yaw - shownYaw) * k;
     shownTilt += (tilt - shownTilt) * k;
     if (Math.abs(wrap(yaw - shownYaw)) < 1e-4 && Math.abs(tilt - shownTilt) < 1e-4) ease = 0;
-    const s = at(), ground = ctx.data.terrain.surface(s.x, s.y);
+    // On a street, the level that street runs on. Off it, the level nearest to where the walker stood.
+    const s = at(), decks = ctx.get("decks"), ground = feet = decks.walk(s.x, s.y, foot ? feet : null, s.dx, s.dy);
     if (roof) {
       // Behind and above the walker, looking down at a point 15 ft over the walker's ground
       // (viewer/walk.js); never lower than 30 ft over a hill behind.
@@ -734,7 +741,7 @@ export function createMovement(ctx) {
       const want = kept && major && (s.dx || s.dy) ? KEEP : 0;
       keep = keep === null ? want : keep + (want - keep) * (1 - Math.exp(-dt * 1.5));
       const ex = s.x + (s.dy || 0) * keep, ey = s.y - (s.dx || 0) * keep;
-      camera.position.set(ex, ctx.data.terrain.surface(ex, ey) + (riding ? BIKE_EYE_HEIGHT : EYE_FT), -ey);
+      camera.position.set(ex, decks.walk(ex, ey, feet) + (riding ? BIKE_EYE_HEIGHT : EYE_FT), -ey);
       camera.rotation.y = -shownYaw;
       camera.rotation.x = shownTilt;
     }

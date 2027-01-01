@@ -20,7 +20,7 @@ import {createActor, poseActor} from "../../../viewer/vehicles.js";
 import {createNPC, npcSpeed} from "../../../viewer/street-people.mjs";
 import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
 import {lengthFt, loadCars, pick} from "./cars.mjs";
-import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
+import {EYE_FT, inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {bridgeAt, bridgeMesh, cutAt, cutMeshes, deckAt, deckMesh, levelCrossing, railBed} from "./bridge.mjs";
@@ -109,6 +109,12 @@ let lit = false, fgTries = 0, fgMade = 0, hiddenNow = 0, laneSeen = 0;
 export function createLife(ctx) {
   const {THREE, data} = ctx;
   const ground = (x, y) => data.terrain.surface(x, y);
+  // Under a car or a bus with heading h: the ground, or the bridge over Route 2 that it is crossing (deck.mjs).
+  const decks = () => ctx.get("decks");
+  const tread = (x, y, h) => decks().base(x, y, Math.sin(h), Math.cos(h));
+  // People cross on the bridge, never on Route 2.
+  const footing = (x, y) => decks().base(x, y);
+  const level = (p, h = p.heading) => ({x: p.x, y: p.y, z: tread(p.x, p.y, h)});
   // The railway lies on the ground, or on a bridge and its bank where a road runs under it.
   const railGround = (x, y) => railBed(data, ground)(x, y);
   // A car's turn and lean on the road: heading h (radians from north) with its nose and side tipped to
@@ -117,7 +123,7 @@ export function createLife(ctx) {
   // The nose and side tip with the road but no steeper than a street (1 in 8): a kerb under one wheel
   // does not stand the car on its side.
   const onSlope = (q, x, y, h, half = 5, side = 2.6) => {
-    const s = Math.sin(h), c = Math.cos(h);
+    const s = Math.sin(h), c = Math.cos(h), ground = (px, py) => tread(px, py, h);
     const tip = v => Math.max(-0.125, Math.min(0.125, v));
     const rise = tip((ground(x + s * half, y + c * half) - ground(x - s * half, y - c * half)) / (2 * half)) * 2 * half;
     const lean = tip((ground(x + c * side, y - s * side) - ground(x - c * side, y + s * side)) / (2 * side)) * 2 * side;
@@ -410,6 +416,7 @@ export function createLife(ctx) {
   // wall, the lamp arm comes out of the facade and the wires end in mid-air. Buildings build before street
   // life in each tile, so the records there are loaded; a lamp with no records near is kept.
   function standing(l) {
+    if (!decks().clear(l.x, l.y, 2)) return false; // nor on or through a bridge over Route 2
     if (bridgeAt(data.bridges, l.x, l.y, 6)) return false; // no lamp stands through a bridge or its bank
     if (cutAt(data.cuts, l.x, l.y) && !deckAt(data.cuts, l.x, l.y)) return false; // nor over a cutting
     if (l.inside === undefined) {
@@ -498,11 +505,11 @@ export function createLife(ctx) {
     plan.counts.lamps += lampList.length;
     const lamps = lampMeshes(THREE, lampList, ground, phone, (x0, y0, x1, y1) => plan.lamper.box(x0, y0, x1, y1).filter(standing));
     if (lamps) group.add(lamps);
-    const names = nameMeshes(THREE, plan.namesByTile.get(t.key) || [], ground);
+    const names = nameMeshes(THREE, (plan.namesByTile.get(t.key) || []).filter(n => decks().clear(n.x, n.y, 8)), ground);
     if (names) group.add(names);
     const stops = stopMeshes(THREE, plan.stopsByTile.get(t.key) || [], ground);
     if (stops) group.add(stops);
-    const fittings = fittingMeshes(THREE, plan.fittingsByTile.get(t.key) || [], ground, phone);
+    const fittings = fittingMeshes(THREE, (plan.fittingsByTile.get(t.key) || []).filter(o => decks().clear(o.x, o.y, 2)), ground, phone);
     if (fittings) group.add(fittings);
     hider.register("tile " + t.key, fittings);
     const track = trackMeshes(THREE, trackRuns(t.i, t.j), railGround, phone, (x, y) => (bridgeAt(data.bridges, x, y) ? Infinity : ground(x, y)));
@@ -652,7 +659,7 @@ export function createLife(ctx) {
           if (d > r || bodyGap(c, x, y) < BODY_CLEAR) continue;
           // Only a hit is kept: a miss may mean the records there are not loaded yet.
           if (!c.blocked && blockedByStructure(c)) c.blocked = true;
-          if (c.blocked) continue;
+          if (c.blocked || !decks().clear(c.x, c.y, 9)) continue; // no car is parked on a bridge over Route 2
           // The set is rebuilt every 2 s: never fill a stall round a rider or car that is in it now
           // (a cyclist waiting at a light in the kerb lane would end up inside the parked body).
           if (occupied(c)) continue;
@@ -1213,6 +1220,8 @@ export function createLife(ctx) {
       }
       return q;
     });
+    // Cars on a bridge over Route 2 and cars below it do not see each other, nor does the walker (deck.mjs).
+    const on = pos.map(q => level(q)), me = {x, y, z: cam.y - EYE_FT};
     busesAt.length = 0;
     for (const b of buses) if (b.at) busesAt.push(b.at);
     if (liveOn) for (const o of liveNow.values()) if (o.kind === "bus" && o.at) busesAt.push(o.at);
@@ -1226,7 +1235,7 @@ export function createLife(ctx) {
       // the path just ahead (carConflict; of two that block each other, the later one waits).
       let gap = Infinity;
       for (let j = 0; j < cars.length; j++) {
-        if (i === j) continue;
+        if (i === j || decks().apart(on[i], on[j])) continue;
         const o = cars[j];
         const dx = pos[j].x - pos[i].x, dy = pos[j].y - pos[i].y;
         const fwd = dx * Math.sin(pos[i].heading) + dy * Math.cos(pos[i].heading);
@@ -1262,6 +1271,7 @@ export function createLife(ctx) {
       // Buses ahead on the same side, the illustrated ones and the live MBTA ones: a car queues behind
       // the bus (40 ft long) as it would behind a car.
       for (const at of busesAt) {
+        if (decks().apart(on[i], level({x: at[0], y: at[1]}, at[2]))) continue;
         const dx = at[0] - pos[i].x, dy = at[1] - pos[i].y;
         const fwd = dx * Math.sin(pos[i].heading) + dy * Math.cos(pos[i].heading);
         const side = Math.abs(dx * Math.cos(pos[i].heading) - dy * Math.sin(pos[i].heading));
@@ -1269,7 +1279,7 @@ export function createLife(ctx) {
       }
       // The walker is an obstacle too. A driver eases over to pass the walker at a distance where the
       // street is wide enough, and otherwise stops well short, so no car pulls up into the walker's view.
-      {
+      if (!decks().apart(on[i], me)) {
         const dx = x - pos[i].x, dy = y - pos[i].y;
         const fwd = dx * Math.sin(pos[i].heading) + dy * Math.cos(pos[i].heading);
         const lat = dx * Math.cos(pos[i].heading) - dy * Math.sin(pos[i].heading); // walker right of the car: > 0
@@ -1352,20 +1362,20 @@ export function createLife(ctx) {
       const dc = Math.hypot(p.x - x, p.y - y);
       detail(c, dc);
       c.travelled += c.v * dt;
-      if (c.model) c.model.pose(p.x, p.y, c.shown, ground(p.x, p.y) + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown));
+      if (c.model) c.model.pose(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown));
       // viewer/vehicles.js turns a bicycle's wheels, cranks and the rider's legs backwards as its phase
       // grows (the foot at the bottom of the stroke moves toward the front wheel), so a bike counts down.
       else if (c.npc) {
         const steer = wrap(p.heading - c.shown); // easing round a corner: the bars turn into it, the rider leans
-        c.npc.place(p.x, p.y, c.shown, ground(p.x, p.y) + ROAD_Z)
+        c.npc.place(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z)
           .update(dt, {speed: c.v, steer: clamp(-steer * 2, -0.4, 0.4), lean: clamp(steer * 0.8, -0.25, 0.25), look: ctx.camera.position});
-      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: ground(p.x, p.y) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
+      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: tread(p.x, p.y, c.shown) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
       // A car the walker is about to stand inside (the walker walks the street line) is not drawn through
       // the camera: hidden within BODY_CLEAR ft of its body, shown again a foot further off. Beside it, or
       // in front of or behind it in a queue, it stays in view.
       const body = c.model ? c.model.object : c.actor;
       const reach = bodyGap({x: p.x, y: p.y, h: c.shown}, x, y, [c.len / 2, c.bike ? 1.2 : c.len > 20 ? 4.2 : 3.6]);
-      c.shownNear = c.shownNear ? reach > BODY_CLEAR : reach > BODY_CLEAR + 1;
+      c.shownNear = decks().apart(level(p, c.shown), me) || (c.shownNear ? reach > BODY_CLEAR : reach > BODY_CLEAR + 1);
       body.visible = c.shownNear;
       if (c.model) c.actor.visible = false;
       // A live bus follows the MBTA's report and cannot wait: an illustrated car it would drive
@@ -1498,7 +1508,7 @@ export function createLife(ctx) {
       // The skeleton poses on the GPU; far people on a phone update at a lower rate.
       a.lag = (a.lag || 0) + dt;
       if (d < 160 || !ctx.phone() || a.lag > 0.12) {
-        a.npc.place(p.x, p.y, a.shown, ground(p.x, p.y) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
+        a.npc.place(p.x, p.y, a.shown, footing(p.x, p.y) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
         a.lag = 0;
       }
       if (a.npc.object) a.npc.object.visible = !trains?.covers(p.x, p.y);
@@ -1584,7 +1594,7 @@ export function createLife(ctx) {
     o.rear = a.rear;
     const hx = Math.sin(a.heading), hy = Math.cos(a.heading);
     const x = a.rear.x - hx * BUS_REAR_AXLE + hy * offset, y = a.rear.y - hy * BUS_REAR_AXLE - hx * offset;
-    mesh.position.set(x, ground(x, y) + lift, -y);
+    mesh.position.set(x, tread(x, y, a.heading) + lift, -y);
     mesh.rotation.y = -a.heading + Math.PI;
     // The wheels roll with the distance driven, at most a wheel turn a frame so a jump along the
     // route does not spin them; drawn only near the camera.
@@ -1637,7 +1647,7 @@ export function createLife(ctx) {
       if (b.at) {
         const cam = ctx.camera.position, dx = cam.x - b.at[0], dy = -cam.z - b.at[1];
         const fwd = dx * Math.sin(b.at[2]) + dy * Math.cos(b.at[2]), side = Math.abs(dx * Math.cos(b.at[2]) - dy * Math.sin(b.at[2]));
-        if (fwd > 0 && side < 10) b.block = fwd - 20 - 18;
+        if (fwd > 0 && side < 10 && !decks().apart(level({x: b.at[0], y: b.at[1]}, b.at[2]), {x: cam.x, y: -cam.z, z: cam.y - EYE_FT})) b.block = fwd - 20 - 18;
         // ... and behind a car ahead on its side of the street, or a rider ahead in its path (a bus is
         // 4.25 ft either side of its middle, a rider 1.2 ft).
         for (const c of cars) {
@@ -1868,23 +1878,23 @@ export function createLife(ctx) {
     for (const c of cars) {
       if (!c.at || n >= 120) continue;
       q.setFromAxisAngle(up, -c.shown);
-      b.setMatrixAt(n++, m.compose(p.set(c.at.x, ground(c.at.x, c.at.y) + ROAD_Z + 0.03, -c.at.y), q, sc.set(c.bike ? 2.2 : 7.6, 1, c.len + 2.5)));
+      b.setMatrixAt(n++, m.compose(p.set(c.at.x, tread(c.at.x, c.at.y, c.shown) + ROAD_Z + 0.03, -c.at.y), q, sc.set(c.bike ? 2.2 : 7.6, 1, c.len + 2.5)));
     }
     for (const o of buses) {
       if (!o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], ground(o.at[0], o.at[1]) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], tread(...o.at) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     for (const o of liveNow.values()) {
       if (o.kind !== "bus" || !o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], ground(o.at[0], o.at[1]) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], tread(...o.at) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     // [integration r2] Soft contact under each person's feet, on the sidewalk they walk on.
     for (const a of people) {
       if (!a.at || n >= 160) continue;
       q.setFromAxisAngle(up, -(a.shown || 0));
-      b.setMatrixAt(n++, m.compose(p.set(a.at.x, ground(a.at.x, a.at.y) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
+      b.setMatrixAt(n++, m.compose(p.set(a.at.x, footing(a.at.x, a.at.y) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
     }
     b.count = n;
     b.instanceMatrix.needsUpdate = true;

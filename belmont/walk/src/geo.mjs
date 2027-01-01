@@ -56,8 +56,21 @@ export function terrain(json) {
     const za = at(c, r), zb = at(c + 1, r), zc = at(c, r - 1), zd = at(c + 1, r - 1);
     return u >= w ? za + u * (zb - za) + w * (zd - zb) : za + w * (zc - za) + u * (zd - zc);
   }
+  /** The triangles of the finer ground that rise more than `most` ft in 1, as flat rings in tenths of a foot: a wall or a bank, never a street. */
+  function steep(most) {
+    const out = [], d = g.step / parts, n = parts + 1;
+    for (const [key, z] of finer) {
+      const x = g.west + (key % cols) * g.step, y = g.north - Math.floor(key / cols) * g.step;
+      for (let j = 0; j < parts; j++) for (let i = 0; i < parts; i++) {
+        const k = j * n + i, nw = z[k], ne = z[k + 1], sw = z[k + n], se = z[k + n + 1], x0 = (x + i * d) * 10, x1 = x0 + d * 10, y1 = (y - j * d) * 10, y0 = y1 - d * 10;
+        if (Math.hypot(se - sw, ne - se) > most * d) out.push([[x0, y0, x1, y0, x1, y1]]);
+        if (Math.hypot(ne - nw, nw - sw) > most * d) out.push([[x0, y0, x1, y1, x0, y1]]);
+      }
+    }
+    return out;
+  }
   const bounds = {west: g.west, north: g.north, east: g.west + (cols - 1) * g.step, south: g.north - (rows - 1) * g.step};
-  return {height, surface, fine, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
+  return {height, surface, fine, steep, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
 }
 
 export const tileOf = (x, y) => [Math.floor(x / TILE_FT), Math.floor(y / TILE_FT)];
