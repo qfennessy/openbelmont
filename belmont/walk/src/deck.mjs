@@ -7,7 +7,8 @@
 // Interface:
 //   deckIndex(doc, ground) -> {list, at(x, y, out), top(d, at, j, s), rings(open), under(line), streets(features)}   no browser needed (tools/floors.mjs)
 //   cutLayer(features, decks, split) -> the features without the parts that lie on a deck
-//   createDecks(ctx) -> {tile(t), base(x, y, dx, dy), apart(a, b), walk(x, y, height, dx, dy), may(from, to, height), clear(x, y, out)}
+//   createDecks(ctx) -> {tile(t), base(x, y, dx, dy), apart(a, b), walk(x, y, height, dx, dy), may(from, to, height), clear(x, y, out),
+//     level(x, y, height), stand(x, y, level), reach(x, y, height)}, where level is "over", "under" or null, as in a link
 import {TILE_FT, tileOf} from "./geo.mjs";
 import {lines, offRoadSteps} from "./streets.mjs";
 
@@ -20,6 +21,8 @@ const LANES = 31;       // ft from the middle of one half of Route 2 to the edge
 const HEAD = 6.5;       // ft a walker needs to pass below
 const DROP = 2.5;       // ft a walker steps up or down at most beside a deck
 const RAIL = 3.5;       // ft
+const POST = 2.2;       // ft, each side of a square column
+const BODY = 1;         // ft a walker keeps off a column
 const ALONG = 0.8;      // the cosine within which something is going the way of the street on top
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -119,6 +122,12 @@ export function deckIndex(doc, ground) {
       d.below.sort((a, b) => a - b);
       // The wall under each end stands clear of Route 2.
       d.walls = [Math.min(WALL, d.below[0] - LANES - 1), d.long - Math.min(WALL, d.long - d.below[d.below.length - 1] - LANES - 1)];
+      // One row of columns between the two halves of Route 2, under a beam that follows the underside from side to side.
+      d.beam = null;
+      if (d.below.length < 2) continue;
+      const v = (d.below[0] + d.below[d.below.length - 1]) / 2, w = top(d, v, 0, 0), e = top(d, v, 4, 1), wide = Math.hypot(e[0] - w[0], e[1] - w[1]);
+      const p = t => [0, 1, 2].map(i => mix(w[i], e[i], t) - (i === 2 ? DEEP : 0)), a = p(3 / wide), b = p(1 - 3 / wide), n = Math.round((wide - 6) / 15);
+      d.beam = {v, a, b, posts: Array.from({length: n + 1}, (_, c) => [0, 1, 2].map(i => mix(a[i], b[i], (c + 0.15) / (n + 0.3))))};
     }
   }
   return {list, at, top, rings, under, streets};
@@ -186,14 +195,34 @@ export function createDecks(ctx) {
     if (!hit) return g;
     return (height === null ? along(hit.d, dx, dy) : Math.abs(hit.base - height) < Math.abs(g - height)) ? hit.base : g;
   }
-  /** Whether a walker whose feet are at `height` can step from one point to the next: not over the railing, nor into the wall at the end. */
+  /** The level something at `height` is on, as a link keeps it: "over" or "under" a bridge, or null where there is only one level. */
+  function level(x, y, height) {
+    const hit = at(x, y), g = ground(x, y);
+    return !hit || Math.abs(hit.base - g) < DROP ? null : Math.abs(hit.base - height) < Math.abs(g - height) ? "over" : "under";
+  }
+  /** The height of someone who arrives at (x, y) on that level. Null where a link does not say which, and while the bridges are not in yet. */
+  function stand(x, y, on) {
+    const hit = at(x, y);
+    return !data.decks || hit && !on ? null : hit && on === "over" ? hit.base : ground(x, y);
+  }
+  /** For the navigator's nearest(): turns down the streets on the other level from someone at (x, y) and `height`. */
+  const reach = (x, y, height) => (px, py, dx, dy) => !apart({x, y, z: height}, {x: px, y: py, z: base(px, py, dx, dy)});
+  /** Whether a step from one point to the next ends in a column, or goes through one. */
+  function post(d, from, to) {
+    const dx = to[0] - from[0], dy = to[1] - from[1], l2 = dx * dx + dy * dy || 1;
+    return !!d.beam?.posts.some(([x, y]) => {
+      const t = Math.max(0, Math.min(1, ((x - from[0]) * dx + (y - from[1]) * dy) / l2)), near = Math.hypot(from[0] + dx * t - x, from[1] + dy * t - y);
+      return near < POST * Math.SQRT1_2 + BODY && near < Math.hypot(from[0] - x, from[1] - y) - 1e-6; // one who is that near may step away
+    });
+  }
+  /** Whether a walker whose feet are at `height` can step from one point to the next: not over the railing, nor into a column or the wall at the end. */
   function may(from, to, height) {
     const a = at(...from), b = at(...to);
     if (!a && !b) return true;
     const next = walk(...to, height);
     if (Math.abs(next - height) > DROP) return false;
     if (!b) return true;
-    if (next !== b.base) return b.base - DEEP - next > HEAD && b.at > b.d.walls[0] + 2 && b.at < b.d.walls[1] - 2; // room below, and not into the end wall
+    if (next !== b.base) return b.base - DEEP - next > HEAD && b.at > b.d.walls[0] + 2 && b.at < b.d.walls[1] - 2 && !post(b.d, from, to); // room below, and not into the end wall or a column
     return b.edge > 1.5 || next - ground(...to) < DROP || (!!a && b.edge >= a.edge); // the railing
   }
   /** False where a post, a parked car or a tree would stand on a deck, or come up through one. */
@@ -215,11 +244,12 @@ export function createDecks(ctx) {
       }
       this.ix.push(j, j + 1, j + 2, j, j + 2, j + 3);
     }
-    /** A square bar from a to b (its top middle), `w` wide and `h` deep. */
-    bar(a, b, w, h, color) {
+    /** A square bar from a to b (its top middle), `w` wide and `h` deep. With `ends`, closed at both. */
+    bar(a, b, w, h, color, ends = false) {
       const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
       const c = (p, s, z) => [p[0] + nx * s, p[1] + ny * s, p[2] - z];
       for (const [s, e, z, v] of [[1, -1, 0, 0], [1, 1, h, 0], [-1, -1, 0, h], [-1, 1, h, h]]) this.quad(c(a, s, z), c(a, e, v), c(b, e, v), c(b, s, z), color);
+      if (ends) for (const p of [a, b]) this.quad(c(p, 1, 0), c(p, -1, 0), c(p, -1, h), c(p, 1, h), color);
     }
     /** An upright post with a square foot `w` wide, or `deep` along the direction [ux, uy]. */
     post([x, y, z], bottom, w, color, [ux, uy], deep = w) {
@@ -295,14 +325,9 @@ export function createDecks(ctx) {
         const [p, q] = [i / 4, (i + 1) / 4].map(s => top(d, v, j, s));
         sides.quad([p[0], p[1], ground(p[0], p[1]) - 1], up(p, -0.2), up(q, -0.2), [q[0], q[1], ground(q[0], q[1]) - 1], tint.under);
       }
-      // One row of columns between the two halves of Route 2, under a beam.
-      if (d.below.length > 1) {
-        const v = (d.below[0] + d.below[d.below.length - 1]) / 2, a = up(top(d, v, 0, 0.3), -DEEP), b = up(top(d, v, 4, 0.7), -DEEP), low = Math.min(a[2], b[2]), n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 15);
-        body.bar([a[0], a[1], low + 0.5], [b[0], b[1], low + 0.5], 2.6, 2.8, tint.concrete);
-        for (let c = 0; c <= n; c++) {
-          const [x, y] = [0, 1].map(i => mix(a[i], b[i], (c + 0.15) / (n + 0.3)));
-          body.post([x, y, low - 1], ground(x, y) - 1, 2.2, tint.concrete, d.c);
-        }
+      if (d.beam) {
+        body.bar(up(d.beam.a, 0.5), up(d.beam.b, 0.5), 2.6, 2.8, tint.concrete, true);
+        for (const [x, y, z] of d.beam.posts) body.post([x, y, z - 1], ground(x, y) - 1, POST, tint.concrete, d.c);
       }
       // White dashes between the lanes of each side: how many lanes is OpenStreetMap's, where they run is drawn.
       for (const {side: i, from, to, count} of d.lanes)
@@ -346,5 +371,5 @@ export function createDecks(ctx) {
     return group.children.length ? group : null;
   }
 
-  return {tile, at, base, apart, walk, may, clear};
+  return {tile, at, base, apart, walk, may, clear, level, stand, reach};
 }

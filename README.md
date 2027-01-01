@@ -54,7 +54,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 
 ## Street photos and mistakes
 
-In the walk, press the street name for a link to the spot, a street photo and a mistake report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here.
+In the walk, press the street name for a link to the spot, a street photo and a mistake report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here. At a bridge over Route 2, `&level=over` or `&level=under` says which level.
 
 A street photo opens Google Street View in a new tab. Looking is fine. Copying is not. Nobody may copy from Street View, trace it or measure from it for this map, whether a picture, a name or a size. [Google's guidelines](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) forbid it. The same goes for anyone helping to build the map, person or program.
 

@@ -74,6 +74,7 @@ export function createMovement(ctx) {
   let yaw = 0, tilt = 0, shownYaw = 0, shownTilt = 0, ease = 0;
   const still = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   let pos = null, foot = [0, 0], auto = false, pendingTurn = null, snapWanted = null;
+  let layersIn = false;
   let level = null; // the height the walker stands at: on a bridge over Route 2 or below it (deck.mjs). Null after a jump
   let line = null, lineHeading = null; // the smoothed walked point on a street, and the heading Walk steers by
   let pace = readPace(), lastStreet = null, captureOn = false, holding = 0;
@@ -163,9 +164,10 @@ export function createMovement(ctx) {
     kept = false;
   }
   const heading = () => ({dx: Math.sin(yaw), dy: Math.cos(yaw)});
+  // The nearest street on the walker's own level: not Route 2 from a bridge over it, nor the bridge from below.
   function rail(x, y) {
     const n = nav();
-    return n ? n.nearest(x, y, heading()) : null;
+    return n ? n.nearest(x, y, {...heading(), allow: level === null ? undefined : ctx.get("decks").reach(x, y, level)}) : null;
   }
   function turnToPath() {
     yaw = pathHeading();
@@ -174,10 +176,20 @@ export function createMovement(ctx) {
     ease = 0.45;
   }
 
+  // The level walked on. On a street, the one that street runs on. Off it, the one nearest to where the walker stood. A link keeps it.
+  function settle() {
+    if (!layersIn) return ctx.data.terrain.surface(at().x, at().y); // the bridges are not in yet: what the link said still holds
+    const s = at(), decks = ctx.get("decks");
+    level = decks.walk(s.x, s.y, foot ? level : null, s.dx, s.dy);
+    state.level = decks.level(s.x, s.y, level);
+    return level;
+  }
+
   function place() {
     const s = at();
     state.x = s.x;
     state.y = s.y;
+    settle();
     ctx.save();
     if (s.name !== lastStreet) {
       lastStreet = s.name;
@@ -193,8 +205,8 @@ export function createMovement(ctx) {
     ease = 0;
   }
 
-  // Exactly here (an address with coordinates, the capture views, the hash).
-  function goTo(x, y, h) {
+  // Exactly here (an address with coordinates, the capture views, the hash), "over" or "under" a bridge where the link says so.
+  function goTo(x, y, h, on = null) {
     clearTurn();
     ctx.emit("jump");
     setWalking(false);
@@ -205,6 +217,8 @@ export function createMovement(ctx) {
       state.place = null;
       [x, y, h] = [v.x, v.y, tall ? v.portrait : v.heading];
     }
+    state.level = on;
+    level = ctx.get("decks").stand(x, y, on);
     foot = [x, y];
     pos = rail(x, y);
     onLine();
@@ -245,7 +259,8 @@ export function createMovement(ctx) {
   }
   ctx.on("jump", () => (level = null));
   ctx.on("layers", () => {
-    level = null;
+    layersIn = true;
+    level = ctx.get("decks").stand(...(foot || line || [state.x, state.y]), state.level);
     if (snapWanted) snap();
     else if (foot) {
       pos = rail(...foot);
@@ -438,7 +453,8 @@ export function createMovement(ctx) {
       const c = Math.cos(t), s = Math.sin(t);
       const p = w.move(...from, (dir[0] * c + dir[1] * s) * feet, (dir[1] * c - dir[0] * s) * feet);
       if (Math.hypot(p[0] - from[0], p[1] - from[1]) < 1e-4) continue;
-      if (level !== null && !ctx.get("decks").may(from, p, level)) continue; // a railing, or the wall under a bridge
+      if (level !== null && !ctx.get("decks").may(from, p, level)) continue; // a railing, or a column or the wall under a bridge
+      if (state.level !== "over" && ctx.data.terrain.edge(from, p)) continue; // the edge of a wall or a steep bank
       if (cars.length) {
         const g = gap(p);
         if (g < CAR_GAP && g < g0) continue;
@@ -451,8 +467,8 @@ export function createMovement(ctx) {
     if (!next) return;
     const n = nav();
     if (n) {
-      const road = n.nearest(next[0], next[1], heading());
-      if (road && road.dist > FARTHEST && road.dist > n.nearest(...from).dist) return;
+      const road = rail(...next);
+      if (road && road.dist > FARTHEST && road.dist > rail(...from)?.dist) return;
       pos = road;
     }
     clearTurn();
@@ -466,7 +482,7 @@ export function createMovement(ctx) {
   function stand(x, y, h, t) {
     clearTurn();
     setWalking(false);
-    level = null;
+    level = ctx.get("decks").stand(x, y, null);
     foot = [x, y];
     pos = rail(x, y);
     onLine();
@@ -561,6 +577,7 @@ export function createMovement(ctx) {
       return s ? Math.hypot(foot[0] - s.x, foot[1] - s.y) : 0;
     },
     position: () => ({...at(), yaw, onStreet: !foot}),
+    road: () => rail(at().x, at().y),
     inside: (x, y) => wallsAt(x, y).inside(x, y),
     setCapture(on) {
       captureOn = on;
@@ -720,8 +737,7 @@ export function createMovement(ctx) {
     shownYaw += wrap(yaw - shownYaw) * k;
     shownTilt += (tilt - shownTilt) * k;
     if (Math.abs(wrap(yaw - shownYaw)) < 1e-4 && Math.abs(tilt - shownTilt) < 1e-4) ease = 0;
-    // On a street, the level that street runs on. Off it, the level nearest to where the walker stood.
-    const s = at(), decks = ctx.get("decks"), ground = level = decks.walk(s.x, s.y, foot ? level : null, s.dx, s.dy);
+    const s = at(), decks = ctx.get("decks"), ground = settle();
     if (roof) {
       // Behind and above the walker, looking down at a point 15 ft over the walker's ground
       // (viewer/walk.js); never lower than 30 ft over a hill behind.

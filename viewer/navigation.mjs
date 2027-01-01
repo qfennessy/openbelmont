@@ -225,6 +225,7 @@ export function createNavigator(paths, options = {}) {
     }
   }
 
+  // opt.allow(px, py, dx, dy) may turn down a street's nearest point, as one on another level (a bridge, or the road below it).
   function nearest(x, y, opt = {}) {
     if (!gw || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     const maxDist = opt.maxDist ?? Infinity;
@@ -251,7 +252,7 @@ export function createNavigator(paths, options = {}) {
         let s = ((x - ax) * ux + (y - ay) * uy) / L2;
         s = s < 0 ? 0 : s > 1 ? 1 : s;
         const dd = Math.hypot(ax + s * ux - x, ay + s * uy - y);
-        if (dd < best || (dd === best && i < bi)) {
+        if ((dd < best || (dd === best && i < bi)) && (!opt.allow || opt.allow(ax + s * ux, ay + s * uy, ux, uy))) {
           best = dd;
           bi = i;
           bk = k;

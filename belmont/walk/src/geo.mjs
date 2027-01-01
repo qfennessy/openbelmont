@@ -69,8 +69,17 @@ export function terrain(json) {
     }
     return out;
   }
+  /** How many feet the drawn ground rises in 1 at a point. */
+  const slope = (x, y) => Math.hypot(surface(x + 0.1, y) - surface(x - 0.1, y), surface(x, y + 0.1) - surface(x, y - 0.1)) / 0.2;
+  /** Whether a walker's step goes over the edge of a wall or a bank steeper than `most` ft in 1, up or down. One who stands on such a bank may leave it. */
+  function edge(from, to, most = 1.5) {
+    if (slope(...from) > most) return false;
+    const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]));
+    for (let k = 1; k <= n; k++) if (slope(from[0] + (to[0] - from[0]) * k / n, from[1] + (to[1] - from[1]) * k / n) > most) return true;
+    return false;
+  }
   const bounds = {west: g.west, north: g.north, east: g.west + (cols - 1) * g.step, south: g.north - (rows - 1) * g.step};
-  return {height, surface, fine, steep, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
+  return {height, surface, fine, steep, edge, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
 }
 
 export const tileOf = (x, y) => [Math.floor(x / TILE_FT), Math.floor(y / TILE_FT)];
@@ -92,23 +101,25 @@ export function tilesNear(x, y, r) {
 
 const MODES = ["illustrated", "geometry"];
 
-/** A link any city project can write: #at=latitude,longitude,heading (Open Charlottesville's). Returns
- * {x, y, heading} in local feet and degrees, or null. */
+const onLevel = word => (word === "over" || word === "under" ? word : null);
+
+/** A link any city project can write: #at=latitude,longitude,heading (Open Charlottesville's), with &level=over or under at a
+ * bridge over a road. Returns {x, y, heading, level} in local feet and degrees, or null. */
 export function readAt(hash) {
   const q = new URLSearchParams(String(hash || "").replace(/^#/, "")), n = "(-?\\d+(?:\\.\\d+)?)";
   const m = new RegExp(`^${n},${n}(?:,${n})?$`).exec(q.get("at") || "");
   if (!m || Math.abs(m[1]) > 90 || Math.abs(m[2]) > 180) return null;
   const [x, y] = project(Number(m[2]), Number(m[1]));
-  return {x, y, heading: ((Number(m[3] || 0) % 360) + 360) % 360};
+  return {x, y, heading: ((Number(m[3] || 0) % 360) + 360) % 360, level: onLevel(q.get("level"))};
 }
 
 /** The same kind of link for a spot in local feet. */
-export function writeAt(x, y, heading) {
+export function writeAt(x, y, heading, level = null) {
   const [lon, lat] = unproject(x, y);
-  return `#at=${lat.toFixed(6)},${lon.toFixed(6)},${((Math.round(heading) % 360) + 360) % 360}`;
+  return `#at=${lat.toFixed(6)},${lon.toFixed(6)},${((Math.round(heading) % 360) + 360) % 360}${level ? "&level=" + level : ""}`;
 }
 
-/** View state from location.search and location.hash. Hash: #east,north,heading in local feet and degrees. */
+/** View state from location.search and location.hash. Hash: #east,north,heading in local feet and degrees, and "over" or "under" at a bridge over a road. */
 /** A spot to face from the nearest street, from the parcel map's and atlas's "Open in the Walk" links:
  * #to=x,y in local feet. Returns {x, y} or null. */
 export function readTarget(hash) {
@@ -122,7 +133,7 @@ export function readState(search, hash, places, start = {place: "downtown-mall",
   const q = new URLSearchParams(String(search || "").replace(/^\?/, ""));
   const mode = MODES.includes(q.get("mode")) ? q.get("mode") : "illustrated";
   const city = q.get("city") !== "0";
-  const parts = String(hash || "").replace(/^#/, "").split(",").map(Number);
+  const words = String(hash || "").replace(/^#/, "").split(","), parts = words.map(Number);
   const first = places.find(p => p.key === start.place) || places[0];
   const home = {x: first.point[0] / 10, y: first.point[1] / 10, heading: start.heading_deg || 0, place: first.key};
   let view = home;
@@ -133,12 +144,12 @@ export function readState(search, hash, places, start = {place: "downtown-mall",
   // Load around the spot; the start moves to the nearest street once the streets are in.
   else if (target) view = {x: target.x, y: target.y, heading: 0, place: null};
   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {
-    view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null};
+    view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null, level: onLevel(words[3])};
   }
   // A spot off the drawn ground, as a link from another town can be: a search for its street would never end.
   if (bounds && !(view.x >= bounds.west && view.x <= bounds.east && view.y >= bounds.south && view.y <= bounds.north)) view = home;
   const year = /^\d{4}$/.test(q.get("year")) ? Number(q.get("year")) : null; // time.mjs
-  return {mode, city, year, ages: q.get("ages") === "1", ...view};
+  return {mode, city, year, ages: q.get("ages") === "1", level: null, ...view};
 }
 
 /** The address for a view: query keeps the mode and the City switch, the hash keeps position and heading. */
@@ -157,7 +168,7 @@ export function writeState(s) {
   if (s.ages) q.set("ages", "1");
   const qs = q.toString();
   const h = ((Math.round(s.heading) % 360) + 360) % 360;
-  return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h;
+  return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h + (s.level ? "," + s.level : "");
 }
 
 /** Puts a change of what is shown in the page's own address, {name: value or ""}, with the spot, so that a reload or a copied address opens the same. */
