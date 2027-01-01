@@ -49,7 +49,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 - Historic districts and the demolition delay list come from the Town's own map and list, matched to buildings by outline and address. A listed place that fails either test is left out: 8 of 182 are, including 3 the list marks as removed.
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
 - From 1917 to 1927 the years panel also shows 404 buildings that are gone today, from the fire insurance map of March 1922. The map gives their outline, material, use and floors. Their heights are estimated from the floors. When each was built and torn down is not known. A building that might still stand is left out, and so are small sheds. In other years, buildings that were torn down are missing.
-- Owner names, sale prices and values are never read from the assessor's file. Old maps may show the names printed on them, up to 1940. The atlas of 1898 names every landowner, and the maps of 1922 and 1931 have a few. A card gives the owner of 1931 for 3,516 of today's lots, from the Town's typed lists. They were read by computer: of 100 checked by eye, one had a wrong letter.
+- Owner names, sale prices and values are never read from the assessor's file. Old maps may show the names printed on them, up to 1940. The atlas of 1898 names every landowner, and the maps of 1905 to 1931 have a few. A card gives the owner of 1931 for 3,516 of today's lots, from the Town's typed lists. They were read by computer: of 100 checked by eye, one had a wrong letter.
 
 ## Street photos and mistakes
 
@@ -91,6 +91,7 @@ venv/bin/python build/trains.py raw data      # the two tracks and the commuter 
 venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map, zoning and the Town's historic districts and list for the cards
 venv/bin/python build/old_map.py raw data      # the fire insurance map of 1922. First place it with sanborn-maps: the steps are at the top of build/old_map_setup.py
 venv/bin/python build/gone_1922.py raw data    # the buildings of 1922 that are gone today, after old_map.py and sanborn-maps: the steps are at the top of the script
+venv/bin/python build/old_map_early.py raw data # the fire insurance maps of 1905, 1910 and 1915: 1 minute, after old_map_setup.py and a download of 30 scans
 venv/bin/python build/old_map_1898.py raw data # the atlas of 1898: half a minute, after a download of 7 scans
 venv/bin/python build/old_map_1931.py raw data # the Town's plans of 1931: 2 minutes, after a download of 68 scans
 venv/bin/python build/owners_1931.py raw data # the owners of 1931 for the cards, on a Mac with tesseract: 6 minutes the first time, with a download
