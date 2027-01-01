@@ -153,10 +153,7 @@ export function createWalks(ctx) {
     $("#walkClose").addEventListener("click", close);
     $("#walkBack").addEventListener("click", () => step(-1));
     $("#walkNext").addEventListener("click", () => step(1));
-    $("#walkMap").addEventListener("click", () => {
-      $("#openMap").click();
-      if ($("#cityOld").getAttribute("aria-pressed") !== "true") $("#cityOld").click();
-    });
+    $("#walkMap").addEventListener("click", () => ctx.get("ui").cityMap().openOld(1922));
     card.addEventListener("keydown", e => {
       if (e.code !== "Escape") return;
       e.stopPropagation();

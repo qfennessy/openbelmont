@@ -32,48 +32,51 @@ async function open() {
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
   return {page, problems};
 }
-// The map of 1922 is loaded only when asked for, and its property lines lie under today's at one crossing.
+// An old map is loaded only when asked for, and its property lines lie under today's at one crossing.
+const OLD = {1922: "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25", 1931: "1 to 67"};
 const CORNER = [[4857,-5724],[4861,-5674],[4866,-5725],[4873,-5725],[4881,-5676],[4890,-5677],[4894,-5727],[4902,-5728],[4909,-5765],[4909,-5757],[4910,-5679],[4911,-5740],[4917,-5679],[4925,-5680],[4933,-5681],[4943,-5681],[4948,-5779],[4949,-5770],[4950,-5754],[4951,-5744],[4953,-5682],[4959,-5731],[4963,-5683],[4969,-5732],[4975,-5684],[4980,-5733],[4988,-5734],[4990,-5686],[4998,-5686],[5005,-5687]];
 async function oldMap(page, problems) {
   const asked = [];
   const note = r => r.url().includes("/data/oldmap/") && asked.push(r.url());
   page.on("request", note);
   await page.locator("#map").click();
-  if (asked.length || await page.locator("#citySplit").isVisible()) problems.push("the map of 1922 loaded before it was asked for");
-  await page.locator("#cityOld").click();
-  await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().old().sheets.length, null, {timeout: 15000 * SLOW}).catch(() => problems.push("the map of 1922 did not load"));
-  await page.waitForTimeout(1500);
-  const has = await page.evaluate(() => {
-    const old = belmontWalk.modules.ui.cityMap().old();
-    return {sheets: old.sheets.map(s => s.sheet).join(), cushing: old.covers(1550, -4700), center: old.covers(560, 960)};
-  });
-  if (has.sheets !== "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25" || !has.cushing || !has.center) problems.push("the map of 1922 does not have its sheets: " + JSON.stringify(has));
-  await page.screenshot({path: join(options.out, `map1922-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
-  if (!await page.locator("#cityOldKey").isVisible()) problems.push("the map of 1922 does not say what it is");
-  // Ink under today's lines, against ink 15 ft off them: a sheet in the wrong place scores no better on than off.
-  const ink = () => page.evaluate(points => {
-    const old = belmontWalk.modules.ui.cityMap().old(), c = document.createElement("canvas"), o = c.getContext("2d", {willReadFrequently: true});
-    const [cx, cy] = [4930, -5720], k = 2, w = 320, h = 320;
-    c.width = w;
-    c.height = h;
-    old.paint(o, {cx, cy, k, w, h, dpr: 1});
-    const data = o.getImageData(0, 0, w, h).data;
-    const dark = (x, y) => {
-      for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
-        const i = 4 * (Math.round(w / 2 + (x - cx) * k + dx) + w * Math.round(h / 2 - (y - cy) * k + dy));
-        if (data[i + 3] > 200 && data[i] + data[i + 1] + data[i + 2] < 400) return 1;
-      }
-      return 0;
-    };
-    const share = (dx, dy) => points.reduce((n, [x, y]) => n + dark(x + dx, y + dy), 0) / points.length;
-    return {on: share(0, 0), off: Math.max(share(15, 15), share(-15, -15), share(15, -15), share(-15, 15)), covered: old.covers(cx, cy)};
-  }, CORNER);
-  await ink();
-  await page.waitForTimeout(1500);
-  const got = await ink();
-  if (!got.covered || got.on < 0.7 || got.on - got.off < 0.3) problems.push("the map of 1922 is not lined up at Fairview Avenue and Falmouth Street: " + JSON.stringify(got));
-  await page.locator("#cityOld").click();
-  if (await page.locator("#citySplit").isVisible()) problems.push("the map of 1922 did not close");
+  if (asked.length || await page.locator("#citySplit").isVisible()) problems.push("an old map loaded before it was asked for");
+  for (const year in OLD) {
+    await page.locator("#cityOld").selectOption(year);
+    await page.waitForFunction(() => belmontWalk.modules.ui.cityMap().old().sheets.length, null, {timeout: 15000 * SLOW}).catch(() => problems.push(`the map of ${year} did not load`));
+    await page.waitForTimeout(1500);
+    const has = await page.evaluate(() => {
+      const old = belmontWalk.modules.ui.cityMap().old();
+      return {sheets: old.sheets.map(s => s.sheet).join(), cushing: old.covers(1550, -4700), center: old.covers(560, 960)};
+    });
+    if (has.sheets !== OLD[year] || !has.cushing || !has.center) problems.push(`the map of ${year} does not have its sheets: ` + JSON.stringify(has));
+    await page.screenshot({path: join(options.out, `map${year}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    if (!await page.locator("#cityOldKey").isVisible()) problems.push(`the map of ${year} does not say what it is`);
+    // Ink under today's lines, against ink 15 ft off them: a sheet in the wrong place scores no better on than off.
+    const ink = () => page.evaluate(points => {
+      const old = belmontWalk.modules.ui.cityMap().old(), c = document.createElement("canvas"), o = c.getContext("2d", {willReadFrequently: true});
+      const [cx, cy] = [4930, -5720], k = 2, w = 320, h = 320;
+      c.width = w;
+      c.height = h;
+      old.paint(o, {cx, cy, k, w, h, dpr: 1});
+      const data = o.getImageData(0, 0, w, h).data;
+      const dark = (x, y) => {
+        for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
+          const i = 4 * (Math.round(w / 2 + (x - cx) * k + dx) + w * Math.round(h / 2 - (y - cy) * k + dy));
+          if (data[i + 3] > 200 && data[i] + data[i + 1] + data[i + 2] < 400) return 1;
+        }
+        return 0;
+      };
+      const share = (dx, dy) => points.reduce((n, [x, y]) => n + dark(x + dx, y + dy), 0) / points.length;
+      return {on: share(0, 0), off: Math.max(share(15, 15), share(-15, -15), share(15, -15), share(-15, 15)), covered: old.covers(cx, cy)};
+    }, CORNER);
+    await ink();
+    await page.waitForTimeout(1500);
+    const got = await ink();
+    if (!got.covered || got.on < 0.7 || got.on - got.off < 0.3) problems.push(`the map of ${year} is not lined up at Fairview Avenue and Falmouth Street: ` + JSON.stringify(got));
+  }
+  await page.locator("#cityOld").selectOption("");
+  if (await page.locator("#citySplit").isVisible()) problems.push("the old map did not close");
   await page.locator("#cityClose").click();
   page.off("request", note);
 }
@@ -663,7 +666,7 @@ async function walkChecks(only) {
       if (walk.stops.some(s => s.map1922)) {
         await page.locator("#walkNext").click();
         await page.locator("#walkMap").click();
-        if (await page.locator("#cityOld").getAttribute("aria-pressed") !== "true") problems.push("the walk's button does not open the map of 1922");
+        if (await page.locator("#cityOld").inputValue() !== "1922") problems.push("the walk's button does not open the map of 1922");
         await page.locator("#cityClose").click();
       }
       await page.locator("#walkClose").click();

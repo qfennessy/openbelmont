@@ -10,6 +10,8 @@
 // Interface: createTime(ctx) -> {wire(), frame(dt, now), on(), past(), ages(), moving(), gone(row), colour(row),
 //   built(row), year(), last, version(), dress(group), mapNote()}; eraMaterial(material). Emits "year" when the year or the
 //   colours change, and "shade" when the shadows are due.
+import {nearest} from "./oldmap.mjs";
+
 const FIRST = 1800, OPENS_AT = 1950, RISE = 3; // years a building takes to rise in play
 // Oldest to newest, dark to light in one warm run, 25 years each. The grey for no year is outside the run.
 export const AGES = [["#4b1235", "Before 1900"], ["#9c2f22", "1900 to 1924"], ["#d2601f", "1925 to 1949"], ["#ec9a3c", "1950 to 1974"],
@@ -132,6 +134,7 @@ export function createTime(ctx) {
     $("#yearPlay").classList.toggle("on", playing);
     $("#yearPlay path").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
     $("#yearAges").checked = ages;
+    $("#yearOld").textContent = nearest(year) + " map";
     $("#ageKey").hidden = !ages;
     if (ready) $("#yearUnknown").textContent = `${number(total - years.length)} buildings with no year on record stay, in gray.`;
   }
@@ -189,7 +192,7 @@ export function createTime(ctx) {
     range.max = last;
     $("#ageKey").innerHTML = KEY;
     $("#yearsButton").addEventListener("click", () => open(!on));
-    $("#yearOld").addEventListener("click", () => ctx.get("ui").cityMap().openOld());
+    $("#yearOld").addEventListener("click", () => ctx.get("ui").cityMap().openOld(nearest(year)));
     $("#yearsClose").addEventListener("click", () => {
       open(false);
       $("#yearsButton").focus({preventScroll: true});
