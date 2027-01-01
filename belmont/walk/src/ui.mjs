@@ -861,9 +861,11 @@ export function createUI(ctx) {
       row("Address", rec.name && rec.address ? esc(titleCase(rec.address)) : "") +
       row("Walls", rec.walls ? esc(plain(rec.walls)) : "") +
       row("Roof shape", rec.roofFaces ? (rec.roofHigh ? `${rec.roofFaces} ${rec.roofFaces === 1 ? "face" : "faces"}, up to ${Math.round(rec.roofHigh)} ft above the ground.` : "Flat.") + ` Measured by laser in ${rec.roofSurvey}` : "") +
-      row("Roof color", rec.roofColor && ctx.style().name === "illustrated" ? esc(plain(rec.roofColor)) + `<small>Read from the State's aerial picture of spring 2025</small>` : "") +
+      row("Roof color", rec.roofColor && ctx.style().name === "illustrated" ? esc(plain(rec.roofColor)) + ` <small>(read from the State's aerial picture of spring 2025)</small>` : "") +
       row("Roof", rec.roofCover ? esc(plain(rec.roofCover)) : "") +
-      row("Stories", f && f.stories ? esc(String(f.stories)) : "") +
+      // The assessor counts a parcel's main building, and a condo's record may be for one unit of a tall building.
+      row("Stories", !f || !f.stories ? "" : !f.main ? `None on record<small> (the parcel's main building: ${esc(String(f.stories))})</small>` :
+        esc(String(f.stories)) + (/condo/i.test(f.use) ? "<small> (the assessor's condo record, which may be for one unit)</small>" : "")) +
       row("Built", rec.opened ? `Opened in ${rec.opened}` : f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +

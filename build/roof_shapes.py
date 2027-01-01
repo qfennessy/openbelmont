@@ -32,6 +32,7 @@ NEAR = 0.45        # feet: a point this close to a face is on it
 LEAST = 16         # square feet: the smallest face looked for
 REACH = 7          # feet: the most that an outline and the survey may disagree
 EDGE, JUMP = 0.7, 0.1  # what a foot of edge costs, and each foot of step along it, in square feet of badly fitted roof
+LOFT = 12          # feet: a small face this far over the rest of a house is a tree or a pole, not its roof
 FIT, GOOD = 0.8, 0.82   # feet, and the share of points that must be within them
 
 
@@ -481,6 +482,33 @@ def shape(poly, p, ground, outline):
     return ("shape", good, mid, [round(top - ground, 1), x0, y0, [int(n) for c in v for n in (c[0] - x0, c[1] - y0)], recs])
 
 
+def lower(rec):
+    """A small face that floats far over the rest of a house is a tree over it. It gets the slope of the face beside it."""
+    high, x0, y0, v, faces = rec
+    v = np.array(v).reshape(-1, 2)
+    top = lambda f, by: f[2] / 10 + v[by[3:]] @ f[:2] / 1e4  # the heights of the plane of f at the corners of by
+    area = np.array([Polygon(v[f[3:]]).area for f in faces]) / 100
+    main = area > 0.12 * area.sum()
+    if not main.any():
+        return rec, 0
+    tops = np.array([top(f, f).max() for f in faces])
+    order = np.argsort(tops)  # the top of a main face, or of the faces that cover half the house where that is higher
+    roof = max(tops[main].max(), tops[order][np.searchsorted(np.cumsum(area[order]), 0.55 * area.sum())])
+    over = np.array([not m and top(f, f).min() > roof + LOFT for f, m in zip(faces, main)])
+    if not over.any() or area[over].sum() > 0.5 * area.sum():
+        return rec, 0
+    sides = [{tuple(sorted(e)) for e in zip(f[3:], f[4:] + f[3:4])} for f in faces]
+    long = lambda i, j: sum(np.hypot(*(v[a] - v[b])) for a, b in sides[i] & sides[j])
+    out, todo = [list(f) for f in faces], set(np.flatnonzero(over).tolist())
+    while todo:
+        i, j = max(((i, j) for i in todo for j in range(len(faces)) if j not in todo), key=lambda p: long(*p))
+        out[i][:3] = out[j][:3]
+        if top(out[i], out[i]).max() > roof + 1:  # a steep face beside it does not carry on up
+            out[i][:3] = [0, 0, round(roof * 10)]
+        todo.discard(i)
+    return [round(high - tops.max() + max(top(f, f).max() for f in out), 1), x0, y0, v.ravel().tolist(), out], int(over.sum())
+
+
 def work(job):
     row, poly, p, ground, outline = job
     try:
@@ -581,10 +609,17 @@ def main():
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) - 4)) as pool:
         done = list(pool.map(work, todo, chunksize=40))
     shapes, flat, good, middle = [], [], [], {}
+    F = json.load(open(DATA / "walk/fronts.json"))
+    house = {s[0] for s in F["structures"] if s[1] >= 0 and F["parcels"][s[1]][1][:1] == "1"}
+    size_of, lowered = {row: poly.area for row, poly, *_ in todo}, {}
     for row, r in done:
         if isinstance(r, str):
             n[r] = n.get(r, 0) + 1
             continue
+        if r[0] == "shape" and row in house and size_of[row] < 5000:
+            rec, n_ = lower(r[3])
+            if n_:
+                r, lowered[row] = (*r[:3], rec), n_
         good.append(r[1])
         flat.append(row) if r[0] == "flat" else shapes.append([row, *r[3]])
         middle[row] = r[2]
@@ -599,6 +634,7 @@ def main():
         json.dump(doc, open(folder / f.name, "w"), separators=(",", ":"))
         size += (folder / f.name).stat().st_size
     print(len(shapes), "roofs with", sum(len(s[5]) for s in shapes), "faces, and", len(flat), "flat, of", len(todo) + sum(v for k, v in n.items() if k in ("newer than the survey", "drawn by its levels", "several outlines or a courtyard", "bad outline")))
+    print("trees taken off", len(lowered), "houses:", *sorted(lowered))
     print("left out:", n, "; heights added:", added)
     print("points within", FIT, "ft of their face: half the roofs over", round(float(np.median(good)) * 100), "percent;", size, "bytes;", round(time.time() - t0), "s")
 
