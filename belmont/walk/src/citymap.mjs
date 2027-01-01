@@ -1,7 +1,7 @@
 // The city map: the whole city, north up, over the walk. Drag and zoom it, tap a street or a named place,
 // then Go here. Everything on it is a record: City and OpenStreetMap parks, water, buildings and rail, the
 // mapped streets, the city line and the named places. The building outlines load the first time it opens
-// (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The old maps of 1898, 1922 and 1931 (oldmap.mjs)
+// (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The old maps of 1898 to 1931 (oldmap.mjs)
 // can lie over it, left of a line that drags, with today's streets drawn across it. One layer of records at a time
 // (maplayers.mjs) can be laid over it, and a tap then also says what that record is there.
 //
@@ -14,6 +14,7 @@ const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const CUSHING = [1550, -4700]; // feet: east of Cushing Square, the middle of the best covered ground
+const CENTER = [560, 960]; // feet: Belmont Center, which every map of parts of town covers
 const TODAY = "#7b2cbf"; // today's streets over the old map
 const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 const FINGER = 22; // px round a tap in which a named place, or a named street, wins over a nearer unnamed one
@@ -526,7 +527,7 @@ export function createCityMap(ctx, {find, go}) {
   // ---------- the old maps ----------
 
   const oldPick = $("#cityOld");
-  for (const year in OLD_MAPS) oldPick.add(new Option(year + " map", year));
+  for (const year in OLD_MAPS) oldPick.add(new Option(year + (OLD_MAPS[year].part ? " map, parts" : " map"), year));
   let openings = 0; // a wait begun in one opening of the map must not move the next
   function saySplit() {
     split.setAttribute("aria-valuetext", `${old.year()} on ${split.value} percent of the map, today on the rest`);
@@ -546,10 +547,10 @@ export function createCityMap(ctx, {find, go}) {
     split.setAttribute("aria-label", `Line between the map of ${year} and the map of today`);
     saySplit();
     await ready;
-    if (old.year() !== year || opening !== openings || swap) return;
-    // Close enough to read, over the walker if a sheet reaches there, or else by Cushing Square.
+    if (old.year() !== year || opening !== openings || (swap && (!about.part || old.covers(cx, cy)))) return;
+    // Close enough to read, over the walker if a sheet reaches there, or else by Cushing Square or the Center.
     const me = ctx.get("movement").position();
-    [cx, cy] = old.covers(me.x, me.y) ? [me.x, me.y] : CUSHING;
+    [cx, cy] = old.covers(me.x, me.y) ? [me.x, me.y] : about.part ? CENTER : CUSHING;
     k = Math.max(k, 0.35);
     moved();
     redraw();

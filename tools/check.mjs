@@ -33,10 +33,13 @@ async function open() {
   return {page, problems};
 }
 // An old map is loaded only when asked for, and its property lines lie under today's at one crossing.
-const OLD = {1898: "12,13,14,15,16,17,23", 1922: "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25", 1931: "1 to 67"};
+const OLD = {1898: "12,13,14,15,16,17,23", 1905: "1,2,3,4,5,6,7", 1910: "1,2,3,4,5,6,7,8,9,10", 1915: "2,3,4,5,6,7,8,9,10,11,12,13", 1922: "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25", 1931: "1 to 67"};
 const CORNER = [[4857,-5724],[4861,-5674],[4866,-5725],[4873,-5725],[4881,-5676],[4890,-5677],[4894,-5727],[4902,-5728],[4909,-5765],[4909,-5757],[4910,-5679],[4911,-5740],[4917,-5679],[4925,-5680],[4933,-5681],[4943,-5681],[4948,-5779],[4949,-5770],[4950,-5754],[4951,-5744],[4953,-5682],[4959,-5731],[4963,-5683],[4969,-5732],[4975,-5684],[4980,-5733],[4988,-5734],[4990,-5686],[4998,-5686],[5005,-5687]];
 // The middles of old streets round School Street, where the atlas of 1898 is painted pink.
 const PINK = [[2159,-781],[2203,-680],[2247,-579],[2292,-479],[2336,-378],[2393,-1260],[2398,-1150],[2403,-1040],[2379,-900],[2425,-800],[2471,-700],[2516,-599],[2560,-499],[2605,-398],[2668,-924],[2712,-823],[2756,-722],[2800,-621],[2845,-521],[1914,-613],[1954,-511],[1994,-408],[2854,-1268],[2786,-1181],[2700,-1114],[2604,-1059],[2506,-1010],[2214,-856],[2117,-804],[2019,-753],[2684,-315],[2787,-355],[2760,-317],[2044,-1115],[2146,-1154],[2249,-1193],[2353,-1229]];
+// The middles of houses there from before 1905 that still stand: painted on the maps of 1905, 1910 and 1915.
+const HOUSES = [[1983,-618],[1825,-626],[1955,-668],[2721,-1304],[2463,-1187],[2653,-1274],[2796,-1306],[2610,-1142],[2542,-1113],[2595,-1248],[2339,-1161],[2341,-1095],[2339,-1002],[2677,-1176],[2473,-1073],[2768,-533],[2169,-599],[2645,-479],[2825,-712],[2923,-480],[2447,-600],[2679,-733],[2302,-316],[2528,-725],[2143,-658],[2448,-894],[2395,-425],[2238,-458],[2658,-791],[2861,-648],[2538,-398],[2254,-195],[2742,-910],[2502,-473],[2092,-310],[2885,-580],[2204,-532],[2176,-920],[2564,-659],[2900,-531],[2779,-838],[2339,-558],[2366,-486],[2057,-669],[2626,-861],[2028,-529],[2431,-350],[2241,-789],[2418,-653],[2746,-597],[2121,-894],[2517,-942],[2323,-605],[2117,-260],[2799,-773],[2337,-842],[2496,-802],[2267,-390]];
+const PART = ["1905", "1910", "1915"]; // maps of parts of town
 async function oldMap(page, problems) {
   const asked = [];
   const note = r => r.url().includes("/data/oldmap/") && asked.push(r.url());
@@ -51,11 +54,11 @@ async function oldMap(page, problems) {
       const old = belmontWalk.modules.ui.cityMap().old();
       return {sheets: old.sheets.map(s => s.sheet).join(), cushing: old.covers(1550, -4700), center: old.covers(560, 960)};
     });
-    if (has.sheets !== OLD[year] || !has.cushing || !has.center) problems.push(`the map of ${year} does not have its sheets: ` + JSON.stringify(has));
+    if (has.sheets !== OLD[year] || has.cushing === (year === "1905" || year === "1910") || !has.center) problems.push(`the map of ${year} does not have its sheets: ` + JSON.stringify(has));
     await page.screenshot({path: join(options.out, `map${year}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
     if (!await page.locator("#cityOldKey").isVisible()) problems.push(`the map of ${year} does not say what it is`);
     // Ink under today's lines, against ink 15 ft off them: a sheet in the wrong place scores no better on than off.
-    const streets = year === "1898", ink = () => page.evaluate(({points, streets}) => {
+    const painted = PART.includes(year), streets = year === "1898" || painted, ink = () => page.evaluate(({points, streets, painted}) => {
       const old = belmontWalk.modules.ui.cityMap().old(), c = document.createElement("canvas"), o = c.getContext("2d", {willReadFrequently: true});
       const [cx, cy] = streets ? [2390, -790] : [4930, -5720], k = streets ? 0.5 : 2, w = streets ? 640 : 320, h = streets ? 640 : 320;
       c.width = w;
@@ -71,6 +74,14 @@ async function oldMap(page, problems) {
         return red.sort((a, b) => a - b)[red.length >> 1] > 11 ? 1 : 0;
       };
       const dark = (x, y) => {
+        if (painted) { // yellow, for wood
+          const yellow = [];
+          for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
+            const i = 4 * (Math.round(w / 2 + (x - cx) * k + dx) + w * Math.round(h / 2 - (y - cy) * k + dy));
+            yellow.push(data[i] - data[i + 2]);
+          }
+          return yellow.sort((a, b) => a - b)[40] > 40 ? 1 : 0;
+        }
         if (streets) return pink(x, y);
         for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
           const i = 4 * (Math.round(w / 2 + (x - cx) * k + dx) + w * Math.round(h / 2 - (y - cy) * k + dy));
@@ -81,11 +92,11 @@ async function oldMap(page, problems) {
       const share = (dx, dy) => points.reduce((n, [x, y]) => n + dark(x + dx, y + dy), 0) / points.length;
       const far = streets ? 45 : 15;
       return {on: share(0, 0), off: Math.max(share(far, far), share(-far, -far), share(far, -far), share(-far, far)), covered: old.covers(cx, cy)};
-    }, {points: streets ? PINK : CORNER, streets});
+    }, {points: painted ? HOUSES : streets ? PINK : CORNER, streets, painted});
     await ink();
     await page.waitForTimeout(1500);
     const got = await ink();
-    if (!got.covered || got.on < 0.7 || got.on - got.off < 0.3) problems.push(`the map of ${year} is not lined up with today: ` + JSON.stringify(got));
+    if (!got.covered || got.on < (painted ? 0.5 : 0.7) || got.on - got.off < 0.3) problems.push(`the map of ${year} is not lined up with today: ` + JSON.stringify(got));
   }
   await page.locator("#cityOld").selectOption("");
   if (await page.locator("#citySplit").isVisible()) problems.push("the old map did not close");
