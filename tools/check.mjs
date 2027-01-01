@@ -63,8 +63,12 @@ async function oldMap(page, problems) {
       old.paint(o, {cx, cy, k, w, h, dpr: 1});
       const data = o.getImageData(0, 0, w, h).data;
       const pink = (x, y) => {
-        const i = 4 * (Math.round(w / 2 + (x - cx) * k) + w * Math.round(h / 2 - (y - cy) * k)), red = data[i] - data[i + 1];
-        return data[i + 3] > 200 && red > 14 && red < 70 && data[i] > 200 ? 1 : 0;
+        const red = []; // of the paper, not of ink or a yellow house
+        for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
+          const i = 4 * (Math.round(w / 2 + (x - cx) * k + dx) + w * Math.round(h / 2 - (y - cy) * k + dy));
+          if (data[i + 3] > 200 && data[i + 1] > 190 && data[i + 1] - data[i + 2] < 50) red.push(data[i] - data[i + 1]);
+        }
+        return red.sort((a, b) => a - b)[red.length >> 1] > 11 ? 1 : 0;
       };
       const dark = (x, y) => {
         if (streets) return pink(x, y);
