@@ -172,7 +172,7 @@ export function createGround(ctx) {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     const group = new THREE.Group();
     const height = illustrated ? (x, y) => data.terrain.height(x, y) - SINK : data.terrain.height;
-    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain.step, tex, st);
+    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain, tex, st);
     if (open) ground.material.alphaTest = 0.5;
     ground.userData.painted = drawn;
     ground.userData.parcels = t.data.p;

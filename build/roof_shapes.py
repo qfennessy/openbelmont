@@ -23,6 +23,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Polygon, box
 import roof_levels as L
+from ground import Ground
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 ROOF = 6           # the survey's class for a building
@@ -583,8 +584,7 @@ def heights(middle):
     H = json.load(open(path))
     src, rows = H["sources"].index(L.SOURCE), {r[0]: r for r in H["rows"]}
     first = {r[0]: r for r in H["dropped"]}
-    T = json.load(open(DATA / "layers/terrain.json"))
-    grid, V = T["grid"], np.array(T["values"], float).reshape(T["grid"]["rows"], T["grid"]["cols"]) / 10
+    ground = Ground(json.load(open(DATA / "layers/terrain.json"))).height
     n = 0
     for f in sorted((DATA / "walk/tiles").glob("*.json")):
         for b in [b for t in json.load(open(f)).values() for b in t["b"]]:
@@ -592,8 +592,7 @@ def heights(middle):
             if row not in middle or rows.get(row, [0, 0, -1])[2] == src:
                 continue
             x, y = np.mean([c for r in b[5] for c in np.reshape(r[0], (-1, 2))], 0) / 10  # as boxOf in meshes.mjs
-            g = ndimage.map_coordinates(V, [[(grid["north"] - y) / grid["step"]], [(x - grid["west"]) / grid["step"]]], order=1, mode="nearest")[0]
-            h, old = round(middle[row] - float(g), 1), rows.get(row) or first.get(row)
+            h, old = round(middle[row] - ground(x, y), 1), rows.get(row) or first.get(row)
             if h > 5:
                 rows[row] = [row, h, src, *(old[1:3] if old else (0, 0))]
                 n += 1

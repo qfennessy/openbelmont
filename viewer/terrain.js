@@ -290,6 +290,27 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     }
     return [below, above];
   }
+  // A square of the ground can have finer posts of its own (terrain.fine): then a piece is cut along those first.
+  const fine = terrain.fine || (() => 1);
+  function square(poly, i, j, parts = fine(i, j)) {
+    if (parts > 1) {
+      let east = poly;
+      for (let a = 1; a <= parts && east.length > 2; a++) {
+        const [strip, rest] = a < parts ? split(east, 1, 0, i + a / parts) : [east, []];
+        let south = strip;
+        for (let b = 1; b <= parts && south.length > 2; b++) {
+          const [cell, more] = b < parts ? split(south, 0, 1, j + b / parts) : [south, []];
+          if (cell.length > 2) for (const half of split(cell, 1, turn, ne ? i + j + (a + b - 1) / parts : i - j + (a - b) / parts)) emit(half);
+          south = more;
+        }
+        east = rest;
+      }
+      return;
+    }
+    const [low, high] = split(poly, 1, turn, across(i, j));
+    emit(low);
+    emit(high);
+  }
   function emit(poly) {
     const n = poly.length;
     if (n < 3) return;
@@ -361,7 +382,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     }
     // Most curb and paint triangles already lie inside one lattice triangle.
     const i = Math.floor(tri[0][0]), j = Math.floor(tri[0][1]);
-    if (Math.floor(tri[1][0]) === i && Math.floor(tri[2][0]) === i &&
+    if (fine(i, j) === 1 && Math.floor(tri[1][0]) === i && Math.floor(tri[2][0]) === i &&
       Math.floor(tri[1][1]) === j && Math.floor(tri[2][1]) === j) {
       if (i < lo[0] || i >= hi[0] || j < lo[1] || j >= hi[1]) continue;
       const side = (p) => p[0] + turn * p[1] >= across(i, j);
@@ -371,11 +392,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
       }
     }
     bands(tri, 0, (strip, i) =>
-      bands(strip, 1, (cell, j) => {
-        const [low, high] = split(cell, 1, turn, across(i, j));
-        emit(low);
-        emit(high);
-      }));
+      bands(strip, 1, (cell, j) => square(cell, i, j)));
   }
   const g = new T.BufferGeometry();
   names.forEach((name, k) => g.setAttribute(name, new T.BufferAttribute(out[k].slice(0, made * sizes[k]), sizes[k])));

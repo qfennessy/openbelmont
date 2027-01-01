@@ -7,17 +7,33 @@ export const TILE_FT = 1000;
 export const EYE_FT = 5.5;
 export const SLAB_FT = 1.5;
 
-/** A terrain sampler over data/medford/layers/terrain.json. Heights in feet NAVD88. */
+/**
+ * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. Beside Route 2 some squares have finer posts of
+ * their own (`fine`, build/level_streets.py). fine(c, r) says into how many parts each side of a square is cut: 1, or 5.
+ */
 export function terrain(json) {
   const g = json.grid;
   const rows = json.values.length, cols = json.values[0].length;
   const v = new Float32Array(rows * cols);
   json.values.forEach((row, r) => row.forEach((x, c) => (v[r * cols + c] = x / 10)));
+  const parts = json.fine ? g.step / json.fine.step : 1, finer = new Map();
+  for (const [r, c, z] of json.fine?.squares || []) finer.set(r * cols + c, Float32Array.from(z, h => h / 10));
+  const fine = (c, r) => (finer.size && c >= 0 && c < cols && finer.has(r * cols + c) ? parts : 1);
+  // Where a square with finer posts meets one without, its edge is straight between the two corners, so the two meet exactly.
+  for (const [key, z] of finer) {
+    const n = parts, side = n + 1;
+    for (const [next, from, step, a, b] of [[key - cols, 0, 1, key, key + 1], [key + cols, n * side, 1, key + cols, key + cols + 1], [key - 1, 0, side, key, key + cols], [key + 1, n, side, key + 1, key + cols + 1]]) {
+      z[from] = v[a];
+      z[from + n * step] = v[b];
+      if (!finer.has(next)) for (let k = 1; k < n; k++) z[from + k * step] = v[a] + ((v[b] - v[a]) * k) / n;
+    }
+  }
   const at = (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
   /** Ground height at a point in local feet, bilinear between grid posts, clamped at the edge. */
   function height(x, y) {
     const fc = (x - g.west) / g.step, fr = (g.north - y) / g.step;
     const c = Math.floor(fc), r = Math.floor(fr), tc = fc - c, tr = fr - r;
+    if (fine(c, r) > 1) return surface(x, y);
     const a = at(c, r), b = at(c + 1, r), d = at(c, r + 1), e = at(c + 1, r + 1);
     return a * (1 - tc) * (1 - tr) + b * tc * (1 - tr) + d * (1 - tc) * tr + e * tc * tr;
   }
@@ -30,12 +46,18 @@ export function terrain(json) {
     const fc = (x - g.west) / g.step, fs = (y - g.north) / g.step;
     const c = Math.floor(fc), s = Math.floor(fs);
     const u = fc - c, w = fs - s;
+    const own = finer.size && c >= 0 && c < cols && finer.get((-s - 1) * cols + c);
+    if (own) {
+      const a = Math.min(parts - 1, Math.floor(u * parts)), b = Math.min(parts - 1, Math.floor(w * parts)), p = u * parts - a, q = w * parts - b;
+      const k = (parts - b) * (parts + 1) + a, sw = own[k], se = own[k + 1], nw = own[k - parts - 1], ne = own[k - parts];
+      return p >= q ? sw + p * (se - sw) + q * (ne - se) : sw + q * (nw - sw) + p * (ne - nw);
+    }
     const r = -s; // the post row of the cell's south edge, counted south from the north edge
     const za = at(c, r), zb = at(c + 1, r), zc = at(c, r - 1), zd = at(c + 1, r - 1);
     return u >= w ? za + u * (zb - za) + w * (zd - zb) : za + w * (zc - za) + u * (zd - zc);
   }
   const bounds = {west: g.west, north: g.north, east: g.west + (cols - 1) * g.step, south: g.north - (rows - 1) * g.step};
-  return {height, surface, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
+  return {height, surface, fine, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
 }
 
 export const tileOf = (x, y) => [Math.floor(x / TILE_FT), Math.floor(y / TILE_FT)];
