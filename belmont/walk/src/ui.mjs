@@ -222,7 +222,8 @@ export function createUI(ctx) {
   let lifeOn = true;
   ctx.on("year", () => {
     showLife();
-    if (ctx.W.selected?.row !== undefined && ctx.get("time").gone(ctx.W.selected.row)) hideInfo();
+    const rec = ctx.W.selected;
+    if (rec?.gone ? !ctx.get("gone").on() : rec?.row !== undefined && ctx.get("time").gone(rec.row)) hideInfo();
   });
   function showLife() {
     const g = ctx.world.getObjectByName("street life");
@@ -809,7 +810,18 @@ export function createUI(ctx) {
       (around ? `<details class="fold"><summary>Around this building</summary><dl>${around}</dl>` +
         `<p class="small">State and federal records for the parcel, not only this building. Not an official flood determination.</p></details>` : "");
   }
+  // A building of 1922 that is gone today (gone.mjs).
+  function showGone(rec, byKey) {
+    const {word, name, floors, material} = rec.gone, glass = rec.gone.kind === "greenhouse";
+    showInfo(`<h2 id="infoTitle">${esc(name || word)}</h2><p class="sub">${name ? esc(word) + " · " : ""}Gone today · Fire insurance map, March 1922</p>` +
+      `<p class="real">Recorded: outline, use, material${floors ? " and floors" : ""}. Estimated: height. Drawn: roof${glass ? " and glass" : ", paint, windows and doors"}.</p><dl class="facts">` +
+      `<dt>On the map</dt><dd>${esc(word)}</dd><dt>Material</dt><dd>${{wood: glass ? "Wood and glass" : "Wood", brick: "Brick", stone: "Stone or cement"}[material]}</dd>` +
+      `<dt>Floors</dt><dd>${floors || "None printed on the map"}</dd><dt>Footprint</dt><dd>${Math.round(areaOf(rec.rings)).toLocaleString("en-US")} ft²</dd></dl>` +
+      `<p class="small">When it was built and when it went is not known here. No building of today matches it. Its height is estimated from the floors. Map: Sanborn Map Company, Library of Congress.</p>` + here.foot(), byKey);
+    here.sync();
+  }
   function showBuilding(rec, byKey) {
+    if (rec.gone) return showGone(rec, byKey);
     const m = data.manifest;
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
     const storeys = rec.drawnFrom || rec.storeys;

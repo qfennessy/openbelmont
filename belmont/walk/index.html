@@ -101,11 +101,12 @@
   <div class="yearTicks" aria-hidden="true"><span style="--at:0">1800</span><span style="--at:.2212">1850</span><span style="--at:.4425">1900</span><span style="--at:.6637">1950</span><span style="--at:.885">2000</span></div>
   <div class="yearRow">
     <label><input id="yearAges" type="checkbox"> Color by age</label>
+    <button id="yearGone" type="button" title="1922, with buildings that are gone today">Go to 1922</button>
     <button id="yearOld" type="button">1922 map</button>
     <button id="yearLink" type="button">Copy link</button>
   </div>
   <ul id="ageKey" hidden></ul>
-  <p class="small">Only buildings that still stand. Those torn down are missing, and the streets and trees are today’s. <span id="yearUnknown"></span> Many old years look like round guesses, such as 1920.</p>
+  <p class="small"><span id="yearLost"></span> The streets and trees are today’s. <span id="yearUnknown"></span> Many old years look like round guesses, such as 1920.</p>
 </section>
 <button id="map" type="button" aria-haspopup="dialog" title="Open the town map (M)">
   <canvas id="overview" aria-hidden="true"></canvas>

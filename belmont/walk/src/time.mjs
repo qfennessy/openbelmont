@@ -2,7 +2,8 @@
 //
 // The year is a record: the Town assessor's year built, for the main building of a parcel. A shed or garage does
 // not take the year of the house beside it. A building with no year stays in view in plain grey. This is not the
-// city as it was: whatever has been torn down is missing, and the streets and trees are today's. The panel says so.
+// city as it was: what has been torn down is missing, but for some buildings of 1922 (gone.mjs), and the streets and trees are
+// today's. The panel says so.
 //
 // Every building mesh carries `era` (its year, and the height of its foot), and one shared uniform holds the
 // chosen year, so moving the slider redraws no geometry. A building rises only in play, after its year.
@@ -11,6 +12,7 @@
 //   built(row), year(), last, version(), dress(group), mapNote()}; eraMaterial(material). Emits "year" when the year or the
 //   colours change, and "shade" when the shadows are due.
 import {nearest} from "./oldmap.mjs";
+import {SPAN} from "./gone.mjs";
 
 const FIRST = 1800, OPENS_AT = 1950, RISE = 3; // years a building takes to rise in play
 // Oldest to newest, dark to light in one warm run, 25 years each. The grey for no year is outside the run.
@@ -109,6 +111,7 @@ export function createTime(ctx) {
       if (o.castShadow) o.customDepthMaterial = depthMaterial();
     });
   }
+  ctx.on("lost", () => show());
   ctx.on("tile", key => {
     if (on && ready) dress(ctx.W.tiles.get(key).group);
   });
@@ -136,6 +139,10 @@ export function createTime(ctx) {
     $("#yearAges").checked = ages;
     $("#yearOld").textContent = nearest(year) + " map";
     $("#ageKey").hidden = !ages;
+    const lost = ctx.get("gone").count(), there = ctx.get("gone").on();
+    $("#yearGone").hidden = year === 1922;
+    $("#yearLost").textContent = there ? `With ${lost ? number(lost) : "the"} lost buildings from the fire insurance map of March 1922. Their heights are estimated. Other lost buildings are missing.`
+      : `Buildings torn down are missing, but in Illustrated ${lost || "some"} stand here again from ${SPAN[0]} to ${SPAN[1]}.`;
     if (ready) $("#yearUnknown").textContent = `${number(total - years.length)} buildings with no year on record stay, in gray.`;
   }
   function apply(at) {
@@ -193,6 +200,10 @@ export function createTime(ctx) {
     $("#ageKey").innerHTML = KEY;
     $("#yearsButton").addEventListener("click", () => open(!on));
     $("#yearOld").addEventListener("click", () => ctx.get("ui").cityMap().openOld(nearest(year)));
+    $("#yearGone").addEventListener("click", () => {
+      if (playing) play(false);
+      setYear(1922);
+    });
     $("#yearsClose").addEventListener("click", () => {
       open(false);
       $("#yearsButton").focus({preventScroll: true});
@@ -244,6 +255,6 @@ export function createTime(ctx) {
     }
   }
 
-  return {wire, frame, mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
+  return {wire, frame, mode: () => on && show(), mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
     moving: () => active() && (playing || performance.now() - changedAt < 350), version: () => version};
 }

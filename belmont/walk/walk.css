@@ -308,9 +308,9 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
 .yearTicks span{position:absolute;left:calc(100% * var(--at));transform:translateX(-50%)}
 .yearTicks span:first-child{transform:translateX(-8px)}
 .yearRow{display:flex;align-items:center;justify-content:space-between;margin-top:3px}
-.yearRow label{display:flex;gap:8px;align-items:center;min-height:36px;font-weight:600;cursor:pointer}
+.yearRow label{white-space:nowrap;display:flex;gap:8px;align-items:center;min-height:36px;font-weight:600;cursor:pointer}
 .yearRow input{width:18px;height:18px;margin:0;accent-color:var(--pine)}
-#yearLink,#yearOld{color:var(--pine);padding:8px 6px}
+#yearLink,#yearOld,#yearGone{color:var(--pine);padding:8px 6px}
 #ageKey,.ageKey{list-style:none;display:flex;flex-wrap:wrap;gap:3px 12px;margin:2px 0 6px;padding:0;font-size:12px}
 #ageKey i,.ageKey i{display:inline-block;width:13px;height:13px;border-radius:3px;border:1px solid #0003;margin-right:5px;vertical-align:-2px}
 #years .small{line-height:1.35}
