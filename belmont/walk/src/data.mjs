@@ -79,6 +79,8 @@ export function createData(ctx) {
       const flat = r => Array.from({length: r.length / 2}, (_, k) => new ctx.THREE.Vector2(r[2 * k], r[2 * k + 1])), all = [ring, ...holes].map(flat), pts = all.flat();
       return ctx.THREE.ShapeUtils.triangulateShape(all[0], all.slice(1)).map(t => t.flatMap(k => [pts[k].x, pts[k].y]));
     };
+    // Beside Route 2 the wall or bank next to the pavement is narrower than the posts of the ground, so it starts on the asphalt. Ground this steep is drawn as a bank.
+    data.banks = cutLayer(data.terrain.steep(0.5).map(g => ({g})), decks, split).map(f => f.g);
     const streets = getPacked("features", m.osm.layers.find(r => r.key === "streets").path).then(d => (decks.streets(d.features), d));
     const tasks = m.osm.layers.map(async ref => {
       const d = await (ref.key === "streets" ? streets : getPacked("features", ref.path));

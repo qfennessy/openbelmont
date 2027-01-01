@@ -895,6 +895,14 @@ async function bridgeChecks() {
           hits++;
           if (z < -0.4 || z > 0.7) out.wrong.push(`the drawn ground is ${r(z)} ft off what stands on it at ${r(x)},${r(y)}`);
         }
+        // Nothing laid on the ground comes up through a deck where it leaves the ground. (A curb may end up to a foot past the joint.)
+        for (const end of [0, 1]) for (const v of [1.5, 3, 4.5, 6, 8, 11, 15]) for (let j = 0; j < 5; j++) for (const s of j % 2 ? [0.1, 0.3, 0.5, 0.7, 0.9] : [0.5]) {
+          const [x, y, top] = data.decks.top(d, end ? d.long - v : v, j, s), found = [];
+          ray.set(new THREE.Vector3(x, top + 5, -y), down);
+          for (const m of drawn) THREE.Mesh.prototype.raycast.call(m, ray, found);
+          const z = Math.max(...found.map(h => h.point.y - top));
+          if (z > 0.08) out.wrong.push(`the ground comes ${r(z)} ft up through the deck at ${r(x)},${r(y)}`);
+        }
         if (hits < 60) out.wrong.push(`only ${hits} of 130 places on the drawn ground were found`);
         out.hits = hits;
         return out;
