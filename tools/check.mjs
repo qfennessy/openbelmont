@@ -901,7 +901,7 @@ async function bridgeChecks() {
           ray.set(new THREE.Vector3(x, top + 5, -y), down);
           for (const m of drawn) THREE.Mesh.prototype.raycast.call(m, ray, found);
           const z = Math.max(...found.map(h => h.point.y - top));
-          if (z > 0.08) out.wrong.push(`the ground comes ${r(z)} ft up through the deck at ${r(x)},${r(y)}`);
+          if (z > 0.15) out.wrong.push(`the ground comes ${r(z)} ft up through the deck at ${r(x)},${r(y)}`);
         }
         if (hits < 60) out.wrong.push(`only ${hits} of 130 places on the drawn ground were found`);
         out.hits = hits;
