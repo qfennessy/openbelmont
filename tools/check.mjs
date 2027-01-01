@@ -7,6 +7,7 @@
 // The place `walks` checks the three guided walks, stop by stop, and `walks:waverley-square` only that one.
 // The place `screens` checks a phone held sideways (844x390 and other sizes): no title, close button, street name or
 // control lies under another. It also checks two street names on an upright phone. It picks its own sizes.
+// The place `bridges` walks over and under both bridges over Route 2, in both directions.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker.
 import {mkdir, readFile} from "node:fs/promises";
@@ -809,9 +810,111 @@ async function screenChecks() {
   await report("a phone held sideways", page, problems);
 }
 
+// ---------- over and under the two bridges over Route 2 ----------
+
+async function bridgeChecks() {
+  const {page, problems} = await open(), geometry = options.mode === "geometry";
+  const visit = async ([x, y, h]) => {
+    await page.goto("about:blank");
+    await page.goto(`${origin}/walk/${geometry ? "?mode=geometry" : ""}#${x.toFixed(1)},${y.toFixed(1)},${h.toFixed(0)}`);
+    await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    await page.waitForTimeout(1000);
+  };
+  try {
+    for (const [n, near] of [[0, [-959, 5917, 104]], [1, [3814, 4082, 111]]]) {
+      await visit(near);
+      const got = await page.evaluate(n => {
+        const {ctx, modules} = belmontWalk, {THREE, data} = ctx, d = data.decks.list[n], mv = modules.movement, ground = data.terrain.surface, out = {name: d.name, wrong: [], walks: []};
+        const eye = 5.5, mid = at => data.decks.top(d, at, 2, 0.5), turn = (dx, dy) => (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360, r = v => Math.round(v * 10) / 10;
+        // Stand on the street at (x, y) that runs the way (dx, dy), as after a click on it.
+        const start = (x, y, dx, dy) => {
+          mv.goTo(x, y, turn(dx, dy));
+          mv.goStreet(x, y);
+          mv.frame(0);
+        };
+        // Along a street from before the bridge to past it, 5 ft at a time.
+        const walk = (what, from, dx, dy, far, over) => {
+          start(...from, dx, dy);
+          let last = null, on = 0, most = 0, least = Infinity;
+          for (let s = 0; s < far; s += 5) {
+            const {x, y} = mv.position(), z = ctx.camera.position.y - eye, hit = data.decks.at(x, y), want = hit && over ? hit.base : ground(x, y);
+            if (Math.abs(z - want) > 0.1) out.wrong.push(`${what}: ${r(z - want)} ft off the ${over ? "bridge" : "road"} at ${r(x)},${r(y)}`);
+            if (last !== null) most = Math.max(most, Math.abs(z - last));
+            if (hit) on++, least = Math.min(least, hit.base - 3.8 - z);
+            last = z;
+            mv.stepBy(5);
+            mv.frame(0);
+          }
+          const end = mv.position(), gone = (end.x - from[0]) * dx + (end.y - from[1]) * dy;
+          if (on < (over ? d.long / 5 - 4 : 12) || gone < far * 0.8) out.wrong.push(`${what}: the walk did not cross (${on} steps on or under it, ${r(gone)} ft of ${far})`);
+          if (most > 1) out.wrong.push(`${what}: a jump of ${r(most)} ft between two steps`);
+          if (!over && least < 13) out.wrong.push(`${what}: only ${r(least)} ft of room`);
+          out.walks.push(what);
+        };
+        const [ux, uy] = d.u, [cx, cy] = d.c, a = mid(0), b = mid(d.long);
+        for (const side of [-20, 20]) { // the two halves of the street on top
+          walk(`over, ${side < 0 ? "west" : "east"} half, north`, [a[0] - ux * 30 + cx * side, a[1] - uy * 30 + cy * side], ux, uy, d.long + 60, true);
+          walk(`over, ${side < 0 ? "west" : "east"} half, south`, [b[0] + ux * 30 + cx * side, b[1] + uy * 30 + cy * side], -ux, -uy, d.long + 60, true);
+        }
+        d.below.forEach((v, i) => { // and the two halves of Route 2
+          const m = mid(v);
+          walk(`under, ${i ? "north" : "south"} half, east`, [m[0] - cx * 150, m[1] - cy * 150], cx, cy, 300, false);
+          walk(`under, ${i ? "north" : "south"} half, west`, [m[0] + cx * 150, m[1] + cy * 150], -cx, -cy, 300, false);
+        });
+        // Off the street, sideways with A and D: the railing holds a walker on the bridge, and the end wall holds one below it.
+        const press = (type, key) => document.body.dispatchEvent(new KeyboardEvent(type, {key, code: "Key" + key.toUpperCase(), bubbles: true}));
+        const sideways = (what, key, x, y, dx, dy, over) => {
+          start(x, y, dx, dy);
+          const from = mv.position(), z0 = ctx.camera.position.y;
+          press("keydown", key);
+          for (let i = 0; i < 300; i++) mv.frame(0.1);
+          press("keyup", key);
+          const to = mv.position(), hit = data.decks.at(to.x, to.y), moved = Math.hypot(to.x - from.x, to.y - from.y), fell = ctx.camera.position.y - z0;
+          if (moved < 8 || !hit || over && Math.abs(fell) > 1.5 || !over && fell > 8) out.wrong.push(`${what}: after ${r(moved)} ft the walker is ${hit ? "" : "no longer "}at the bridge, ${r(fell)} ft higher`);
+          out.walks.push(what);
+        };
+        const m = mid(d.long / 2);
+        sideways("the west railing", "a", m[0] - cx * 20, m[1] - cy * 20, ux, uy, true);
+        sideways("the east railing", "d", m[0] + cx * 20, m[1] + cy * 20, ux, uy, true);
+        sideways("the south wall", "d", ...mid(d.below[0]).slice(0, 2), cx, cy, false);
+        sideways("the north wall", "a", ...mid(d.below[1]).slice(0, 2), cx, cy, false);
+        // What is drawn on and beside Route 2 is at the height that cars, people and trees stand at.
+        const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+        // The street section in Illustrated, which taps pass through, and the ground with its colors in Geometry.
+        const drawn = [], block = ctx.world.getObjectByName("street section");
+        (block || ctx.world).traverse(o => o.isMesh && (block || /^(ground|mapped ground) /.test(o.name)) && drawn.push(o));
+        let hits = 0;
+        for (const v of d.below) for (let o = -150; o <= 150; o += 25) for (const e of [-40, -25, 0, 25, 40]) {
+          const p = mid(v + e), x = p[0] + cx * o, y = p[1] + cy * o, over = data.decks.at(x, y), g = ground(x, y);
+          ray.set(new THREE.Vector3(x, over ? over.base - 5 : g + 12, -y), down);
+          ray.far = 30;
+          const found = [];
+          for (const m of drawn) THREE.Mesh.prototype.raycast.call(m, ray, found);
+          const z = Math.max(...found.map(h => h.point.y - g));
+          if (!found.length) continue;
+          hits++;
+          if (z < -0.4 || z > 0.7) out.wrong.push(`the drawn ground is ${r(z)} ft off what stands on it at ${r(x)},${r(y)}`);
+        }
+        if (hits < 60) out.wrong.push(`only ${hits} of 130 places on the drawn ground were found`);
+        out.hits = hits;
+        return out;
+      }, n);
+      problems.push(...got.wrong.slice(0, 6).map(w => `${got.name}, ${w}`));
+      if (got.walks.length !== 12) problems.push(`${got.name}: ${got.walks.length} walks of 12`);
+      await page.evaluate(at => belmontWalk.goTo(...at), near);
+      await page.waitForTimeout(1500);
+      await page.screenshot({path: join(options.out, `bridge-${n}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+    }
+  } catch (e) {
+    problems.push(e.message.split("\n")[0]);
+  }
+  await report("the bridges over Route 2", page, problems);
+}
+
 for (const p of places) if (/^walks(:|$)/.test(p)) await walkChecks(p.slice(6));
 if (places.includes("screens")) await screenChecks();
-for (const place of places.filter(p => p !== "screens" && !/^walks(:|$)/.test(p))) {
+if (places.includes("bridges")) await bridgeChecks();
+for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walks(:|$)/.test(p))) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);

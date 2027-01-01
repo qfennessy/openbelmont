@@ -145,6 +145,8 @@ const ILLUSTRATED = {
     "hydrants, litter bins and bus stop benches",
     "curbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts on shop, office and civic frontage",
     "rail track along the two lines OpenStreetMap maps",
+    "the thickness, sides, railings, end walls, columns and paint of the two bridges over Route 2 (the top of each is measured)",
+    "grass on ground beside Route 2 that is too steep for a street",
     "commuter trains: the locomotive, the coaches, how fast they run and the crossing's timing (times are the MBTA's schedule, not live)",
     // --- end street life ---
     // light builder: the distance beyond the walk range (distance.mjs)

@@ -86,7 +86,7 @@ export function createData(ctx) {
       raw["osm:" + ref.key] = d.features;
       const lines = d.features.filter(f => f.kind === "line" && (ref.key === "water" || ref.key === "crossings"));
       const rest = d.features.filter(f => !lines.includes(f) && !f.deck);
-      bucket(rest, items, "osm:" + ref.key);
+      bucket(ref.key === "sidewalks" ? cutLayer(rest, decks, split, "osm:sidewalks") : rest, items, "osm:" + ref.key);
       bucket(lines, items, "osm:" + ref.key + "-line");
     });
     const layers = Object.fromEntries(m.layers.map(r => [r.key, r]));
@@ -100,7 +100,8 @@ export function createData(ctx) {
       const lines = [];
       for (const r of d.routes) for (const p of r.patterns) if (p.typicality === "typical") lines.push({g: p.line.flat().map(v => Math.round(v * 10)), route: r.name, toward: p.toward});
       data.transit.bus = d;
-      bucket(lines, items, "mbta:bus");
+      bucket(lines, items, "mbta:bus-whole"); // what the buses follow
+      bucket(cutLayer(lines, decks, split, "mbta:bus"), items, "mbta:bus");
       bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
     }));
     // The railway's bridges and cuttings, then its bed and banks everywhere else (build/bridges.py, build/rail_bed.py).

@@ -388,7 +388,7 @@ export function createGround(ctx) {
     yield* lay(roads, road, 0);
     yield* lay(s.paintPads || [], road, 0);
     // Beside Route 2 the wall or bank next to the pavement is narrower than the posts of the ground, so it starts on the asphalt. Ground this steep is drawn as a bank.
-    yield* lay((banks ??= data.terrain.steep(0.5)), grass, 0.1);
+    yield* lay((banks ??= data.terrain.steep(0.5)), grass, 0.45); // over a sidewalk or a curb that runs down one too
     // The islands of a divided street, on top of its pavement: planted or paved in brick, in a granite kerb.
     const isles = s.islands.map((p, i) => i), slabs = isles.filter(i => s.islandKinds[i] === "paved"), planted = isles.filter(i => s.islandKinds[i] === "planted"), bricks = isles.filter(i => s.islandKinds[i] === "brick");
     yield* lay(bricks.map(i => s.islands[i]), walk, 0.39, white, null, KIND.brick);

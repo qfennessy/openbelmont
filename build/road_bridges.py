@@ -21,7 +21,8 @@ import roof_levels as L
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 DECK, GROUND = 17, 2  # classes of the survey
 STEP = 10  # feet between two lines across the deck
-BEYOND, UNDER = 45, 6  # feet past each end of a deck, and below it, where the fine posts of the ground are set from the laser's points, so that street and deck meet
+BEYOND, UNDER = 45, 7.1  # feet past each end of a deck, and below it, where the fine posts of the ground are set from the laser's points, so that street and deck meet
+BESIDE = 7.1  # feet past the two sides: every post of a fine square that the street touches
 # outline: OpenStreetMap's. over: the two corners at its south end and the two at its north end, each west first, as they come in the outline.
 BRIDGES = [dict(name="Park Avenue", outline=1334545320, near=(-857, 5905), south=((-884, 5833), (-804, 5815)), north=((-909, 6009), (-829, 5990))),
            dict(name="Pleasant Street", outline=1335185947, near=(3970, 4070), south=((3856, 4022), (3949, 3986)), north=((3995, 4155), (4084, 4120)))]
@@ -71,7 +72,7 @@ def meet(M, sw, long, west, east, p):
             j, i = divmod(k, part + 1)
             x = np.array([g["west"] + c * g["step"] + i * T["fine"]["step"], g["north"] - r * g["step"] - j * T["fine"]["step"]], float)
             s, f = M @ (x - sw)
-            if not (-BEYOND < s < UNDER or long - UNDER < s < long + BEYOND) or not west(s) - 5 < f < east(s) + 5:
+            if not (-BEYOND < s < UNDER or long - UNDER < s < long + BEYOND) or not west(s) - BESIDE < f < east(s) + BESIDE:
                 continue
             # A post just off the sidewalk is as high as its edge, so that the sidewalk is level out to the edge.
             near = tree.query_ball_point(x + M_[:, 1] * (np.clip(f, west(s) + 2, east(s) - 2) - f), 3.5)

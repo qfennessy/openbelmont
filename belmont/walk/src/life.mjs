@@ -255,7 +255,7 @@ export function createLife(ctx) {
       if (f.p && f.p.Type === "ROAD") for (const l of f.g) if (l.length === 4) ticks.push([l[0] / 10, l[1] / 10, l[2] / 10, l[3] / 10]);
     const stalls = stallPlan(g, ticks);
     const stallAt = clearance(stalls.map(p => [p.x, p.y, 14]));
-    const busLines = features("mbta:bus").map(b => ({route: b.route, toward: b.toward, ...measure(Float64Array.from(b.g, v => v / 10))})).filter(m => m.len > 200);
+    const busLines = features("mbta:bus-whole").map(b => ({route: b.route, toward: b.toward, ...measure(Float64Array.from(b.g, v => v / 10))})).filter(m => m.len > 200);
     // No car parks in a bus's lane: the drawn buses, illustrated and live, run 5.5 ft right of the
     // route line, and a live one cannot wait (BUS_LANE_CAR_FT: a parked car's half-width, with room).
     const inLane = busLane(busLines, 5.5, 4.25);

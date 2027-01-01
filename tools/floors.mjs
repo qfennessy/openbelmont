@@ -2,8 +2,10 @@
 //   node tools/floors.mjs
 // A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
 // of brick or stone must not have tall blank wall under its lowest windows.
+// Then the two bridges over Route 2: each end against the ground over its whole width, the room below, and the ground beside Route 2.
 import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../belmont/walk/src/geo.mjs";
+import {deckIndex} from "../belmont/walk/src/deck.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
 import {roofTable} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
@@ -11,7 +13,7 @@ import {GIVEN} from "../belmont/walk/src/given.mjs";
 import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
-const manifest = read("data/walk/manifest.json"), ground = terrain(read("data/layers/terrain.json")).surface;
+const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json")), ground = land.surface;
 const heights = new Map(read("data/walk/heights.json").rows.map(([row, ft]) => [row, {ft}]));
 const levels = new Map(read("data/walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
 const roofs = new Map(readdirSync(new URL("../data/walk/roofs", import.meta.url)).flatMap(f => [...roofTable(read("data/walk/roofs/" + f))]));
@@ -71,4 +73,52 @@ for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).sl
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
 const lost = Object.entries(GIVEN).filter(([at, g]) => ["walls", "shops"].some(k => (g[k]?.length || 0) > (found[at + " " + k] || 0))).map(([at]) => at);
 console.log(lost.length ? `FAIL a wall in given.mjs is not on its building: ${lost.join("; ")}` : `ok   every wall of the ${Object.keys(GIVEN).length} buildings drawn from photographs is found`);
-process.exit(bad.size || lost.length ? 1 : 0);
+
+// ---------- Route 2 and the two bridges over it ----------
+const wrong = [], decks = deckIndex(read("data/walk/road-bridges.json"), ground), spot = p => p.slice(0, 2).map(Math.round).join(",");
+decks.streets(raw["osm:streets"]);
+let joint = 0, room = Infinity, bend = 0, seam = 0, flat = 0;
+for (const d of decks.list) {
+  if (d.ways.length < 2 || d.below.length !== 2) wrong.push(`${d.name}: ${d.ways.length} streets on top and ${d.below.length} halves of Route 2 below`);
+  for (const [end, past] of [[0, -1], [d.long, 1]]) for (let j = 0; j < 5; j++) for (let s = 0; s <= 1; s += 0.1) {
+    // As measured there, and as drawn there, against the ground 2 ft past the end.
+    const p = decks.top(d, end, j, s), [x, y] = [0, 1].map(i => p[i] + past * 2 * d.u[i]), lift = j % 2 ? 0 : 0.39;
+    const from = Math.abs(p[2] - lift - ground(x, y)), k = end ? d.z.length - 1 : 0, as = d.z[k][2 * j] + (d.z[k][2 * j + 1] - d.z[k][2 * j]) * s;
+    joint = Math.max(joint, from, Math.abs(as - lift - ground(p[0], p[1])));
+    if (from > 0.5) wrong.push(`${d.name}: a step of ${from.toFixed(1)} ft where it meets the ground at ${spot(p)}`);
+  }
+  for (const v of d.below) for (let o = -28; o <= 28; o += 4) for (let j = 0; j < 5; j++) for (const s of [0, 0.5, 1]) {
+    const p = decks.top(d, v + o, j, s), ft = p[2] - 3.8 - ground(p[0], p[1]);
+    room = Math.min(room, ft);
+    if (ft < 13) wrong.push(`${d.name}: only ${ft.toFixed(1)} ft over Route 2 at ${spot(p)}`);
+  }
+}
+// Route 2 lies flat from the middle of each half to near the edge of its pavement: no lane climbs the bank.
+// Left out: the place east of town where Route 2 is itself on a bridge, which is not drawn yet.
+const aloft = raw["osm:streets"].filter(f => f.tags.highway === "motorway" && f.tags.bridge).map(f => [0, 1].map(k => f.g.flat()[k + 2] / 10));
+for (const f of raw["osm:streets"]) if (f.tags.highway === "motorway") for (const l of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < l.length; i += 2) {
+  const [ax, ay, bx, by] = l.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(bx - ax, by - ay), u = (bx - ax) / n, v = (by - ay) / n, out = (Number(f.tags.pavement_ft) || 40) / 2 - 1;
+  for (let s = 5; s < n; s += 10) {
+    const x = ax + u * s, y = ay + v * s, at = o => ground(x - v * o, y + u * o);
+    if (x < land.bounds.west + 60 || x > land.bounds.east - 60 || y < land.bounds.south + 60 || y > land.bounds.north - 60 || aloft.some(p => Math.hypot(x - p[0], y - p[1]) < 200)) continue;
+    flat++;
+    for (const side of [-1, 1]) {
+      const rise = Math.abs(at(side * out) - at(0)) / out;
+      bend = Math.max(bend, rise);
+      if (rise > 0.1) wrong.push(`Route 2 tilts ${rise.toFixed(2)} ft in 1 at ${spot([x, y])}`);
+    }
+  }
+}
+// The finer ground meets the ordinary ground with no step: what is walked on (surface) and what is seen far off (height).
+for (const [r, c] of read("data/layers/terrain.json").fine.squares) {
+  const x = land.west + c * land.step, y = land.north - r * land.step, e = 1e-3;
+  for (let k = 0.5; k < land.step; k++) for (const [px, py, qx, qy] of [[x - e, y - k, x + e, y - k], [x + land.step - e, y - k, x + land.step + e, y - k], [x + k, y + e, x + k, y - e], [x + k, y - land.step + e, x + k, y - land.step - e]])
+    for (const f of [land.surface, land.height]) {
+      const ft = Math.abs(f(px, py) - f(qx, qy));
+      seam = Math.max(seam, ft);
+      if (ft > 0.05) wrong.push(`a step of ${ft.toFixed(2)} ft in the ground at ${spot([px, py])}`);
+    }
+}
+for (const w of wrong.slice(0, 20)) console.log("FAIL " + w);
+console.log(wrong.length ? `FAIL ${wrong.length} places on or beside Route 2` : `ok   both bridges over Route 2 meet the ground within ${joint.toFixed(1)} ft, with ${room.toFixed(1)} ft of room below; Route 2 tilts at most ${bend.toFixed(2)} ft in 1 at ${flat} places; no step in the ground beside it`);
+process.exit(bad.size || lost.length || wrong.length ? 1 : 0);

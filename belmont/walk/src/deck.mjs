@@ -29,7 +29,7 @@ export function deckIndex(doc, ground) {
     const c = [(e[0] - w[0]) / wide, (e[1] - w[1]) / wide]; // across, to the east; every line across runs this way
     const from = b.xy.map(q => (q[0][1] - w[1]) * c[0] - (q[0][0] - w[0]) * c[1]); // how far each line across is from the first, square to them
     const u = [last[0][0] - w[0], last[0][1] - w[1]], long = Math.hypot(...u), all = b.xy.flatMap(q => [q[0], q[5]]);
-    return {...b, c, from, long: b.at[b.at.length - 1], u: [u[0] / long, u[1] / long],
+    return {...b, c, from, marks: [], long: b.at[b.at.length - 1], u: [u[0] / long, u[1] / long],
       box: [Math.min(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[0])), Math.max(...all.map(p => p[1]))]};
   });
 
@@ -124,22 +124,21 @@ export function deckIndex(doc, ground) {
   return {list, at, top, rings, under, streets};
 }
 
-/** Features without the parts that lie on a deck: outlines are cut, and a line is left out where it is on one unless it only passes below. `split` cuts a ring into triangles. */
-export function cutLayer(features, decks, split) {
+/** Features without the parts that lie on a deck: outlines are cut, and a line is left out where it is on one unless it only passes below. `split` cuts a ring into triangles.
+ *  With `layer`, the parts of lines that are left out are kept for the deck to draw (d.marks). */
+export function cutLayer(features, decks, split, layer) {
   return features.flatMap(f => {
     const all = lines(f.g), xs = all.flatMap(l => l.filter((v, i) => i % 2 === 0)), ys = all.flatMap(l => l.filter((v, i) => i % 2));
     const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(v => v / 10);
     if (!decks.list.some(d => box[0] < d.box[2] && box[2] > d.box[0] && box[1] < d.box[3] && box[3] > d.box[1])) return [f];
-    if (f.kind !== "line") {
+    if (f.kind !== "line" && !f.route) {
       const steps = offRoadSteps([all], decks.rings(f.p?.part === "road"), 500, 400, split); // Route 2's own pavement stays
       let r = steps.next();
       while (!r.done) r = steps.next();
       const cut = r.value;
       return cut.length === 1 && cut[0].poly === all ? [f] : cut.map(c => ({...f, g: c.poly}));
     }
-    const edge = f.p?.part === "edge";
-    if (!edge && !decks.under(f.g)) return [f];
-    const keep = [];
+    const edge = f.p?.part === "edge", keep = [];
     for (const l of all) {
       let run = null;
       for (let i = 2; i < l.length; i += 2) {
@@ -147,7 +146,11 @@ export function cutLayer(features, decks, split) {
         for (let s = 0; s < n; s++) {
           const p = t => [Math.round(l[i - 2] + dx * t), Math.round(l[i - 1] + dy * t)];
           const on = decks.at(...p((s + 0.5) / n).map(v => v / 10)), cross = on && Math.abs(dx * on.d.u[0] + dy * on.d.u[1]) < 0.5 * Math.hypot(dx, dy);
-          if (on && !(edge && cross && on.at > on.d.walls[0] && on.at < on.d.walls[1])) run = null; // the curb of Route 2 below stays
+          const below = cross && (!edge || on.at > on.d.walls[0] && on.at < on.d.walls[1]); // Route 2, and its curbs
+          if (on && !below) {
+            run = null;
+            if (layer) on.d.marks.push({layer, l: [...p(s / n), ...p((s + 1) / n)]});
+          }
           else if (!run) keep.push((run = [...p(s / n), ...p((s + 1) / n)]));
           else {
             if (s) run.length -= 2; // still on the same straight piece
@@ -160,7 +163,7 @@ export function cutLayer(features, decks, split) {
   });
 }
 
-const COLOR = {concrete: 0xb9b5ab, under: 0x77746d, steel: 0x6f7a78, plain: 0xc9c6bd, edge: 0x0e5652, street: 0xc8571a, white: 0xeee9d9, yellow: 0xf2c23e};
+const COLOR = {concrete: 0xb9b5ab, under: 0x77746d, steel: 0x6f7a78, plain: 0xc9c6bd, edge: 0x0e5652, white: 0xeee9d9, yellow: 0xf2c23e};
 
 export function createDecks(ctx) {
   const {THREE, data} = ctx, tint = Object.fromEntries(Object.entries(COLOR).map(([k, c]) => [k, new THREE.Color(c)]));
@@ -190,7 +193,7 @@ export function createDecks(ctx) {
     const next = walk(...to, height);
     if (Math.abs(next - height) > DROP) return false;
     if (!b) return true;
-    if (next !== b.base) return b.base - DEEP - next > HEAD;
+    if (next !== b.base) return b.base - DEEP - next > HEAD && b.at > b.d.walls[0] + 2 && b.at < b.d.walls[1] - 2; // room below, and not into the end wall
     return b.edge > 1.5 || next - ground(...to) < DROP || (!!a && b.edge >= a.edge); // the railing
   }
   /** False where a post, a parked car or a tree would stand on a deck, or come up through one. */
@@ -307,12 +310,13 @@ export function createDecks(ctx) {
           const wide = Math.hypot(...[0, 1].map(k => d.xy[0][2 * i + 2][k] - d.xy[0][2 * i + 1][k])), s = l / count, e = 0.17 / wide;
           body.quad(...[[v + t, s - e], [v + t, s + e], [v + t + 5, s + e], [v + t + 5, s - e]].map(([g, h]) => up(top(d, g, 2 * i + 1, h), 0.05)), tint.white);
         }
-    } else for (const f of d.ways) for (const l of lines(f.g)) for (let i = 2; i < l.length; i += 2) {
-      // The middle line of each street on the deck, as the ground has it elsewhere.
-      const [ax, ay, bx, by] = [l[i - 2], l[i - 1], l[i], l[i + 1]].map(v => v / 10), n = Math.hypot(bx - ax, by - ay) || 1, parts = Math.ceil(n / 10), nx = -(by - ay) / n * 1.1, ny = (bx - ax) / n * 1.1;
+    } else for (const {layer, l} of [...d.ways.flatMap(f => lines(f.g).map(l => ({layer: "osm:streets", l}))), ...d.marks]) for (let i = 2; i < l.length; i += 2) {
+      // The mapped lines on the deck, as the ground has them elsewhere.
+      const pass = ctx.style().passes.find(p => p.layer === layer), color = new THREE.Color(pass.color);
+      const [ax, ay, bx, by] = [l[i - 2], l[i - 1], l[i], l[i + 1]].map(v => v / 10), n = Math.hypot(bx - ax, by - ay) || 1, parts = Math.ceil(n / 10), nx = -(by - ay) / n * pass.width / 2, ny = (bx - ax) / n * pass.width / 2;
       for (let s = 0; s < parts; s++) {
-        const q = [[s, 1], [s, -1], [s + 1, -1], [s + 1, 1]].map(([t, k]) => [mix(ax, bx, t / parts) + nx * k, mix(ay, by, t / parts) + ny * k]), z = q.map(p => at(...p)?.z);
-        if (z.every(v => v !== undefined)) body.quad(...q.map((p, k) => [...p, Math.max(...z) + 0.12]), tint.street);
+        const q = [[s, 1], [s, -1], [s + 1, -1], [s + 1, 1]].map(([t, k]) => [mix(ax, bx, t / parts) + nx * k, mix(ay, by, t / parts) + ny * k]), z = q.map(p => at(...p)?.z ?? ground(...p));
+        body.quad(...q.map(p => [...p, Math.max(...z) + 0.12]), color);
       }
     }
     const group = new THREE.Group();

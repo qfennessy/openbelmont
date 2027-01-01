@@ -40,7 +40,7 @@ OX, OY, M = 743000, 2969000, 3937 / 1200  # the grid's origin, and US survey fee
 NO_STREET = {"footway", "path", "steps", "cycleway", "pedestrian", "corridor", "proposed", "construction"}
 HIGHWAY = {"motorway", "motorway_link", "trunk", "trunk_link"}
 FINE, BESIDE, MISS, NEARLY = 5, 110, (1, 5), 0.7  # feet: between fine posts, from the middle of Route 2, and off the survey on a street and elsewhere
-RIM = 3  # feet past the edge of the Town's pavement
+RIM = 3  # feet past the edge of the Town's pavement and sidewalks
 JOINT = 65  # feet: every square this close to a bridge over Route 2 is a fine one, so that the two ends of its deck meet the ground
 SMALL = {"service", "track"}  # driveways and tracks count once, as lawns do
 
@@ -155,10 +155,11 @@ tree, reach = cKDTree(middle[main]), np.abs(off[main - 3])
 
 
 class Outlines:
-    """The Town's pavement near Route 2."""
+    """The Town's pavement and sidewalks near Route 2."""
 
-    def __init__(self, path, near):
-        rings = [[np.reshape(r, (-1, 2)) / 10 for r in f["g"]] for f in json.loads(path.read_text())["features"] if f["p"]["part"] == "road"]
+    def __init__(self, folder, near):
+        pavement, walks = (json.loads((folder / f"{k}.json").read_text())["features"] for k in ("pavement", "sidewalks"))
+        rings = [[np.reshape(r, (-1, 2)) / 10 for r in f["g"]] for f in [f for f in pavement if f["p"]["part"] == "road"] + walks]
         shapes = [make_valid(Polygon(r[0], [h for h in r[1:] if len(h) > 2])) for r in rings if len(r[0]) > 2]
         self.shape = union_all([s for s in shapes if s.distance(near) < 300]).intersection(near.buffer(250))
         prepare(self.shape)
@@ -167,7 +168,7 @@ class Outlines:
         return distance(points(p), self.shape)
 
 
-town_road = Outlines(DATA / "city/pavement.json", highway)
+town_road = Outlines(DATA / "city", highway)
 
 
 def target(p):
@@ -182,7 +183,7 @@ def target(p):
         here, m, out = here[on], m[on], out[on]
         own = (left[m] + right[m]) / 2 + (left[m] - right[m]) / (2 * INNER) * out
         z[here], paved[here] = np.clip(z[here], own - NEARLY, own + NEARLY), True
-    # The Town's pavement can be wider than that. Its edge, and RIM feet past it, is as high as the street it belongs to: the one whose
+    # The Town's pavement can be wider than that, and sidewalks lie beside it. Their edge, and RIM feet past it, is as high as the street it belongs to: the one whose
     # side is nearest. So a wall beside the pavement rises outside it.
     left_over = np.flatnonzero(~paved & (town_road.distance_to(p) < RIM))
     if len(left_over):

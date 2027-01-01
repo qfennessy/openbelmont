@@ -42,10 +42,10 @@ jobs:
       matrix:
         include:
           - {name: "desktop, Center", args: "belmont-center"}
-          - {name: "desktop, squares and Town Hall", args: "cushing-square waverley-square town-hall"}
+          - {name: "desktop, squares and Town Hall", args: "cushing-square waverley-square town-hall bridges"}
           - {name: "phone, Center", args: "--size 390x844 belmont-center"}
-          - {name: "phone, Cushing Square and sideways", args: "--size 390x844 cushing-square screens"}
-          - {name: "records only", args: "--mode geometry belmont-center cushing-square"}
+          - {name: "phone, Cushing Square and sideways", args: "--size 390x844 cushing-square screens bridges"}
+          - {name: "records only", args: "--mode geometry belmont-center cushing-square bridges"}
           - {name: "guided walk, Center", args: "walks:belmont-center"}
           - {name: "guided walk, trees", args: "walks:trees-and-water"}
           - {name: "guided walk, Waverley", args: "walks:waverley-square"}
