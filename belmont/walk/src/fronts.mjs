@@ -11,7 +11,7 @@
 //
 // Units are feet on the Medford grid: x east, y north, z up (NAVD88 from the terrain).
 
-import {cutTop, roofFaces, stepsIn, wallTop} from "./roofs.mjs";
+import {cutTop, drawnFaces, stepsIn, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
 import {GIVEN, setWalls} from "./given.mjs";
 import {BRICK_TINTS, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
@@ -327,7 +327,7 @@ export function plan(b, box, info, ground, index = null, measured = null) {
   if (surveyed) {
     // The lowest storey needs a door's height under the eaves.
     floor = Math.max(box.base + 0.3, Math.min(floor, surveyed.eave - 7.7));
-    top = measured.shape.top;
+    top = measured.drawn.top;
     if (surveyed.eave - floor < 5) return null;
   }
   if (shed) {
@@ -344,7 +344,7 @@ export function plan(b, box, info, ground, index = null, measured = null) {
   // Fit the roof inside the height: the eave keeps at least one 7.5 ft storey under it.
   let rise = 0;
   if (surveyed) {
-    roof = {form: "measured", shape: measured.shape};
+    roof = {form: "measured", shape: measured.drawn};
     rise = top - surveyed.eave;
   } else if (roof.form !== "flat" && shapes.length === 1 && !main.holes) {
     rise = Math.min(obb.W * roof.pitch, 0.48 * (top - floor), top - floor - 7.5);
@@ -426,7 +426,7 @@ export function plan(b, box, info, ground, index = null, measured = null) {
     }
     facets(walls, wallH, ground);
     for (const w of walls) if (w.facet) w.body = (w.levels = Math.max(0, w.levels)) > 0;
-    for (const s of measured.shape.steps) {
+    for (const s of measured.drawn.steps) {
       const lo = Math.max(...s.lo.map(p => p[1])), hi = Math.min(...s.hi.map(p => p[1]));
       // The storeys that show over the lower roof, from the first whose floor clears it.
       let from = 0;
@@ -443,7 +443,7 @@ export function plan(b, box, info, ground, index = null, measured = null) {
 
 /** The walls under a measured roof, whole between corners and steps, and the height of most of its eaves. */
 function roofWalls(rec, pts) {
-  const shape = roofFaces(rec), walls = [];
+  const shape = drawnFaces(rec), walls = [];
   shape.top ??= Math.max(...shape.faces.flatMap(f => f.pts.map(p => p[2])));
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i], q = pts[(i + 1) % pts.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);

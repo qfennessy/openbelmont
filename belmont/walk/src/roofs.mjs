@@ -24,15 +24,20 @@ export function roofFaces(rec) {
   const [, , x0, y0, d, rows] = rec.raw;
   const v = [];
   for (let k = 0; k < d.length; k += 2) v.push([(x0 + d[k]) / 10, (y0 + d[k + 1]) / 10]);
-  const sides = new Map(), faces = [];
-  for (const [a, b, c, ...ring] of rows) {
-    const z = (x, y) => c / 10 + a / 1000 * (x - x0 / 10) + b / 1000 * (y - y0 / 10);
-    const face = {a: a / 1000, b: b / 1000, z, ring, pts: ring.map(i => [...v[i], z(...v[i])])};
+  return (rec.shape = meet(v, rows.map(([a, b, c, ...ring]) => ({a: a / 1000, b: b / 1000, ring,
+    z: (x, y) => c / 10 + a / 1000 * (x - x0 / 10) + b / 1000 * (y - y0 / 10)}))));
+}
+
+/** Where the faces of a roof meet, from their corners (v) and their planes. */
+function meet(v, faces) {
+  const sides = new Map();
+  for (const face of faces) {
+    const {ring, z} = face;
+    face.pts = ring.map(i => [...v[i], z(...v[i])]);
     ring.forEach((i, k) => {
       const j = ring[(k + 1) % ring.length];
       sides.set(i + "," + j, {i, j, z0: z(...v[i]), z1: z(...v[j]), face});
     });
-    faces.push(face);
   }
   const outer = new Map(), steps = [];
   for (const s of sides.values()) {
@@ -46,7 +51,65 @@ export function roofFaces(rec) {
     if (up0 + up1 <= 0 || Math.max(up0, up1) < STEP) continue;
     steps.push({x0: v[s.i][0], y0: v[s.i][1], x1: v[s.j][0], y1: v[s.j][1], lo0: Math.min(o.z1, s.z0), lo1: Math.min(o.z0, s.z1), hi0: s.z0, hi1: s.z1, i: s.i, j: s.j});
   }
-  return (rec.shape = {v, faces, outer, steps: joined(steps), sides});
+  return {v, faces, outer, steps: joined(steps), sides};
+}
+
+const THIN = 6.5; // feet: a strip of low roof no deeper than this, in front of a taller part of the house
+const LOW = 3;    // feet that the roof behind must stand over it
+const TILT = 0.2; // how much such a strip must rise along the wall behind it, in feet a foot, to cross that wall
+
+/**
+ * The roof as Illustrated draws it. The survey and the mapped outline can be a few feet apart, and then a strip at the edge of
+ * a house gets a low piece of roof that slopes sideways: its edge crosses the wall behind it at a slant. There the roof behind
+ * is drawn on to the edge of the house. Geometry keeps the measured faces (roofFaces). `thin` counts the strips.
+ */
+export function drawnFaces(rec) {
+  if (rec.drawn) return rec.drawn;
+  const shape = roofFaces(rec), v = shape.v.slice(), faces = [];
+  let thin = 0;
+  for (const f of shape.faces) {
+    const cut = strip(shape, f, v);
+    if (cut) thin++, faces.push(...cut);
+    else faces.push({a: f.a, b: f.b, z: f.z, ring: f.ring});
+  }
+  return (rec.drawn = thin ? Object.assign(meet(v, faces), {thin}) : shape);
+}
+
+/** The pieces of a thin low face, each with the height of the roof behind it, or null where it is not one. New corners go into v. */
+function strip(shape, f, v) {
+  const n = f.ring.length, side = k => [f.ring[k % n], f.ring[(k + 1) % n]], open = k => !shape.sides.has(side(k)[1] + "," + side(k)[0]);
+  // Its longest side on the outline is the front.
+  let front = -1, len = 0;
+  for (let k = 0; k < n; k++) {
+    const [i, j] = side(k), l = Math.hypot(v[j][0] - v[i][0], v[j][1] - v[i][1]);
+    if (open(k) && l > len) front = k, len = l;
+  }
+  if (len < 2) return null;
+  const [p, q] = side(front), ex = (v[q][0] - v[p][0]) / len, ey = (v[q][1] - v[p][1]) / len;
+  if (Math.abs(f.a * ex + f.b * ey) < TILT) return null;
+  const at = i => [(v[i][0] - v[p][0]) * ex + (v[i][1] - v[p][1]) * ey, -(v[i][0] - v[p][0]) * ey + (v[i][1] - v[p][1]) * ex]; // along the front, and in from it
+  const ring = Array.from({length: n - 1}, (_, k) => f.ring[(front + 1 + k) % n]).concat(p); // from q round to p
+  if (ring.some(i => at(i)[1] > THIN || at(i)[1] < -0.3)) return null;
+  const pieces = [];
+  let high = 0, last = q, u = len, inner = []; // the corners of the strip passed since the last piece
+  for (let k = 0; k + 1 < ring.length; k++) {
+    const i = ring[k], j = ring[k + 1], [u0] = at(i), [u1] = at(j), back = shape.sides.get(j + "," + i);
+    if (i !== q && !inner.includes(i)) inner.push(i);
+    if (u1 > u0 + 0.6) return null; // it doubles back
+    if (u0 - u1 < 0.6) continue; // its end, or a jog
+    if (!back) return null; // open behind as well
+    const gap = (back.z0 + back.z1 - f.z(...v[i]) - f.z(...v[j])) / 2;
+    if (gap > LOW) high += u0 - u1;
+    else if (gap < -0.5) return null; // it stands over what is behind it
+    const end = u1 < 0.6 ? p : v.push([v[p][0] + ex * u1, v[p][1] + ey * u1]) - 1;
+    pieces.push({a: back.face.a, b: back.face.b, z: back.face.z, ring: [end, last, ...inner, ...(j === p ? [] : [j])]});
+    last = end;
+    inner = [j];
+    u = u1;
+  }
+  const rest = pieces.length ? inner.filter(i => i !== p && !pieces[pieces.length - 1].ring.includes(i)) : [];
+  if (rest.length) pieces[pieces.length - 1].ring.push(...rest);
+  return high > 0.6 * len && u < 0.6 && pieces.length ? pieces : null;
 }
 
 /** Steps along one line, end to end, as one wall: its foot and its top are lists of [feet along it, height]. */
