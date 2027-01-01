@@ -18,7 +18,7 @@ import {reflectSky} from "../../../viewer/window-sky.js";
 // The same mask as viewer/window-mask.mjs windowMask (not exported there): R casing, G glass, B lintel
 // and sill, drawn from one viewer/details.js bay 8.1 ft wide and 10.5 ft high.
 function windowMask(THREE, wood, shape) {
-  const size = 128, width = 8.1, height = 10.5;
+  const size = 128, width = shape === "triple" ? 12.15 : 8.1, height = 10.5;
   const data = new Uint8Array(size * size * 4);
   const px = t => Math.max(0, Math.min(size, Math.round(size * t)));
   function rect(channel, x, y, w, h) {
@@ -32,7 +32,7 @@ function windowMask(THREE, wood, shape) {
       }
   }
   const panes = [];
-  const style = {modern: "modern", single: "greek", shuttered: "greek", paired: "colonial", shop: "modern"}[shape];
+  const style = {modern: "modern", single: "greek", shuttered: "greek", paired: "colonial", shop: "modern", triple: "colonial"}[shape];
   if (shape === "curtain") rect(1, 0, height / 2, width, height); // all glass: the frame is drawn as boards (library.mjs)
   else if (shape === "shop") {
     // A ground-floor shopfront seen from afar: a tall glass band over a low base, under a fascia.
@@ -46,7 +46,7 @@ function windowMask(THREE, wood, shape) {
     rect(0, 0, 10.35, width, 0.3);
     for (const sx of [-1, 1]) rect(0, sx * (width / 2 - 0.35), 5.25, 0.7, 10.5);
   } else {
-    detailBay({width, height, kind: wood ? "wood" : "brick", style, shutters: false, group: shape === "paired" ? "pair" : "one", quality: 0, trim: "#ffffff", accent: "#ffffff"},
+    detailBay({width, height, kind: wood ? "wood" : "brick", style, shutters: false, group: shape === "paired" ? "pair" : shape === "triple" ? "triple" : "one", quality: 0, trim: "#ffffff", accent: "#ffffff"},
       (x, y, z, w, h, d, color) => rect(color === "#ffffff" ? 0 : 2, x, y, w, h),
       (x, y, z, w, h) => panes.push([x, y, w, h]));
     for (const p of panes) rect(1, ...p);

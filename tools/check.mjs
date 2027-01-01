@@ -495,11 +495,12 @@ async function trainChecks(page, problems) {
   if (!now.crossing.closed || !now.crossing.train || a.turns.some(t => t > 0.1) || a.lit < 0.2) problems.push("the arms are not down as the train crosses: " + JSON.stringify([now.crossing, a]));
   if (front < now.at[0] - 25 || mine(now).p - now.length / 2 > now.at[0]) problems.push("the train is not at Brighton Street when the arms say so");
   // Nothing drawn stands on the tracks while it crosses, and no parked car is ever on them.
+  // People are hidden within 13 ft along the tracks, which lie a quarter of a degree off this box: 12.5 ft allows for it.
   const onTrack = await page.evaluate(() => {
     const {ctx, modules} = belmontWalk, at = ctx.data.levelCrossings[0].at, seen = [];
     const near = (x, y) => Math.min(...ctx.data.trains.tracks.map(t => Math.min(...t.map(p => Math.hypot(p[0] - x, p[1] - y)))));
     for (const o of ctx.world.getObjectByName("street life").children)
-      if (o.visible && o.name !== "trains" && !o.isInstancedMesh && Math.abs(o.position.x - at[0]) < 30 && Math.abs(-o.position.z - at[1]) < 13) seen.push(o.name);
+      if (o.visible && o.name !== "trains" && !o.isInstancedMesh && Math.abs(o.position.x - at[0]) < 30 && Math.abs(-o.position.z - at[1]) < 12.5) seen.push(o.name);
     for (const p of modules.life.near(...at, 400).parked) if (near(p.x, p.y) < 8) seen.push("parked car");
     return seen;
   });

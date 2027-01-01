@@ -7,6 +7,7 @@ import {terrain} from "../belmont/walk/src/geo.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
 import {roofTable} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
+import {GIVEN} from "../belmont/walk/src/given.mjs";
 import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
@@ -22,13 +23,15 @@ const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(re
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let buildings = 0, shops = 0, plain = 0, blank = 0;
-const bad = new Map();
+const bad = new Map(), found = {};
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
       const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, roofs.get(b[0]));
       if (!p || p.shed) continue;
+      // Every wall seen in a photograph must still be found on its building.
+      if (p.look.given && p.info.main) for (const k of ["walls", "shops"]) found[p.info.address + " " + k] = Math.max(found[p.info.address + " " + k] || 0, p.walls.filter(w => k === "walls" ? w.layout : w.shops).length);
       buildings++;
       p.front = frontWall(p, index);
       centerFront(p);
@@ -66,4 +69,6 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
 console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
-process.exit(bad.size ? 1 : 0);
+const lost = Object.entries(GIVEN).filter(([at, g]) => ["walls", "shops"].some(k => (g[k]?.length || 0) > (found[at + " " + k] || 0))).map(([at]) => at);
+console.log(lost.length ? `FAIL a wall in given.mjs is not on its building: ${lost.join("; ")}` : `ok   every wall of the ${Object.keys(GIVEN).length} buildings drawn from photographs is found`);
+process.exit(bad.size || lost.length ? 1 : 0);
