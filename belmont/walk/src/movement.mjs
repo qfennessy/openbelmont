@@ -30,6 +30,7 @@ import {viewFor} from "./views.mjs";
 import {bodyGap} from "./life-streets.mjs";
 
 const RAD = Math.PI / 180;
+const JOINT_FT = 3;              // this near the end of a street with no name, the next street gives its name
 const TILT = 5 * RAD;            // Cambridge looks 5 degrees up along a street
 const FARTHEST = 700;            // ft a walker may roam from any mapped street
 const STEP = 28;                 // ft for the − and + buttons, as in Cambridge
@@ -540,7 +541,16 @@ export function createMovement(ctx) {
     },
     clearTurn,
     turn: () => pendingTurn,
-    street: () => at().name || "",
+    street() {
+      const own = at().name, n = nav();
+      if (own || !pos || !n) return own || "";
+      // A link with no name that ends here, at a named street: the name of the street ahead, or else behind.
+      for (const dir of [pos.dir, -pos.dir]) {
+        const name = n.sample(n.advance({...pos, dir}, JOINT_FT)).name;
+        if (name) return name;
+      }
+      return "";
+    },
     away: () => { // ft from the middle of that street
       const s = foot && pos && nav() ? nav().sample(pos) : null;
       return s ? Math.hypot(foot[0] - s.x, foot[1] - s.y) : 0;

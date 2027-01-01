@@ -390,7 +390,8 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #notice{top:calc(var(--head,150px) + 66px)}
   #placeBar{top:calc(var(--head,150px) + 8px);left:10px;right:10px;transform:none;font-size:13px;justify-content:space-between}
   #hereButton{gap:5px;padding:4px 7px 4px 10px}
-  #vicinity b{font-size:17px}
+  /* A name too long for the bar takes two lines: no street loses its last word. */
+  #vicinity b{font-size:17px;white-space:normal}
   #nextPlace{max-width:46%;white-space:normal;line-height:1.2;padding-block:5px}
   #nav{bottom:calc(var(--foot,24px) + 8px)}
   #whatIsReal{max-height:calc(100dvh - var(--foot,24px) - 200px)}
@@ -618,3 +619,41 @@ body:has(#years:not([hidden])) #walkCard{display:none}
   body[data-walk] #junction,body[data-walk] #liveChip,body[data-walk] #geoKey{display:none}
 }
 @media (orientation:landscape) and (max-height:530px) and (max-width:790px){body[data-walk] #nav{left:8px}#walkCard{width:250px}body[data-walk] #trains{bottom:calc(var(--foot,24px) + 74px)}}
+
+/* A phone held sideways: one thing never lies on another. The building's card takes the right side, as a guided
+   walk's does, and the two bars make room at its left. */
+@media (orientation:landscape) and (max-height:530px){
+  #info,body:has(.board:not([hidden])) #info,body:has(.reports:not([hidden])) #info{left:auto;right:8px;width:270px;top:calc(var(--head,110px) + 8px);max-height:calc(100dvh - var(--head,110px) - var(--foot,24px) - 12px)}
+  body:has(#info:not([hidden])) #nav{left:104px;transform:none}
+  body:has(#info:not([hidden])) #placeBar{visibility:visible;left:8px;right:auto;transform:none;max-width:calc(100vw - 294px)}
+  body:has(#info:not([hidden])) #junction{display:none}
+  /* The years: what does not fit between the bars scrolls, and the year and its close button stay. */
+  #years{padding:5px 12px 6px;overflow-y:auto;overscroll-behavior:contain;max-height:calc(100dvh - var(--head,110px) - var(--foot,24px) - 94px)}
+  .yearTop{position:sticky;top:-5px;z-index:1;background:var(--paper)}
+  #yearPlay{height:40px}
+  #yearRange{height:26px;margin-top:0}
+  .yearRow{margin-top:0}
+  body:has(#years:not([hidden])) #trains{display:none}
+  body:has(#info:not([hidden])) #years{left:8px;transform:none;width:min(560px,calc(100vw - 294px))}
+  /* Between two stops the words stand in the middle of what the card leaves free. */
+  #walkFade{padding:var(--head,110px) 294px 96px 20px}
+  body:has(#walkFade.on) :is(#placeBar,#trains){visibility:hidden}
+  /* The town map: its keys scroll above the two lists, the layer's key first. */
+  .cityNotes{max-height:calc(100% - 104px);overflow-y:auto;overscroll-behavior:contain;pointer-events:auto}
+  #cityLayerKey{order:-1;max-height:none}
+}
+@media (orientation:landscape) and (max-height:530px) and (min-width:791px) and (max-width:985px){
+  /* The buttons take two rows here, and the second leaves its left half free for the street bar. */
+  #toolbar{pointer-events:none}
+  #toolbar>*{pointer-events:auto}
+  #placeBar{top:66px;left:10px;transform:none;max-width:calc(100vw - 256px)}
+  #hereMenu{left:0;transform:none}
+}
+@media (orientation:landscape) and (max-height:530px) and (min-width:986px){#years{max-height:calc(100dvh - var(--head,70px) - var(--foot,24px) - 166px)}}
+@media (orientation:landscape) and (max-height:530px) and (max-width:790px){
+  #info,body:has(.board:not([hidden])) #info,body:has(.reports:not([hidden])) #info{width:250px}
+  body:has(#info:not([hidden])) #nav{left:8px}
+  body:has(#info:not([hidden])) #placeBar{max-width:calc(100vw - 274px)}
+  /* No room for both: the street bar waits until the years close. */
+  body:has(#years:not([hidden])) #placeBar{visibility:hidden}
+}

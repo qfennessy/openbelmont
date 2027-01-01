@@ -5,6 +5,8 @@
 // Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
 // fails on a page error, a missing file, or a request to another site.
 // The place `walks` checks the three guided walks, stop by stop, and `walks:waverley-square` only that one.
+// The place `screens` checks a phone held sideways (844x390 and other sizes): no title, close button, street name or
+// control lies under another. It also checks two street names on an upright phone. It picks its own sizes.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place; a real graphics card is far quicker.
 import {mkdir, readFile} from "node:fs/promises";
@@ -709,8 +711,107 @@ async function walkChecks(only) {
   }
 }
 
+// ---------- a phone held sideways ----------
+
+/** What lies over each of these, or is cut off by the screen: {"#yearsClose": "toolbar"}; "not there" when it is not drawn. */
+const hidden = (page, list) => page.evaluate(list => Object.fromEntries(list.flatMap(q => {
+  const e = document.querySelector(q), r = e?.getBoundingClientRect(), by = new Set();
+  if (!r?.width || getComputedStyle(e).visibility === "hidden") return [[q, "not there"]];
+  // Round corners show what is behind, so the points keep to a diamond. What an element stands on does not cover it.
+  for (let u = 0.1; u < 1; u += 0.1) for (let v = 0.1; v < 1; v += 0.1) if (Math.abs(u - 0.5) + Math.abs(v - 0.5) < 0.46) {
+    const t = document.elementFromPoint(r.left + r.width * u, r.top + r.height * v);
+    if (!t) by.add("the edge of the screen");
+    else if (!e.contains(t) && (!t.contains(e) || t.matches("body,html"))) by.add(t.closest("[id]")?.id || t.className);
+  }
+  return by.size ? [[q, [...by].join(" and ")]] : [];
+})), list);
+async function screenChecks() {
+  const {page, problems} = await open();
+  const visit = async (link, [w, h]) => {
+    await page.goto("about:blank");
+    await page.setViewportSize({width: w, height: h});
+    await page.goto(`${origin}/walk/${link}`);
+    await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
+    await page.waitForTimeout(500);
+  };
+  const clear = async (what, ...list) => {
+    const got = await hidden(page, list);
+    if (Object.keys(got).length) problems.push(`${what}, covered: ${JSON.stringify(got)}`);
+  };
+  const shot = name => page.screenshot({path: join(options.out, `sideways-${name}.jpg`), type: "jpeg", quality: 80});
+  const SIDEWAYS = [844, 390], OTHERS = [[932, 430], [740, 360], [667, 375]], BAR = ["#hereButton", "#nextPlace"];
+  const onSizes = async test => {
+    for (const size of [SIDEWAYS, ...OTHERS]) {
+      await page.setViewportSize({width: size[0], height: size[1]});
+      await page.waitForTimeout(400);
+      await test(size.join("x"), size[0] > 790);
+    }
+    await page.setViewportSize({width: SIDEWAYS[0], height: SIDEWAYS[1]});
+    await page.waitForTimeout(400);
+  };
+  try {
+    // The years, with their colors: the year, its close button and the street stay in view.
+    await visit("?year=1900#1909.2,-2375.9,64", SIDEWAYS);
+    await page.locator("#yearAges").check();
+    await onSizes((size, wide) => clear(`the years at ${size}`, "#yearsClose", "#yearPlay", "#yearNow", "#yearRange", "#yearLink", "#nav .card", ...(wide ? BAR : [])));
+    await shot("years");
+    // The town map with an old map, a layer and the age colors: every key can be reached.
+    await page.evaluate(() => document.querySelector("#map").click());
+    await page.locator("#cityOld").selectOption("1905");
+    await page.locator("#cityLayer").selectOption("zoning");
+    await page.waitForFunction(() => document.querySelectorAll("#cityLayerKey li").length, null, {timeout: 15000 * SLOW});
+    await onSizes(size => clear(`the town map at ${size}`, "#cityLayerKey summary", "#cityOld", "#cityLayer", "#cityClose", "#cityPick"));
+    const was = await page.evaluate(() => document.querySelector("#cityLayerKey").open);
+    await page.locator("#cityLayerKey summary").click();
+    if (await page.evaluate(() => document.querySelector("#cityLayerKey").open) === was) problems.push("the zoning key does not answer a tap");
+    await page.evaluate(() => (document.querySelector("#cityLayerKey").open = true));
+    await shot("map");
+    const last = await page.evaluate(() => {
+      const box = document.querySelector(".cityNotes"), key = document.querySelector("#cityOldKey");
+      box.scrollTop = box.scrollHeight;
+      return key.getBoundingClientRect().bottom <= document.querySelector(".cityTools").getBoundingClientRect().top;
+    });
+    if (!last) problems.push("the end of the old map's key stays under the lists");
+    // A building's card.
+    await visit("?view=roof#789,925,30", SIDEWAYS);
+    await page.evaluate(() => {
+      const {modules, ctx} = belmontWalk, at = modules.movement.position();
+      modules.ui.card(ctx.W.selected = modules.buildings.near(at.x, at.y, 300)[0]);
+    });
+    await onSizes(size => clear(`a building's card at ${size}`, "#info h2", "#info .close", "#nav .card", "#map", ...BAR));
+    await shot("card");
+    await page.locator("#info .close").click();
+    await clear("with the card closed", "#nextTurn", "#nav .card", ...BAR);
+    // Between two stops of a guided walk the words lie clear of the card and the bars.
+    await visit("?walk=belmont-center", SIDEWAYS);
+    for (let k = 0; k < 4; k++) {
+      await page.waitForFunction(() => !document.querySelector("#walkFade.on"), null, {timeout: 20000 * SLOW});
+      await page.locator("#walkNext").click();
+      const under = await page.evaluate(() => {
+        const t = document.querySelector("#walkFade p").getBoundingClientRect();
+        return ["#placeBar", "#walkCard", "#toolbar", "#nav .card", "#trains", "#map"].filter(q => {
+          const e = document.querySelector(q), r = e.getBoundingClientRect();
+          return r.width && getComputedStyle(e).visibility !== "hidden" && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
+        }).concat(t.left < 0 || t.top < 0 ? ["the edge of the screen"] : []);
+      });
+      if (under.length) problems.push(`the title of stop ${k + 2} lies under ${under}`);
+      if (k === 1) await page.waitForTimeout(600), await shot("walk");
+    }
+    // Upright: a long street name in full, and a name where a link with none meets a named street.
+    for (const [link, name] of [["#-8766.2,4187.6,343", "Metropolitan Pkwy North"], ["#-3396.4,-2697.8,351", "Lexington St"]]) {
+      await visit(link, [390, 844]);
+      const got = await page.evaluate(() => (e => ({text: e.textContent, cut: e.scrollWidth > e.clientWidth}))(document.querySelector("#vicinity b")));
+      if (got.text !== name || got.cut) problems.push(`the street bar says ${JSON.stringify(got)}, not all of ${name}`);
+    }
+  } catch (e) {
+    problems.push(e.message.split("\n")[0]);
+  }
+  await report("a phone held sideways", page, problems);
+}
+
 for (const p of places) if (/^walks(:|$)/.test(p)) await walkChecks(p.slice(6));
-for (const place of places.filter(p => !/^walks(:|$)/.test(p))) {
+if (places.includes("screens")) await screenChecks();
+for (const place of places.filter(p => p !== "screens" && !/^walks(:|$)/.test(p))) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
@@ -971,8 +1072,12 @@ for (const place of places.filter(p => !/^walks(:|$)/.test(p))) {
       await page.locator("#yearRange").focus();
       await page.keyboard.press("ArrowRight");
       if (!/^1921 /.test((await state()).said)) problems.push("the arrow keys do not move the year");
+      // A reload, or a link copied from the address bar, opens what is on the screen.
+      const address = () => page.evaluate(() => location.search + location.hash);
+      if (!/[?&]year=1921\b/.test(await address())) problems.push("the page's address does not say 1921: " + await address());
       await page.locator("#yearsClose").click();
       const after = await state();
+      if (/year=|ages=/.test(await address())) problems.push("the page's address keeps the year after the years close: " + await address());
       if (!await page.waitForFunction(() => !belmontWalk.modules.gone.stats().shown && !/Gone today/.test(document.querySelector("#info:not([hidden])")?.innerText || ""), null, {timeout: 5000 * SLOW}).catch(() => 0)) problems.push("a building of 1922 stays after the years are closed");
       if (after.gone || /year=/.test(after.link) || await page.locator("#years").isVisible()) problems.push("closing the years does not go back to today");
       if (drawn) {
