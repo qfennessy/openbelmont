@@ -190,7 +190,7 @@ ${m.places.map(p => `- [${p.name}](${site}/places/${p.key}/): what the records s
 ## Limits
 
 ${LIMITS.map(l => "- " + l).join("\n")}
-- Owner names, crime and contact details are left out on purpose.
+- Owner names of today, crime and contact details are left out on purpose. The map of 1922 prints a few names of its time.
 - When you use the data, credit MassGIS and OpenStreetMap contributors.
 `);
 

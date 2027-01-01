@@ -47,7 +47,7 @@ async function oldMap(page, problems) {
     const old = belmontWalk.modules.ui.cityMap().old();
     return {sheets: old.sheets.map(s => s.sheet).join(), cushing: old.covers(1550, -4700), center: old.covers(560, 960)};
   });
-  if (has.sheets !== "3,4,5,6,7,8,9,10,11,13,15,18,20,21,22,23,24,25" || !has.cushing || !has.center) problems.push("the map of 1922 does not have its sheets: " + JSON.stringify(has));
+  if (has.sheets !== "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25" || !has.cushing || !has.center) problems.push("the map of 1922 does not have its sheets: " + JSON.stringify(has));
   await page.screenshot({path: join(options.out, `map1922-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
   if (!await page.locator("#cityOldKey").isVisible()) problems.push("the map of 1922 does not say what it is");
   // Ink under today's lines, against ink 15 ft off them: a sheet in the wrong place scores no better on than off.

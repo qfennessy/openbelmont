@@ -1,6 +1,6 @@
 # Open Belmont
 
-Created: 2026-12-29. Last edited: 2026-12-31.
+Created: 2026-12-29. Last edited: 2027-01-01.
 
 A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search a street, shop or address, lay records over the town map, see the next train or bus by the schedule, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
 
@@ -48,7 +48,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 - Zoning comes from the Town's map, by parcel. The words about what is allowed are our short version of the Zoning By-Law, without its exceptions. The Town's layer also holds owners and prices, and those fields are never asked for.
 - Historic districts and the demolition delay list come from the Town's own map and list, matched to buildings by outline and address. A listed place that fails either test is left out: 8 of 182 are, including 3 the list marks as removed.
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
-- Owner names, sale prices and values are never read from the assessor's file.
+- Owner names, sale prices and values are never read from the assessor's file. Old maps may show the names printed on them, up to 1940. The map of 1922 has a few.
 
 ## Street photos and mistakes
 
