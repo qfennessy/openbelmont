@@ -1,6 +1,6 @@
 # Building the next town
 
-Created: 2026-12-29. Last edited: 2026-12-31.
+Created: 2026-12-29. Last edited: 2027-01-01.
 
 Notes from making Open Belmont out of Open Charlottesville, to make the next one easier. Add to them when something costs time.
 
@@ -86,6 +86,8 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Use the state use code for businesses.** Another town's words for shop types did not match Belmont's, so every shop looked alike and nothing failed. `TRADES` in `fronts.mjs` now goes by the code, which is the same across Massachusetts.
 - **Read a town's historic survey for the shares.** Count walls, panes, shutters and porches by style. A survey picks grand houses, so turn brick and stucco down for ordinary streets.
 - **Check that famous buildings are still there.** Belmont's library outline is from a picture of 2011, and a new library opened in 2026. Compare the menu's places with OpenStreetMap's newest edits. To swap an outline, add it to `REBUILT` in `build_data.py`. The Planning Board's case file usually has drawings with roof heights and the floor level: put them in `PLANS` in `roof_levels.py`. Run `roof_levels.py` and `roof_shapes.py` again after `bridges.py`, as it changes the ground.
+- **Look for the assessors' old plans, not only for insurance maps.** Belmont's of 1931 cover the whole town with every lot and house, and a library had them for free. Lot lines last longer than houses, so `build/slide.py` could place 61 of 67 plans by sliding their lines over today's lots. Try every turn, and trust a place only if it beats the next one by 1.3 times.
+- **Let the key map say where one plan ends.** Its heavy lines part the plans. Then give each lot to the plan with ink in it, and each street between two plans to one of them, or its name is cut in half.
 - **The browser check passed on a hidden card.** A check should ask whether the thing can be seen, not only whether its words are there.
 
 ## An order that works

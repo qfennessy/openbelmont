@@ -1,14 +1,14 @@
 // The city map: the whole city, north up, over the walk. Drag and zoom it, tap a street or a named place,
 // then Go here. Everything on it is a record: City and OpenStreetMap parks, water, buildings and rail, the
 // mapped streets, the city line and the named places. The building outlines load the first time it opens
-// (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The insurance map of 1922 (oldmap.mjs)
+// (data/walk/outlines.json, written by bundle.mjs from the walk tiles). The old maps of 1922 and 1931 (oldmap.mjs)
 // can lie over it, left of a line that drags, with today's streets drawn across it. One layer of records at a time
 // (maplayers.mjs) can be laid over it, and a tap then also says what that record is there.
 //
-// Interface: createCityMap(ctx, {find, go}) -> {open(), openOld(), isOpen(), pickAt(clientX, clientY), view(), old()}
+// Interface: createCityMap(ctx, {find, go}) -> {open(), openOld(year), isOpen(), pickAt(clientX, clientY), view(), old()}
 //   find(text) -> Promise<[{kind, name, x, y}]> (search.mjs); go(item) moves the walker, item.kind as there.
 import {LAYERS} from "./maplayers.mjs";
-import {createOldMap} from "./oldmap.mjs";
+import {createOldMap, OLD_MAPS} from "./oldmap.mjs";
 
 const OUTLINES = "data/walk/outlines.json";
 const $ = s => document.querySelector(s);
@@ -178,11 +178,11 @@ export function createCityMap(ctx, {find, go}) {
   }
 
   function paintOld() {
-    if (!old.on()) return;
+    if (!old.year()) return;
     const {w, h, k, cx, cy} = drawn, px = 1 / k;
     oldSheet.width = sheet.width;
     oldSheet.height = sheet.height;
-    // Where 1922 has no sheet, today's map shows through, paler.
+    // Where the old map has no sheet, today's map shows through, paler.
     oo.drawImage(sheet, 0, 0);
     oo.fillStyle = "#f7f4e8b8";
     oo.fillRect(0, 0, oldSheet.width, oldSheet.height);
@@ -204,7 +204,7 @@ export function createCityMap(ctx, {find, go}) {
     oo.stroke(areas);
     oo.setLineDash([]);
     oo.clip(areas); // today's streets matter only where there is an old street to set them against
-    // Today's streets as a thin line down each: a new street has no street of 1922 under it, and a moved one lies off it.
+    // Today's streets as a thin line down each: a new street has no old street under it, and a moved one lies off it.
     oo.strokeStyle = TODAY;
     oo.lineWidth = 1.7 * px;
     oo.stroke(layers.streets);
@@ -288,7 +288,7 @@ export function createCityMap(ctx, {find, go}) {
     const s = k / drawn.k, w = drawn.w * s, h = drawn.h * s;
     const at = [W / 2 + (drawn.cx - cx) * k - w / 2, H / 2 - (drawn.cy - cy) * k - h / 2, w, h];
     g.drawImage(sheet, ...at);
-    if (old.on() && oldSheet.width) {
+    if (old.year() && oldSheet.width) {
       const line = lineAt();
       g.save();
       g.beginPath();
@@ -304,7 +304,7 @@ export function createCityMap(ctx, {find, go}) {
       g.textAlign = "left";
       g.textBaseline = "middle";
       const y = H * 0.62 + GRIP + 18; // under the handle (walk.css)
-      for (const [text, side] of [["1922", -1], ["Today", 1]]) {
+      for (const [text, side] of [[String(old.year()), -1], ["Today", 1]]) {
         const tw = g.measureText(text).width + 16, x = side < 0 ? line - 6 - tw : line + 6;
         if (x < 2 || x + tw > W - 2) continue;
         g.fillStyle = "#263752";
@@ -523,22 +523,30 @@ export function createCityMap(ctx, {find, go}) {
   $("#cityClose").addEventListener("click", () => box.close());
   goButton.addEventListener("click", leave);
 
-  // ---------- the map of 1922 ----------
+  // ---------- the old maps ----------
 
-  const oldButton = $("#cityOld");
+  const oldPick = $("#cityOld");
+  for (const year in OLD_MAPS) oldPick.add(new Option(year + " map", year));
   let openings = 0; // a wait begun in one opening of the map must not move the next
   function saySplit() {
-    split.setAttribute("aria-valuetext", `1922 on ${split.value} percent of the map, today on the rest`);
+    split.setAttribute("aria-valuetext", `${old.year()} on ${split.value} percent of the map, today on the rest`);
     queue();
   }
-  async function showOld(on) {
-    const ready = old.set(on), opening = openings;
-    oldButton.setAttribute("aria-pressed", String(on));
-    $("#cityOldKey").hidden = split.hidden = $("#cityOldCredit").hidden = !on;
-    if (!on) return void redraw();
+  /** Lays the map of a year over the left of today's, or takes it off (0). */
+  async function showOld(year) {
+    const swap = old.year() && year && old.year() !== year; // from one old map to another: stay where you are
+    const ready = old.set(year), opening = openings, about = OLD_MAPS[year];
+    oldPick.value = year || "";
+    oldPick.options[0].text = year ? "No old map" : "Old maps";
+    oldPick.classList.toggle("on", !!year);
+    $("#cityOldKey").hidden = split.hidden = $("#cityOldCredit").hidden = !year;
+    if (!year) return void redraw();
+    $("#cityOldKey").textContent = about.key;
+    Object.assign($("#cityOldCredit a"), {textContent: about.credit, href: about.href});
+    split.setAttribute("aria-label", `Line between the map of ${year} and the map of today`);
     saySplit();
     await ready;
-    if (!old.on() || opening !== openings) return;
+    if (old.year() !== year || opening !== openings || swap) return;
     // Close enough to read, over the walker if a sheet reaches there, or else by Cushing Square.
     const me = ctx.get("movement").position();
     [cx, cy] = old.covers(me.x, me.y) ? [me.x, me.y] : CUSHING;
@@ -546,7 +554,7 @@ export function createCityMap(ctx, {find, go}) {
     moved();
     redraw();
   }
-  oldButton.addEventListener("click", () => showOld(!old.on()));
+  oldPick.addEventListener("change", () => showOld(Number(oldPick.value)));
   split.addEventListener("input", saySplit);
 
   // ---------- a layer of records ----------
@@ -673,12 +681,12 @@ export function createCityMap(ctx, {find, go}) {
     measure();
     redraw();
     loadOutlines();
-    showOld(old.on()); // as it was left
+    showOld(old.year()); // as it was left
     canvas.focus({preventScroll: true});
   }
-  function openOld() {
+  function openOld(year) {
     open();
-    showOld(true);
+    showOld(year);
   }
-  return {open, openOld, isOpen: () => box.open, pickAt, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines}), old: () => ({on: old.on(), line: lineAt(), sheets: old.sheets(), covers: old.covers, paint: old.paint})};
+  return {open, openOld, isOpen: () => box.open, pickAt, view: () => ({k, cx, cy, fit, toScreen, chosen, buildings: !!outlines}), old: () => ({year: old.year(), line: lineAt(), sheets: old.sheets(), covers: old.covers, paint: old.paint})};
 }

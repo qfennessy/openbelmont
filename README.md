@@ -48,7 +48,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 - Zoning comes from the Town's map, by parcel. The words about what is allowed are our short version of the Zoning By-Law, without its exceptions. The Town's layer also holds owners and prices, and those fields are never asked for.
 - Historic districts and the demolition delay list come from the Town's own map and list, matched to buildings by outline and address. A listed place that fails either test is left out: 8 of 182 are, including 3 the list marks as removed.
 - The kind of business (gas station, bank, fire station, cinema and so on) comes from the state use code in the assessor's file, and steers how a front is drawn. The file has no business names. The names on signs come from OpenStreetMap.
-- Owner names, sale prices and values are never read from the assessor's file. Old maps may show the names printed on them, up to 1940. The map of 1922 has a few.
+- Owner names, sale prices and values are never read from the assessor's file. Old maps may show the names printed on them, up to 1940. The maps of 1922 and 1931 have a few.
 
 ## Street photos and mistakes
 
@@ -89,6 +89,7 @@ venv/bin/python build/stop_times.py raw data  # when each bus stop has a bus, by
 venv/bin/python build/trains.py raw data      # the two tracks and the commuter train times. Run again when the MBTA puts out a new schedule
 venv/bin/python build/card_facts.py raw data  # historic inventory, precinct, open space, flood map, zoning and the Town's historic districts and list for the cards
 venv/bin/python build/old_map.py raw data      # the fire insurance map of 1922. First place it with sanborn-maps: the steps are at the top of build/old_map_setup.py
+venv/bin/python build/old_map_1931.py raw data # the Town's plans of 1931: 2 minutes, after a download of 68 scans
 venv/bin/python build/air_photo.py raw data    # the State's air photo for the town map: 2 minutes, with a download
 venv/bin/python build/map_layers.py raw data   # the layers of the town map, from what the steps above wrote: half a minute
 venv/bin/python build/views.py                # where each place's visitor stands
