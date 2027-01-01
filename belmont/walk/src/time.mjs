@@ -13,6 +13,7 @@
 //   colours change, and "shade" when the shadows are due.
 import {nearest} from "./oldmap.mjs";
 import {SPAN} from "./gone.mjs";
+import {readdress} from "./geo.mjs";
 
 const FIRST = 1800, OPENS_AT = 1950, RISE = 3; // years a building takes to rise in play
 // Oldest to newest, dark to light in one warm run, 25 years each. The grey for no year is outside the run.
@@ -154,6 +155,8 @@ export function createTime(ctx) {
     show();
     ctx.emit("year");
   }
+  // The page's own address follows what the visitor chose, or a reload brings the other year back.
+  const address = () => readdress({year: ctx.state.year, ages: ctx.state.ages ? "1" : ""}, ctx.state);
   /** What the city map says about the years, as HTML, or "" for today's plain map. */
   const mapNote = () => !active() ? "" : `<p>${past() ? `Buildings here by ${year} that still stand` : "Buildings by age"}</p>` + (ages ? `<ul class="ageKey">${KEY}</ul>` : "");
   function setYear(y, at = performance.now()) {
@@ -168,7 +171,7 @@ export function createTime(ctx) {
       if (year >= last) setYear(FIRST);
       shown = year;
       held = 0;
-    }
+    } else address();
     show();
   }
   async function open(value, first = OPENS_AT) {
@@ -198,24 +201,28 @@ export function createTime(ctx) {
     range.min = FIRST;
     range.max = last;
     $("#ageKey").innerHTML = KEY;
-    $("#yearsButton").addEventListener("click", () => open(!on));
+    $("#yearsButton").addEventListener("click", () => (open(!on), address()));
     $("#yearOld").addEventListener("click", () => ctx.get("ui").cityMap().openOld(nearest(year)));
     $("#yearGone").addEventListener("click", () => {
       if (playing) play(false);
       setYear(1922);
+      address();
     });
     $("#yearsClose").addEventListener("click", () => {
       open(false);
+      address();
       $("#yearsButton").focus({preventScroll: true});
     });
     range.addEventListener("input", () => {
       if (playing) play(false);
       setYear(Number(range.value));
     });
+    range.addEventListener("change", address); // once it is let go: a browser allows only so many changes a minute
     $("#yearPlay").addEventListener("click", () => play(!playing));
     $("#yearAges").addEventListener("change", e => {
       ages = e.target.checked;
       apply(performance.now());
+      address();
     });
     $("#yearLink").addEventListener("click", async () => {
       const link = location.origin + location.pathname + ctx.link();
