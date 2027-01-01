@@ -78,6 +78,7 @@ venv/bin/python build/build_data.py raw data  # about 2.5 minutes
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
 venv/bin/python build/islands.py data        # islands down the middle of a street
 venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks and crosswalks. Run islands.py again before a second run
+venv/bin/python build/level_streets.py raw data # a finer ground that keeps streets level from side to side: seconds. Run before roof_levels.py and bridges.py
 venv/bin/python build/laser_trees.py raw data # tree crowns from the laser survey: seconds, and 1 minute more the first time, with a large download
 venv/bin/python build/town_trees.py raw data  # the Town's public trees
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download

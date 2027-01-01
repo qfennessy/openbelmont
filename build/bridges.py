@@ -3,7 +3,7 @@
 
     bridges.py <raw> <data>            run after build_data.py
 
-The ground grid has a post every 50 ft, too coarse for a bridge: the track dipped to the street. This reads the bridge in the
+The ground grid has a post every 25 ft, too coarse for a bridge: the track dipped to the street. This reads the bridge in the
 USGS lidar of 2021 (public domain) and writes <data>/walk/bridges.json: the opening, the sides of the deck and the height of the
 line every 5 ft. It also sets the ground posts between the two sides of the deck to the height of the road at each end.
 BRIDGES lists them by hand. CUTS does the same for the roads that cross above the railway: the cutting is measured across every
@@ -96,7 +96,7 @@ def cut_points(name, ss):
 
 
 class Ground:
-    """The drawn ground: posts every 50 ft, each cell split from its south-west to its north-east corner (geo.mjs)."""
+    """The drawn ground: posts every 25 ft, each cell split from its south-west to its north-east corner (geo.mjs)."""
 
     def __init__(self, T):
         self.T, self.g = T, T["grid"]
@@ -254,7 +254,7 @@ for b in BRIDGES:
         y = G["north"] - r * G["step"]
         for k in range(G["cols"]):
             x = G["west"] + k * G["step"]
-            if w - 5 < x < e + 5 and s - 15 < y < n + 15:
+            if w - 30 < x < e + 30 and s - 15 < y < n + 15:  # one post past each wall, or the bank would fall across the sidewalk
                 was.append([r, k, T["values"][r][k]])
                 T["values"][r][k] = round(10 * float(np.interp(y, [s - 15, n + 15], road)))
                 fixed += 1

@@ -3,7 +3,7 @@
 
     rail_bed.py <raw> <data>           run after bridges.py
 
-The ground grid has a post every 50 ft, so a bank 10 ft wide was lost and the track rose and fell with the lawns. This reads the
+The ground grid has a post every 25 ft (once 50), so a bank 10 ft wide is lost and the track would rise and fall with the lawns. This reads the
 USGS ground survey (dem.tif, 10 ft) across the line every STEP ft and writes <data>/walk/rail-bed.json, in the same form as the
 cuttings of bridges.json: the viewer takes out a strip of drawn ground and puts the measured one in its place. The strip ends
 where it meets the drawn ground, and always short of a street, a path, a building or water.

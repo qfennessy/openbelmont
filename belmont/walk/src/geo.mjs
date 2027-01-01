@@ -22,7 +22,7 @@ export function terrain(json) {
     return a * (1 - tc) * (1 - tr) + b * tc * (1 - tr) + d * (1 - tc) * tr + e * tc * tr;
   }
   /**
-   * Height of the drawn ground mesh at a point: each 125 ft cell is two triangles split from its
+   * Height of the drawn ground mesh at a point: each grid cell is two triangles split from its
    * south-west to its north-east post, as groundMesh builds it. Overlays and the walker use this,
    * so they sit exactly on the drawn surface.
    */

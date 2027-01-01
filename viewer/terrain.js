@@ -232,7 +232,9 @@ export function drapeGeometry(...args) {
 export function* drapeGeometrySteps(geometry, terrain, center) {
   if (!terrain.enabled) return geometry;
   if (!geometry.attributes.normal) geometry.computeVertexNormals();
-  const names = Object.keys(geometry.attributes), { west, north } = terrain.data.grid;
+  const names = Object.keys(geometry.attributes), { west, north, split: way } = terrain.data.grid;
+  // The drawn ground of a town splits each cell from south-west to north-east (split: "ne"); the other way without it.
+  const ne = way === "ne", turn = ne ? 1 : -1, across = (i, j) => (ne ? i + j + 1 : i - j);
   names.sort((a, b) => (b === "position") - (a === "position") || (b === "normal") - (a === "normal"));
   const sizes = names.map((n) => geometry.attributes[n].itemSize),
     arrays = names.map((n) => {
@@ -362,7 +364,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     if (Math.floor(tri[1][0]) === i && Math.floor(tri[2][0]) === i &&
       Math.floor(tri[1][1]) === j && Math.floor(tri[2][1]) === j) {
       if (i < lo[0] || i >= hi[0] || j < lo[1] || j >= hi[1]) continue;
-      const side = (p) => p[0] - p[1] >= i - j;
+      const side = (p) => p[0] + turn * p[1] >= across(i, j);
       if (side(tri[0]) === side(tri[1]) && side(tri[1]) === side(tri[2])) {
         emit(tri);
         continue;
@@ -370,7 +372,7 @@ export function* drapeGeometrySteps(geometry, terrain, center) {
     }
     bands(tri, 0, (strip, i) =>
       bands(strip, 1, (cell, j) => {
-        const [low, high] = split(cell, 1, -1, i - j);
+        const [low, high] = split(cell, 1, turn, across(i, j));
         emit(low);
         emit(high);
       }));
