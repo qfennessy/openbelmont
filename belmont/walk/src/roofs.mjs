@@ -55,7 +55,9 @@ function meet(v, faces) {
 }
 
 const THIN = 6.5; // feet: a strip of low roof no deeper than this, in front of a taller part of the house
+const DEEP = 8;    // feet: the same, where the two slope against each other and so make half a gable
 const LOW = 3;    // feet that the roof behind must stand over it
+const MEET = 1;   // feet: two roofs no farther apart than this meet
 const TILT = 0.2; // how much such a strip must rise along the wall behind it, in feet a foot, to cross that wall
 
 /**
@@ -65,51 +67,111 @@ const TILT = 0.2; // how much such a strip must rise along the wall behind it, i
  */
 export function drawnFaces(rec) {
   if (rec.drawn) return rec.drawn;
-  const shape = roofFaces(rec), v = shape.v.slice(), faces = [];
+  const shape = atCorners(roofFaces(rec)), v = shape.v.slice(), faces = [];
   let thin = 0;
-  for (const f of shape.faces) {
-    const cut = strip(shape, f, v);
-    if (cut) thin++, faces.push(...cut);
-    else faces.push({a: f.a, b: f.b, z: f.z, ring: f.ring});
-  }
-  return (rec.drawn = thin ? Object.assign(meet(v, faces), {thin}) : shape);
+  const cut = (f, ring, deep) => {
+    const parts = deep < 12 && strip(shape, f, v, ring);
+    if (!parts) return void faces.push({a: f.a, b: f.b, z: f.z, ring});
+    thin++;
+    faces.push(parts.on);
+    for (const r of parts.rest) cut(f, r, deep + 1);
+  };
+  for (const f of shape.faces) cut(f, f.ring, 0);
+  return (rec.drawn = thin ? Object.assign(meet(v, faces), {thin}) : roofFaces(rec));
 }
 
-/** The pieces of a thin low face, each with the height of the roof behind it, or null where it is not one. New corners go into v. */
-function strip(shape, f, v) {
-  const n = f.ring.length, side = k => [f.ring[k % n], f.ring[(k + 1) % n]], open = k => !shape.sides.has(side(k)[1] + "," + side(k)[0]);
-  // Its longest side on the outline is the front.
-  let front = -1, len = 0;
-  for (let k = 0; k < n; k++) {
-    const [i, j] = side(k), l = Math.hypot(v[j][0] - v[i][0], v[j][1] - v[i][1]);
-    if (open(k) && l > len) front = k, len = l;
+/** The same roof, with a corner added on each side between two faces where the outline in front of it ends or turns. */
+function atCorners(shape) {
+  const v = shape.v.slice(), added = new Map();
+  for (const f of shape.faces) f.ring.forEach((p, e) => {
+    const q = f.ring[(e + 1) % f.ring.length], l = Math.hypot(v[q][0] - v[p][0], v[q][1] - v[p][1]), ex = (v[q][0] - v[p][0]) / l, ey = (v[q][1] - v[p][1]) / l;
+    if (shape.sides.has(q + "," + p) || l < 2 || Math.abs(f.a * ex + f.b * ey) < TILT) return;
+    const along = i => (v[i][0] - v[p][0]) * ex + (v[i][1] - v[p][1]) * ey, deep = i => -(v[i][0] - v[p][0]) * ey + (v[i][1] - v[p][1]) * ex;
+    f.ring.forEach((i, k) => {
+      const j = f.ring[(k + 1) % f.ring.length], u0 = along(i), u1 = along(j);
+      if (!shape.sides.has(j + "," + i) || Math.max(deep(i), deep(j)) > DEEP || Math.min(deep(i), deep(j)) < 0 || Math.min(u0, l) - Math.max(u1, 0) < 1.5) return;
+      for (const u of [0, l]) if (u0 - u > 1 && u - u1 > 1) {
+        const t = (u0 - u) / (u0 - u1), key = i < j ? i + "," + j : j + "," + i, list = added.get(key) || added.set(key, []).get(key), at = i < j ? t : 1 - t;
+        if (!list.some(c => Math.abs(c.at - at) * (u0 - u1) < 0.6)) list.push({at, i: v.push([v[i][0] + (v[j][0] - v[i][0]) * t, v[i][1] + (v[j][1] - v[i][1]) * t]) - 1});
+      }
+    });
+  });
+  if (!added.size) return shape;
+  for (const list of added.values()) list.sort((a, b) => a.at - b.at);
+  return meet(v, shape.faces.map(f => ({a: f.a, b: f.b, z: f.z, ring: f.ring.flatMap((i, k) => {
+    const j = f.ring[(k + 1) % f.ring.length], list = (added.get(i < j ? i + "," + j : j + "," + i) || []).map(c => c.i);
+    return [i, ...(i < j ? list : list.reverse())];
+  })})));
+}
+
+const planArea = (v, ring) => ring.reduce((s, i, k) => s + v[i][0] * v[ring[(k + 1) % ring.length]][1] - v[i][1] * v[ring[(k + 1) % ring.length]][0], 0) / 2;
+
+/**
+ * One thin low piece of a face: {on, rest}, with the piece under the roof behind it and what is left of the face, or null where
+ * it has none. ring is the face, or what is left of it. New corners go into v, all on the outline or on a side that f itself had.
+ */
+function strip(shape, f, v, ring) {
+  const n = ring.length, known = i => i < shape.v.length, next = k => ring[(k + 1) % n], out = ring.map((i, k) => onOutline(shape, f, v, i, next(k)));
+  for (let e = 0; e < n; e++) {
+    if (!out[e] || Math.hypot(v[next(e)][0] - v[ring[e]][0], v[next(e)][1] - v[ring[e]][1]) < 2) continue;
+    const a = ring[e], l = Math.hypot(v[next(e)][0] - v[a][0], v[next(e)][1] - v[a][1]), ex = (v[next(e)][0] - v[a][0]) / l, ey = (v[next(e)][1] - v[a][1]) / l;
+    const tilt = f.a * ex + f.b * ey;
+    if (Math.abs(tilt) < TILT) continue;
+    const at = i => [(v[i][0] - v[a][0]) * ex + (v[i][1] - v[a][1]) * ey, -(v[i][0] - v[a][0]) * ey + (v[i][1] - v[a][1]) * ex]; // along the front, and in from it
+    // The front: this side, and those that run on from it in line.
+    let from = e, sides = 1;
+    const inLine = (i, j) => Math.abs(at(i)[1]) < 0.5 && Math.abs(at(j)[1]) < 0.5 && at(j)[0] > at(i)[0];
+    while (sides < n - 2 && out[(from + n - 1) % n] && inLine(ring[(from + n - 1) % n], ring[from])) from = (from + n - 1) % n, sides++;
+    while (sides < n - 2 && out[(from + sides) % n] && inLine(ring[(from + sides) % n], next((from + sides) % n))) sides++;
+    const front = Array.from({length: sides + 1}, (_, k) => ring[(from + k) % n]), p = front[0], q = front[sides], start = at(p)[0], end = at(q)[0];
+    const back = Array.from({length: n - sides + 1}, (_, k) => ring[(from + sides + k) % n]); // from q round to p
+    for (let k = 0; k + 1 < back.length; k++) {
+      const i = back[k], j = back[k + 1], [u0, d0] = at(i), [u1, d1] = at(j);
+      if (!known(i) || !known(j) || u0 - u1 < 1.5 || Math.max(d0, d1) > DEEP || d0 < 0 || d1 < 0 || u0 > end + 1 || u1 < start - 1) continue;
+      const over = shape.sides.get(j + "," + i);
+      if (!over) continue;
+      const gap = [over.z1 - f.z(...v[i]), over.z0 - f.z(...v[j])], against = tilt * (over.face.a * ex + over.face.b * ey) < -0.03;
+      // Where the two meet at one end and slope the same way, the roof behind is a dormer or a wing set in from the gable. That is real, and stays.
+      if (gap[0] + gap[1] < 2 * LOW || Math.min(...gap) < (against ? -0.5 : MEET) || Math.max(d0, d1) > (against ? DEEP : THIN) || porch(shape, f, at)) continue;
+      // Nothing else of the face may stand between it and the front.
+      if (back.some(c => c !== i && c !== j && at(c)[0] < Math.min(u0, end) - 0.1 && at(c)[0] > Math.max(u1, start) + 0.1 && at(c)[1] > -0.1 && at(c)[1] < Math.max(d0, d1) + 0.1)) continue;
+      const foot = u => {
+        const near = front.find(c => Math.abs(at(c)[0] - u) < 0.6);
+        if (near !== undefined) return near;
+        if (u > end || u < start) return u > end ? q : p;
+        const m = front.findIndex(c => at(c)[0] > u), [c, d] = [front[m - 1], front[m]], t = (u - at(c)[0]) / (at(d)[0] - at(c)[0]);
+        return v.push([v[c][0] + (v[d][0] - v[c][0]) * t, v[c][1] + (v[d][1] - v[c][1]) * t]) - 1;
+      };
+      const fi = foot(u0), fj = foot(u1), hi = at(fi)[0], lo = at(fj)[0], one = r => r.filter((c, m) => r.indexOf(c) === m);
+      const right = one([fi, ...front.filter(c => at(c)[0] > hi), ...back.slice(0, k + 1)]), left = one([...back.slice(k + 1), ...front.filter(c => at(c)[0] < lo), fj]);
+      // What is left at each end, or a sliver of it, which goes with the piece.
+      const sliver = r => r.length < 3 || Math.abs(planArea(v, r)) < 1, rest = [right, left].filter(r => !sliver(r));
+      const on = one([fj, ...front.filter(c => at(c)[0] > lo && at(c)[0] < hi), ...(sliver(right) ? right : [fi, i]), ...(sliver(left) ? left : [j])]);
+      if (on.length < 3 || planArea(v, on) < 0.5 || rest.some(r => planArea(v, r) < 0)) continue;
+      return {on: {a: over.face.a, b: over.face.b, z: over.face.z, ring: on}, rest};
+    }
   }
-  if (len < 2) return null;
-  const [p, q] = side(front), ex = (v[q][0] - v[p][0]) / len, ey = (v[q][1] - v[p][1]) / len;
-  if (Math.abs(f.a * ex + f.b * ey) < TILT) return null;
-  const at = i => [(v[i][0] - v[p][0]) * ex + (v[i][1] - v[p][1]) * ey, -(v[i][0] - v[p][0]) * ey + (v[i][1] - v[p][1]) * ex]; // along the front, and in from it
-  const ring = Array.from({length: n - 1}, (_, k) => f.ring[(front + 1 + k) % n]).concat(p); // from q round to p
-  if (ring.some(i => at(i)[1] > THIN || at(i)[1] < -0.3)) return null;
-  const pieces = [];
-  let high = 0, last = q, u = len, inner = []; // the corners of the strip passed since the last piece
-  for (let k = 0; k + 1 < ring.length; k++) {
-    const i = ring[k], j = ring[k + 1], [u0] = at(i), [u1] = at(j), back = shape.sides.get(j + "," + i);
-    if (i !== q && !inner.includes(i)) inner.push(i);
-    if (u1 > u0 + 0.6) return null; // it doubles back
-    if (u0 - u1 < 0.6) continue; // its end, or a jog
-    if (!back) return null; // open behind as well
-    const gap = (back.z0 + back.z1 - f.z(...v[i]) - f.z(...v[j])) / 2;
-    if (gap > LOW) high += u0 - u1;
-    else if (gap < -0.5) return null; // it stands over what is behind it
-    const end = u1 < 0.6 ? p : v.push([v[p][0] + ex * u1, v[p][1] + ey * u1]) - 1;
-    pieces.push({a: back.face.a, b: back.face.b, z: back.face.z, ring: [end, last, ...inner, ...(j === p ? [] : [j])]});
-    last = end;
-    inner = [j];
-    u = u1;
-  }
-  const rest = pieces.length ? inner.filter(i => i !== p && !pieces[pieces.length - 1].ring.includes(i)) : [];
-  if (rest.length) pieces[pieces.length - 1].ring.push(...rest);
-  return high > 0.6 * len && u < 0.6 && pieces.length ? pieces : null;
+  return null;
+}
+
+/** Whether the side from p to q is on the outline: a side of the face with no other face behind it, or a part of one. */
+function onOutline(shape, f, v, p, q) {
+  if (p < shape.v.length && q < shape.v.length) return shape.sides.get(p + "," + q)?.face === f && !shape.sides.has(q + "," + p);
+  return f.ring.some((i, k) => {
+    const j = f.ring[(k + 1) % f.ring.length], a = v[i], b = v[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const off = c => Math.abs((b[0] - a[0]) * (v[c][1] - a[1]) - (b[1] - a[1]) * (v[c][0] - a[0])) / l;
+    const along = c => ((b[0] - a[0]) * (v[c][0] - a[0]) + (b[1] - a[1]) * (v[c][1] - a[1])) / l;
+    return !shape.sides.has(j + "," + i) && off(p) < 0.05 && off(q) < 0.05 && along(p) > -0.1 && along(q) < l + 0.1 && along(q) > along(p);
+  });
+}
+
+/** A small roof with two slopes of its own in front of a wall, as over an entry. It is real, and stays. */
+export function porch(shape, f, at) {
+  const low = g => g.ring.every(i => at(i)[1] < THIN + 2);
+  return low(f) && f.ring.some((i, k) => {
+    const j = f.ring[(k + 1) % f.ring.length], s = shape.sides.get(j + "," + i);
+    return s && s.face !== f && Math.abs(s.z1 - f.z(...shape.v[i])) < 0.5 && Math.abs(s.z0 - f.z(...shape.v[j])) < 0.5 && f.a * s.face.a + f.b * s.face.b < -0.03 && low(s.face);
+  });
 }
 
 /** Steps along one line, end to end, as one wall: its foot and its top are lists of [feet along it, height]. */

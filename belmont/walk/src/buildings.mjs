@@ -19,6 +19,7 @@
 // Interface: createBuildings(ctx) -> {tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
 //   tile(t)        a Group for the tile, with userData.records for picking and collisions
 //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
+import {drawnFaces} from "./roofs.mjs";
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
@@ -217,7 +218,7 @@ export function createBuildings(ctx) {
     const h = data.heights?.get(b[0]);
     if (b.levels) return {heightSource: b.levels.source, levels: b.levels.parts.length, surveyed: /lidar/.test(b.levels.source), opened: fronts?.opened(b[0]), was: h ? h.was || h.ft : 0, wasSource: h ? h.wasSource || h.source : ""};
     const r = data.roofs.get(b[0]);
-    return {roofFaces: r?.count || (r?.flat ? 1 : 0), roofHigh: r?.high || 0, roofSurvey: r?.survey || 2021, heightSource: h?.source || "", was: h?.was || 0, wasSource: h?.wasSource || ""};
+    return {roofFaces: r?.count || (r?.flat ? 1 : 0), roofHigh: r?.high || 0, roofSurvey: r?.survey || 2021, roofEdge: !!r?.raw && !!drawnFaces(r).thin, heightSource: h?.source || "", was: h?.was || 0, wasSource: h?.wasSource || ""};
   }
 
   function tile(t) {

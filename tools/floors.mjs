@@ -7,7 +7,7 @@ import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../belmont/walk/src/geo.mjs";
 import {deckIndex} from "../belmont/walk/src/deck.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
-import {roofTable} from "../belmont/walk/src/roofs.mjs";
+import {drawnFaces, porch, roofFaces, roofTable} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
 import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
@@ -119,6 +119,25 @@ for (const [r, c] of read("data/layers/terrain.json").fine.squares) {
       if (ft > 0.05) wrong.push(`a step of ${ft.toFixed(2)} ft in the ground at ${spot([px, py])}`);
     }
 }
+// A thin low strip of roof that slopes along a taller wall right behind it: its edge would cross that wall at a slant.
+function strips({v, faces, sides}) {
+  let n = 0;
+  for (const f of faces) for (const [e, p] of f.ring.entries()) {
+    const q = f.ring[(e + 1) % f.ring.length], len = Math.hypot(v[q][0] - v[p][0], v[q][1] - v[p][1]), ex = (v[q][0] - v[p][0]) / len, ey = (v[q][1] - v[p][1]) / len;
+    if (sides.has(q + "," + p) || len < 2 || Math.abs(f.a * ex + f.b * ey) < 0.2) continue;
+    const at = i => [(v[i][0] - v[p][0]) * ex + (v[i][1] - v[p][1]) * ey, -(v[i][0] - v[p][0]) * ey + (v[i][1] - v[p][1]) * ex];
+    for (const [k, i] of f.ring.entries()) {
+      const j = f.ring[(k + 1) % f.ring.length], s = sides.get(j + "," + i), [u0, d0] = at(i), [u1, d1] = at(j);
+      if (!s || Math.min(u0, len) - Math.max(u1, 0) < 1.5 || Math.min(d0, d1) < 0 || Math.max(d0, d1) > 6.5) continue;
+      const gap = [s.z1 - f.z(...v[i]), s.z0 - f.z(...v[j])];
+      if (Math.min(...gap) >= 1 && gap[0] + gap[1] >= 6 && !porch({v, sides}, f, at)) n++;
+    }
+  }
+  return n;
+}
+const shapes = [...roofs.values()].filter(r => r.raw), crossed = shapes.filter(r => strips(roofFaces(r))).length, still = shapes.filter(r => strips(drawnFaces(r))).length;
+const mended = shapes.filter(r => drawnFaces(r).thin).length;
+console.log(`${still > 12 ? "FAIL" : "ok  "} a low strip of roof crosses a taller wall on ${still} houses, of ${crossed} in the survey; ${mended} roofs are drawn on to their edge`);
 for (const w of wrong.slice(0, 20)) console.log("FAIL " + w);
 console.log(wrong.length ? `FAIL ${wrong.length} places on or beside Route 2` : `ok   both bridges over Route 2 meet the ground within ${joint.toFixed(1)} ft, with ${room.toFixed(1)} ft of room below; Route 2 tilts at most ${bend.toFixed(2)} ft in 1 at ${flat} places; no step in the ground beside it`);
-process.exit(bad.size || lost.length || wrong.length ? 1 : 0);
+process.exit(bad.size || still > 12 || lost.length || wrong.length ? 1 : 0);
