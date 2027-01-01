@@ -42,7 +42,7 @@ Nationwide, so the same for every town:
 | Spare heights | Overture Maps | Many are computer guesses |
 | Tree crowns | The same USGS lidar | `build/laser_trees.py` reads its tall plants (class 5): 26 million points for Belmont, about a minute to download. The satellite tree map of Meta and WRI is a poor second |
 | Flood areas | FEMA National Flood Hazard Layer | Its server drops about half the calls, so retry. Ask for simpler shapes, or 266 areas weigh 25 MB |
-| Old maps | Library of Congress, Sanborn collection | Search by town. Public domain. Do not click corners by hand: slide the outlines of buildings that already stood over the sheet’s colored shapes, in groups of neighbors (`build/old_map_place.py`). Street crossings gave false matches 40 ft out, and proved nothing past the last one |
+| Old maps | Library of Congress, Sanborn collection | Search by town. Public domain. Use [sanborn-maps](https://github.com/crschmidt/sanborn-maps) (MIT), which slides the painted buildings over old houses that still stand and fits all sheets together. `build/old_map_setup.py` gets a town ready for it. Give it only buildings the assessor dates to the map’s year or before. Sheets of farmland need a few street corners read by eye. Belmont went from 7 placed sheets to all 24 in an afternoon |
 | Buses and trains | The transit agency's GTFS file | |
 
 For any Massachusetts town, MassGIS has the rest, and says it is public domain:

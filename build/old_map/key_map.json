@@ -1,0 +1,257 @@
+{
+ "page": "0001",
+ "corners": [
+  {
+   "streets": [
+    "Slade Street",
+    "Trapelo Road"
+   ],
+   "scan": [
+    2450,
+    3683
+   ]
+  },
+  {
+   "streets": [
+    "Common Street",
+    "Belmont Street"
+   ],
+   "scan": [
+    2808,
+    3950
+   ]
+  },
+  {
+   "streets": [
+    "School Street",
+    "Washington Street"
+   ],
+   "scan": [
+    3437,
+    3325
+   ]
+  },
+  {
+   "streets": [
+    "Common Street",
+    "Washington Street"
+   ],
+   "scan": [
+    2808,
+    3317
+   ]
+  },
+  {
+   "streets": [
+    "Goden Street",
+    "Washington Street"
+   ],
+   "scan": [
+    3163,
+    3292
+   ]
+  },
+  {
+   "streets": [
+    "Blanchard Road",
+    "Concord Avenue"
+   ],
+   "scan": [
+    3967,
+    2867
+   ]
+  },
+  {
+   "streets": [
+    "Grove Street",
+    "Huron Avenue"
+   ],
+   "scan": [
+    3925,
+    3642
+   ]
+  },
+  {
+   "streets": [
+    "Pleasant Street",
+    "Brighton Street"
+   ],
+   "scan": [
+    3283,
+    1708
+   ]
+  },
+  {
+   "streets": [
+    "Grove Street",
+    "Belmont Street"
+   ],
+   "scan": [
+    3892,
+    4192
+   ]
+  },
+  {
+   "streets": [
+    "Cross Street",
+    "Brighton Street"
+   ],
+   "scan": [
+    3508,
+    1967
+   ]
+  },
+  {
+   "streets": [
+    "Underwood Street",
+    "Concord Avenue"
+   ],
+   "scan": [
+    3608,
+    2808
+   ]
+  },
+  {
+   "streets": [
+    "Mill Street",
+    "Trapelo Road"
+   ],
+   "scan": [
+    1342,
+    2983
+   ]
+  },
+  {
+   "streets": [
+    "Mill Street",
+    "Concord Avenue"
+   ],
+   "scan": [
+    1367,
+    1933
+   ]
+  },
+  {
+   "streets": [
+    "Winter Street",
+    "Concord Avenue"
+   ],
+   "scan": [
+    1258,
+    1808
+   ]
+  },
+  {
+   "streets": [
+    "Goden Street",
+    "School Street"
+   ],
+   "scan": [
+    3117,
+    2817
+   ]
+  }
+ ],
+ "sheets": {
+  "2": [
+   1742,
+   3250
+  ],
+  "3": [
+   2083,
+   3050
+  ],
+  "4": [
+   1833,
+   3667
+  ],
+  "5": [
+   2175,
+   3400
+  ],
+  "6": [
+   2283,
+   3650
+  ],
+  "7": [
+   2600,
+   3667
+  ],
+  "8": [
+   2600,
+   3183
+  ],
+  "9": [
+   2975,
+   3317
+  ],
+  "10": [
+   3367,
+   3283
+  ],
+  "11": [
+   3000,
+   3750
+  ],
+  "12": [
+   3383,
+   3867
+  ],
+  "13": [
+   3750,
+   4067
+  ],
+  "14": [
+   4058,
+   4117
+  ],
+  "14b": [
+   4175,
+   4267
+  ],
+  "15": [
+   3842,
+   3733
+  ],
+  "16": [
+   2433,
+   2717
+  ],
+  "17": [
+   2917,
+   2817
+  ],
+  "18": [
+   3350,
+   2700
+  ],
+  "19": [
+   3842,
+   3217
+  ],
+  "20": [
+   3825,
+   2583
+  ],
+  "21": [
+   2533,
+   2100
+  ],
+  "22": [
+   2983,
+   2233
+  ],
+  "23": [
+   3433,
+   1783
+  ],
+  "24": [
+   1433,
+   3200
+  ],
+  "25": [
+   1617,
+   2700
+  ]
+ }
+}
