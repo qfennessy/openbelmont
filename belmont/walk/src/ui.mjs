@@ -607,7 +607,7 @@ export function createUI(ctx) {
     const city = state.city && m.city;
     // One short line over the view keeps the two credits the walk must always show; every source and
     // credit is listed in Display, under the legend, which the Sources link opens.
-    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: drawn, after the inventory, the assessor's style and year, and the Town's historic survey", "Station platforms, stairs and ramps: OpenStreetMap (ODbL); walls of the old Belmont Center station: drawn after its National Register form, 1998", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Pavement, sidewalks, crosswalks and street islands: Town of Belmont GIS, 2021", "Brick street islands and roof colors: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Zoning: Town of Belmont GIS and Zoning By-Law, copied December 30, 2026", "Historic districts and significant buildings: Town of Belmont GIS and General By-Laws, copied December 30, 2026", "Flood map: FEMA National Flood Hazard Layer", "Map of 1922: Sanborn Map Company fire insurance map, Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Map of 1931: Town of Belmont Assessors Plans, Norman B. Leventhal Map & Education Center at the Boston Public Library (no known copyright restrictions)", "Terrain: USGS 3DEP",
+    const all = [`Map data ${m.osm.attribution}, ODbL`, "Building outlines: MassGIS, from pictures of 2011 to 2025", "The new library: outline from OpenStreetMap, heights and windows measured from drawings filed with the Belmont Planning Board, 2023", "Parcels, addresses and assessor facts: MassGIS and the Town of Belmont Assessors, 2024", "Building heights and roof shapes: USGS 3DEP lidar, 2021; where it shows no clear roof, Overture Maps (ODbL), many of them estimates", "Historic inventory: Massachusetts Historical Commission, through MassGIS", "House styles: drawn, after the inventory, the assessor's style and year, and the Town's historic survey", "Station platforms, stairs and ramps: OpenStreetMap (ODbL); walls of the old Belmont Center station: drawn after its National Register form, 1998", "Front of Town Hall and colors of the old station: drawn after photographs by Daderot (public domain) and John Phelan (CC BY-SA 3.0) on Wikimedia Commons", "Street widths: MassDOT Road Inventory", "Pavement, sidewalks, crosswalks and street islands: Town of Belmont GIS, 2021", "Brick street islands and roof colors: read from MassGIS aerial pictures, 2025", "Precincts and open space: MassGIS", "Zoning: Town of Belmont GIS and Zoning By-Law, copied December 30, 2026", "Historic districts and significant buildings: Town of Belmont GIS and General By-Laws, copied December 30, 2026", "Flood map: FEMA National Flood Hazard Layer", "Map of 1922: Sanborn Map Company fire insurance map, Library of Congress, Geography and Map Division, Sanborn Maps Collection (public domain)", "Map and owners of 1931: Town of Belmont Assessors Plans, Norman B. Leventhal Map & Education Center at the Boston Public Library (no known copyright restrictions)", "Terrain: USGS 3DEP",
       // --- green.mjs (trees): the detected tree crowns' source ---
       "Public trees: the Town of Belmont's public tree map, copied December 30, 2026",
       "Tree crowns: USGS 3DEP lidar, 2021",
@@ -770,6 +770,17 @@ export function createUI(ctx) {
     return factsDoc ||= fetch("data/walk/card-facts.json").then(r => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
       .catch(err => (console.warn("The card facts could not load: " + err.message), factsDoc = null));
   }
+  // Who owned the house in 1931, from the Town's typed lists (build/owners_1931.py). The project shows no owner after 1940.
+  let ownersDoc = null;
+  function owners1931() {
+    return ownersDoc ||= fetch("data/walk/owners-1931.json").then(r => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+      .catch(err => (console.warn("The owners of 1931 could not load: " + err.message), ownersDoc = null));
+  }
+  function ownersHTML(several, built) {
+    const where = several.map(([address]) => address).filter((a, i, all) => all.indexOf(a) === i);
+    return `<dl class="height"><dt>Owner in 1931</dt><dd>${several.length === 1 ? esc(several[0][1]) : `<ul>${several.map(([address, name]) => `<li>${esc(name)} (${esc(address)})</li>`).join("")}</ul>`}` +
+      `<small>As typed in the Town's list of April 1931${where.length === 1 ? " for " + esc(where[0]) : ""}. Read by computer, so a letter may be wrong.${built > 1931 ? " This building is newer." : ""}</small></dd></dl>`;
+  }
   function factsHTML(records = [], p = {}, d = {}, at) {
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
     const list = a => !a || !a.length ? "" : a.length === 1 ? esc(a[0]) : `<ul>${a.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`;
@@ -844,7 +855,7 @@ export function createUI(ctx) {
       row("Built", rec.opened ? `Opened in ${rec.opened}` : f && f.year && f.main ? esc(String(f.year)) : f && f.year ? `No year on record<small> (the parcel's main building: ${f.year})</small>` :
         ctx.get("time").on() ? "No year on record" : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
-      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="cardFacts"></div>
+      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl><div id="cardFacts"></div><div id="cardOwner"></div>
       <details class="fold"><summary>Record details</summary><dl>
       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
@@ -858,6 +869,10 @@ export function createUI(ctx) {
     cardFacts().then(d => {
       const box = $("#cardFacts");
       if (d && box && ctx.W.selected === rec) box.innerHTML = factsHTML(d.buildings[rec.row], d.parcels[d.parcel_of[rec.row] || loc], d, rec.row);
+    });
+    if (loc && (!f || f.main)) owners1931().then(d => {
+      const box = $("#cardOwner"), several = d && d.owners[loc];
+      if (several && box && ctx.W.selected === rec) box.innerHTML = ownersHTML(several, f && f.year);
     });
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).
     if (!rec.address && loc && search) search.addressOf(loc).then(name => {

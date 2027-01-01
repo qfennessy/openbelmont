@@ -27,6 +27,7 @@ export const ITEMS = [
   ["recorded", "When a commuter train is due at Belmont and Waverley, from the MBTA’s schedule (never live), and where the two tracks are"],
   ["recorded", "The fire insurance map of 1922 on the town map, with all 24 sheets. Where it was wrong, it still is"],
   ["recorded", "The Town’s 67 plans of April 1931 on the town map, with every lot and house then drawn"],
+  ["recorded", "Who owned {OWNERS_1931} of today’s lots in April 1931, from the Town’s typed lists. Read by computer"],
   ["recorded", "Where the station platforms, stairs and ramps are, from OpenStreetMap"],
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
   ["estimated", "In Illustrated, a height from the assessor’s number of stories, where none is on record"],
