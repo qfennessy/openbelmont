@@ -779,9 +779,10 @@ for (const place of places.filter(p => !/^walks(:|$)/.test(p))) {
       if (options.mode === "geometry" ? roof : !/Roof color[^]*aerial picture/i.test(roof) || !/Estimated: [^.]*roof color/.test(roof)) problems.push("a roof's color is not on its card: " + roof.slice(0, 200));
       // A house on the Town's list of 1931 gives its owner then, and says what list and how it was read.
       const owned = await page.evaluate(async () => {
-        const {modules} = belmontWalk, at = modules.movement.position(), {owners} = await (await fetch("data/walk/owners-1931.json")).json();
-        const rec = modules.buildings.near(at.x, at.y, 2000).find(r => r.front?.main && owners[r.front.loc]);
-        return rec && (modules.ui.card(rec), owners[rec.front.loc][0][1]);
+        const {modules} = belmontWalk, at = modules.movement.position(), [{owners}, f] = await Promise.all(["owners-1931", "fronts"].map(async n => (await fetch(`data/walk/${n}.json`)).json()));
+        const lot = new Map(f.structures.filter(s => s[2]).map(s => [s[0], f.parcels[s[1]][0]]));
+        const rec = modules.buildings.near(at.x, at.y, 2000).find(r => owners[lot.get(r.row)]);
+        return rec && (modules.ui.card(rec), owners[lot.get(rec.row)][0][1]);
       });
       if (!owned || !await page.waitForFunction(name => (t => t?.includes(name) && /Owner in 1931/.test(t) && /Read by computer/.test(t))(document.querySelector("#cardOwner")?.textContent), owned, {timeout: 10000 * SLOW}).catch(() => 0)) problems.push("a card does not give the owner of 1931: " + owned);
       // A shop is found by its name, and choosing it leads there. A station and a bus stop say what leaves next, by the
