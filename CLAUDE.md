@@ -1,6 +1,6 @@
 # Open Belmont
 
-Created: 2026-12-29. Edited: 2026-12-30.
+Created: 2026-12-29. Edited: 2027-01-01.
 
 A walkable 3D Belmont, Massachusetts, from open data. A copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. Published at https://openbelmontma.org, on Vercel.
 
@@ -36,7 +36,7 @@ Run the check at desktop and phone size after a viewer change. Rebuilding `data/
 ## Rules
 
 - Keep records and illustration apart. Geometry mode draws records only. Never invent a height or a fact.
-- Never read or publish owner names, sale prices, values, contact details or crime. `ASKED` in `build_data.py` lists the only assessor fields that are read. The historic inventory names homes after people, so `card_facts.py` leaves those names out.
+- Never read or publish sale prices, values, contact details, crime, or owner names from after 1940. Names printed on maps and records up to 1940 may be shown (the owner's decision, 2027-01-01). `ASKED` in `build_data.py` lists the only assessor fields that are read. The historic inventory names homes after people, so `card_facts.py` leaves those names out.
 - Every new source goes in `SOURCES.md`, the credits (`ui.mjs`) and the landing page's table, with its terms. Don't add a layer without stated terms until the owner decides.
 - The page loads nothing from other sites. Keep it that way.
 - Looking at Google Street View is fine. Never copy, trace or measure anything from it for this map.
