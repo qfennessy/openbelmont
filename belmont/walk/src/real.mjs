@@ -25,6 +25,7 @@ export const ITEMS = [
   ["recorded", "When trains and buses leave, from the MBTA’s schedule. Nothing is live"],
   ["recorded", "The height of the rails and the shape of the railway’s banks and cuttings, from laser surveys"],
   ["recorded", "When a commuter train is due at Belmont and Waverley, from the MBTA’s schedule (never live), and where the two tracks are"],
+  ["recorded", "Seven plates of the atlas of 1898 on the town map, with the houses and landowners of that time. They were bent to fit today’s streets"],
   ["recorded", "The fire insurance map of 1922 on the town map, with all 24 sheets. Where it was wrong, it still is"],
   ["recorded", "The outline, material, use and floors of {GONE} buildings that are gone today, from the fire insurance map of 1922. They stand here in the years 1917 to 1927, in Illustrated"],
   ["recorded", "The Town’s 67 plans of April 1931 on the town map, with every lot and house then drawn"],
