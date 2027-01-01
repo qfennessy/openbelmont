@@ -38,7 +38,11 @@ for (const f of files) {
   if (/\.(webp|png)$/.test(f)) continue;
   if (!f.endsWith(".json")) { fail("data/" + f, "a kind of file this check cannot read"); continue; }
   docs.set(f, JSON.parse(read("data/" + f)));
-  scan("data/" + f, docs.get(f));
+  // Owners' names may be shown up to 1940 (the owner's decision, 2027-01-01), and only in this file.
+  if (f === "walk/owners-1931.json" && docs.get(f).year <= 1940) {
+    const {owners, ...rest} = docs.get(f);
+    scan("data/" + f, [rest, Object.values(owners)]);
+  } else scan("data/" + f, docs.get(f));
 }
 
 // ---------- the town map's layers ----------
