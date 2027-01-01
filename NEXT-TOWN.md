@@ -61,6 +61,8 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Read the survey one layer deeper for roofs.** The next layer takes 2 minutes to download and gives about three times the points in all, which is enough to see dormers.
 - **Roof colors can be read from the State's aerial pictures.** `build/roof_colors.py` takes the middle color of the sunny part of each roof, 3 ft in from its outline. Draw it against the usual roof in the same picture, or the whole town comes out hazy.
 - **The town map's layers cost little once the cards are done.** `build/map_layers.py` makes 17 of them in half a minute, almost all from records the cards already use. The viewer reads names, colors and sources from one index, so a new layer needs no viewer code.
+- **A tree over a house can look like a tower.** A small roof face more than 12 ft over the rest of a house is almost always a branch or a pole. `lower` in `build/roof_shapes.py` gives it the slope beside it. It leaves churches, schools and other big buildings alone, since their towers are real.
+- **Walk at 25 random places before telling anyone it is done.** Four views at each found a 66 ft tower on a 20 ft house and street signs standing in the road, which no check had looked for.
 - **Outlines and the survey disagree by up to 7 feet.** Slide the points under the outline first (`place` in `build/roof_shapes.py`), or every ridge is off center.
 - **The survey calls most garages shrubs.** It sorts by height. Take those points too on a small outline, and let the fit of the roof decide.
 - **An outline with bare ground in the survey is not a torn-down building.** It can be one that was not built yet: Belmont had five, and the assessor dates one to 2021.

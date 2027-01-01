@@ -347,8 +347,18 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #nav button{min-width:37px;padding:8px}
   #toolbar{gap:4px}
 }
-@media (min-width:791px) and (max-width:930px){
+@media (min-width:791px) and (max-width:985px){
   #toolbar{flex-wrap:wrap;justify-content:flex-end}
+}
+@media (min-width:1051px) and (max-width:1130px){
+  #searchbox{width:24vw}
+  #style button,#camView button{font-size:12px;padding:10px}
+  #toolbar{gap:4px}
+}
+/* Between a phone and a wide screen the street bar needs the row under the tools, and a card the room over the years. */
+@media (min-width:791px) and (max-width:1320px){
+  #geoKey{top:calc(var(--head,70px) + 76px)}
+  #info{max-height:min(calc(100dvh - 290px),calc(100dvh - 180px - var(--foot,24px) - var(--years,0px)))}
 }
 @media (max-width:790px){
   .bar{flex-wrap:wrap;gap:8px}

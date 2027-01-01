@@ -686,12 +686,12 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
     const off = Math.max(a.width, b.width) / 2 + 5;
     const sin = Math.abs(ax * by - ay * bx) || 1;
     const k0 = Math.min(off / Math.max(0.5, sin), off * 1.8);
-    // Out past the kerb of a flared or skewed corner when the first spot is still carriageway.
+    // Out past the kerb of a flared or skewed corner when the first spot is still carriageway, as drawn or as the Town maps it.
     let x = 0, y = 0, ok = false;
-    for (const k of [k0, k0 * 1.25, k0 * 1.55]) {
+    for (const k of [k0, k0 * 1.25, k0 * 1.55, k0 * 1.9, k0 * 2.3, k0 * 2.8]) {
       x = n.x + cx * k;
       y = n.y + cy * k;
-      if (!onRoad(g, x, y, -1)) {
+      if (!onRoad(g, x, y, -1) && !walks?.pave?.hit(x, y, 1)) {
         ok = true;
         break;
       }
