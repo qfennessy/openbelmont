@@ -1412,10 +1412,18 @@ function cockpitChecks(page, problems, size, kind, id) {
     for (const [w, h] of sizes) {
       await page.setViewportSize({width: w, height: h});
       await settle(w);
-      // A long name of a street, under the round map.
-      const sign = name => page.evaluate(name => { const v = document.querySelector("#vicinity"); v.innerHTML = `<b>${name}</b><small>Belmont Public Library</small>`; const b = v.firstChild; return b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 1; }, name);
-      if (await sign("Metropolitan Pkwy North")) problems.push(`the name of a street is cut at ${w}x${h} (${kind})`);
-      await sign("Near South Normandy Ave");
+      // Every name of a street in the town, under the round map. The longest two stay for what comes next.
+      const sign = names => page.evaluate(names => {
+        const v = document.querySelector("#vicinity"), {shortName} = belmontWalk.modules.ui;
+        return (names || [...new Set(belmontWalk.ctx.data.streets.paths.map(p => p[0]).filter(Boolean))].flatMap(n => [shortName(n), "Near " + shortName(n)])).filter(name => {
+          v.innerHTML = `<b>${name}</b><small>Belmont Public Library</small>`;
+          const b = v.firstChild;
+          return b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 1;
+        });
+      }, names);
+      const cut = await sign();
+      if (cut.length) problems.push(`the names of ${cut.length} streets are cut at ${w}x${h} (${kind}): ${cut.slice(0, 5).join(", ")}`);
+      await sign(["Near Metropolitan Pkwy North"]);
       // On a small phone the words about the pads stand in the place of the buttons, so the card is looked at with them and without.
       for (const told of touch ? [true, false] : [false]) for (const [land, eye] of words) {
         if (touch) await page.evaluate(([id, told]) => document.getElementById(id + "Help").hidden === told && document.getElementById(id + "How").click(), [id, told]);
@@ -1594,6 +1602,7 @@ function cockpitChecks(page, problems, size, kind, id) {
   const panels = async () => {
     // With the Menu or the search open the keys are theirs, and the flyer waits in the air.
     for (const button of ["#menuButton", "#whereButton"]) {
+      await wait(`the ${kind} does not hover`, kind => { const s = belmontWalk.modules.flight[kind]().state(); return Math.hypot(s.vx, s.vy, s.vz) < 0.05; }, kind);
       await page.locator(button).click();
       const was = await page.evaluate(kind => belmontWalk.modules.flight[kind]().state(), kind);
       for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"]) await page.keyboard.down(key);
@@ -1602,6 +1611,18 @@ function cockpitChecks(page, problems, size, kind, id) {
       const far = await page.evaluate(([kind, s]) => { const d = belmontWalk.modules.flight[kind]().state(); return Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) + Math.abs((d.yaw ?? d.heading) - (s.yaw ?? s.heading)); }, [kind, was]);
       if (far > 0.5) problems.push(`the keys move the ${kind} while ${button} is open: ${far}`);
       await page.keyboard.press("Escape");
+      if (touch) continue;
+      // Closed with its × or with Escape, it does not open again with Space, which is the flyer's.
+      for (const way of ["its ×", "Escape"]) {
+        await page.locator(button).click();
+        await (way === "Escape" ? page.keyboard.press("Escape") : page.locator(".panel:not([hidden]) [data-close]").first().click());
+        const {z} = await page.evaluate(kind => belmontWalk.modules.flight[kind]().state(), kind);
+        await page.keyboard.down("Space");
+        await wait(`Space does not lift the ${kind} after ${button} was closed with ${way}`, ([kind, z]) => belmontWalk.modules.flight[kind]().state().z > z + 3, [kind, z]);
+        await page.keyboard.up("Space");
+        await drawn();
+        if (await page.evaluate(() => !!document.body.dataset.panel)) problems.push(`Space opens ${button} again after ${way} (${kind})`), await page.keyboard.press("Escape");
+      }
     }
   };
   const tried = async (what, x, y, seed) => {

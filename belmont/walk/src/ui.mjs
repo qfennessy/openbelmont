@@ -847,6 +847,7 @@ export function createUI(ctx) {
     },
     cityMap: () => cityMap,
     roundMap: () => minimap,
+    shortName,
     notice,
     frame(dt, now) {
       cover(now);
