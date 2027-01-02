@@ -27,6 +27,10 @@ export function hash(n) {
   return (n ^ (n >>> 16)) >>> 0;
 }
 
+/** The style that the State's historic inventory gives a building, which steers how it is drawn (styles.mjs), from card-facts.json. */
+export const listedStyles = facts => Object.fromEntries(Object.entries(facts.buildings)
+  .map(([row, list]) => [row, {id: list[0].id, style: [...new Set(list.flatMap(r => r.style || []))]}]).filter(([, r]) => r.style.length));
+
 /** The fronts file as a lookup: get(source_row) -> assessor fields of the structure's parcel, or null. */
 export function frontsTable(json, listed = {}) {
   const byRow = new Map(), mainOf = new Map();
@@ -878,6 +882,32 @@ function roomAt(p) {
 export function porchRoof(p, levels) {
   const room = roomAt(p), full = levels * p.storey + PORCH_ROOF, top = Math.min(full, Math.max(room, 6.8));
   return {top, fall: Math.max(FALL[0], FALL[1] - (full - top)), room};
+}
+
+/**
+ * A garage door on the wall of a small building that a driveway ends at, or two where it is wide enough. Drawn: no record says where the
+ * doors are. onDrive(x, y) says whether a point is on a driveway. Set before anything is drawn, as with centerFront.
+ */
+export function garageDoors(p, onDrive) {
+  if (p.cls !== "outbuilding" || p.walls.some(w => w.layout)) return 0;
+  const found = [];
+  for (const w of p.walls) if (w.len >= 5.5 && (w.body || p.shed || (w.low ?? w.z0) - w.g >= 6)) {
+    const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len, at = (u, o) => onDrive(w.x0 + ex * u + w.nx * o, w.y0 + ey * u + w.ny * o), on = [];
+    for (let u = 0.5; u < w.len; u++) if ([2, 4, 7].some(o => at(u, o))) on.push(u);
+    // A driveway that runs on away from the wall ends here. One that runs along the wall only passes it.
+    if (on.length >= Math.min(6, w.len * 0.6)) found.push({w, on, ends: on.length + (on.filter(u => at(u, 13)).length >= 4 ? 100 : 0)});
+  }
+  const best = found.sort((a, b) => b.ends - a.ends)[0];
+  let doors = 0;
+  // The outline of some garages has a corner in the middle of the front, so the wall beside the best one gets a door too, like a pair that swings open.
+  for (const {w, on} of found) if (w === best.w || w.nx * best.w.nx + w.ny * best.w.ny > 0.98 && Math.abs((w.x0 - best.w.x0) * w.nx + (w.y0 - best.w.y0) * w.ny) < 1) {
+    const n = w.len >= 18 && on.length >= 12 ? 2 : 1, wide = Math.min(8.8, (w.len - 1) / n - 1), pitch = wide + 1.2, half = wide / 2 + 0.5;
+    const mid = n === 2 ? w.len / 2 : Math.max(half, Math.min(w.len - half, (on[0] + on.at(-1)) / 2));
+    w.layout = [Array.from({length: n}, (_, i) => ({kind: "G", count: 0, u: mid + (i - (n - 1) / 2) * pitch, wide})), []];
+    [w.body, w.facet, w.levels] = [true, false, Math.max(1, w.levels ?? p.levels)];
+    doors += n;
+  }
+  return doors;
 }
 
 /** Porch depth: up to 6.5 ft, less where the house stands close to its street. */

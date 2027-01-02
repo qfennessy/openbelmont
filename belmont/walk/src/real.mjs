@@ -50,6 +50,7 @@ export const ITEMS = [
   ["drawn", "The shape of every tree, and every bush", "the shape of trees"],
   ["drawn", "Curb height, lane paint, crosswalk bars and the grass beside a street", "curbs and lane paint"],
   ["drawn", "{PATHS} paths from a front door to the sidewalk. We drew one where nothing was in the way", "front paths"],
+  ["drawn", "The doors of a garage, on the side that a driveway reaches", "garage doors"],
   ["drawn", "People, cars, buses, street lamps and signals", "people, cars"],
   ["drawn", "Commuter trains, how fast they run between stations, and the lights and arms at Brighton Street", "trains"],
   ["drawn", "Station edges, treads, railings and benches, and the walls of the old Belmont Center station", "station details"],

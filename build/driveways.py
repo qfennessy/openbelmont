@@ -289,7 +289,13 @@ def main(raw, data):
     jobs = [(g, Pictures(raw)) for g in town.garages()]
     with Pool(8) as pool:
         found = [d for d in pool.imap(look, jobs, chunksize=20) if d]
+    # Seen to be wrong when they were looked at on the pictures.
+    checks = json.load(open(Path(__file__).parent / "saved/driveway-checks.json"))
+    wrong = {*checks["wrong"], *checks["second"]["wrong"]}
     for d in found:
+        if d["house"] in wrong:
+            why["looked wrong by eye"] = why.get("looked wrong by eye", 0) + 1
+            continue
         made = d["house"] not in rows and outline(town, d, why)
         if made:
             rows[d["house"]] = [d["house"], *map(flat, made)]

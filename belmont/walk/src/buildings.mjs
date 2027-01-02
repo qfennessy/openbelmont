@@ -23,7 +23,7 @@ import {drawnFaces} from "./roofs.mjs";
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
-import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
+import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, garageDoors, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
 import {roofPaint, styleNote} from "./styles.mjs";
 import {LIBRARY} from "./library.mjs";
 import {FRONT, TOWN_HALL} from "./townhall.mjs";
@@ -32,7 +32,7 @@ import {OLD_STATION} from "./stations.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
-import {polygonTest} from "./green-plan.mjs";
+import {pavingTest, polygonTest} from "./green-plan.mjs";
 import {setSteps} from "./steps.mjs";
 import {art} from "../../../viewer/architecture.js";
 
@@ -77,11 +77,15 @@ export function createBuildings(ctx) {
     if (!s) return null;
     if (pavedFor !== s) {
       pavedFor = s;
-      const road = polygonTest(s.roads);
-      onPaving = (x, y) => s.onWalk(x, y) || road(x, y);
+      onPaving = pavingTest(s);
     }
     return onPaving;
   }
+  let onDrive = null, drivesFor = null;
+  const drives = () => {
+    if (drivesFor !== data.streets) [drivesFor, onDrive] = [data.streets, polygonTest(data.streets?.drives)];
+    return onDrive || (() => false);
+  };
   let signs = [], roofColors = null;
   const gunzip = async res => {
     if (!res.ok) throw new Error(res.url + " " + res.status);
@@ -272,6 +276,7 @@ export function createBuildings(ctx) {
         }
         p.shopWalls = p.library === undefined && !p.oldStation ? shopWallsOf(p, index) : [];
         if (p.shopWalls.length) shopRows.add(p.row);
+        garageDoors(p, drives());
         setSteps(p, ground, paved());
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])
