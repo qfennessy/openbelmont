@@ -42,11 +42,11 @@ export function flights({n, seed, secs = 20, reach = 230, kind = "drone"}) {
       for (const f of squares.get(a + "_" + b) || []) if (ray.intersectTriangle(A.fromArray(f, 0), B.fromArray(f, 3), C.fromArray(f, 6), false, hit) && hit.distanceTo(ray.origin) <= far) return f.what;
     return false;
   };
-  /** Whether something drawn is right under the feet or within a foot of them: a roof, its edge, or the top of a wall. */
-  const round = Array.from({length: 8}, (_, k) => [1.3 * Math.sin(k * Math.PI / 4), 1.3 * Math.cos(k * Math.PI / 4)]);
+  /** Whether something drawn is right under the feet or within a foot of them: a roof, its edge, the top of a wall, or the end of a handrail, which is 3 inches wide. */
+  const ring = n => Array.from({length: n}, (_, k) => [1.3 * Math.sin(2 * k * Math.PI / n), 1.3 * Math.cos(2 * k * Math.PI / n)]), round = ring(8);
   const stands = d => d.z - surface(d.x, d.y) < 0.8 || craft.air.spans.at(d.x, d.y, 1).some(h => Math.abs(h.z - d.z) < 1) ||
     [[0, 0], ...round.map(([a, b]) => [a / 2, b / 2]), ...round].some(([a, b]) => through({x: d.x + a, y: d.y + b, z: d.z + 1.5}, {x: d.x + a + 0.01, y: d.y + b + 0.01, z: d.z - 1.5})) ||
-    round.some(([a, b]) => [0.1, 0.3, 0.5, 0.7].some(low => through({...d, z: d.z - low}, {x: d.x + a, y: d.y + b, z: d.z - low})));
+    ring(24).some(([a, b]) => [0.1, 0.25, 0.4, 0.55, 0.7].some(low => through({...d, z: d.z - low}, {x: d.x + a, y: d.y + b, z: d.z - low})));
   let roofs = 0, falls = 0;
   let dice = seed, steps = 0, bumps = 0, under = 0, low = Infinity;
   const roll = () => (dice = dice * 16807 % 2147483647) / 2147483647, faults = [];

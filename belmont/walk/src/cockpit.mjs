@@ -1,8 +1,9 @@
 // What the drone and the jet pack (drone.mjs, jetpack.mjs) have in common: the bar with its buttons, the sticks for a thumb, a saved
 // picture, and what changes in the walk while somebody is in the air.
 //
-// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom}), leave(go), frame(x, y), seen(dt)}
+// Interface: createCockpit(ctx, {id, label, help, keys, acts: [[name, text, title]], pads, turn, car}) -> {bar, pads, crowd(), used(name, of), enter({look, zoom, where}), leave(go), frame(x, y), seen(dt)}
 //            turn(by): turns the flyer by so many radians. With it there is a compass (compass.mjs), and seen(dt) is called once the camera stands
+//            where(): [x, y, ft over the ground], for the round map
 //            stick(element, set): set([x, y]) from -1 to 1 while it is held, set(null) after
 //            savePicture(ctx)
 import {farPicture} from "./air.mjs";
@@ -12,7 +13,16 @@ import {panelOpen} from "./keys.mjs";
 const READ_MS = 8000;
 
 const CSS = `
-body.flying :is(#low,#corner,#map){display:none}
+body.flying :is(#low,#corner),body.flying:not(.aloft) #map{display:none}
+/* The round map in the air: in its corner with the pad beside it, over the pad where there is no room for both, and on a phone at the top. */
+body.aloft #map{z-index:5;bottom:max(26px,calc(var(--foot,18px) + 8px))}
+body.aloft #vicinity b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+@media (min-width:1240px) and (min-height:521px){body.aloft .flightPads{left:214px}body.aloft #vicinity{max-width:192px}}
+@media (max-width:1239px) and (min-height:521px){body.aloft #map{bottom:calc(var(--padsUp) + var(--stick) + 12px)}body.aloft #vicinity{max-width:200px}}
+@media (max-width:899px),(max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 60px);bottom:auto;justify-items:start}body.aloft #overview{width:88px;height:88px;border-width:2px}body.aloft #vicinity{max-width:132px;margin-top:-10px;padding:3px 8px;border-radius:8px}body.aloft #vicinity b{font-size:14px}body.aloft #vicinity small{font-size:12px}}
+@media (max-width:899px) and (min-height:521px){body.aloft #signals{left:150px;transform:none;justify-items:start;max-width:calc(100vw - 162px)}body.aloft #notice{max-width:100%}}
+@media (max-width:372px),(max-height:340px){body.aloft #overview{width:72px;height:72px}body.aloft #vicinity{max-width:124px}body.aloft #vicinity b{font-size:13px}}
+@media (max-height:520px){body.aloft #map{top:calc(var(--edgeGap) + 54px);grid-auto-flow:column;align-items:center}body.aloft #vicinity{max-width:190px;margin:0 0 0 -6px}}
 body.flying{--stick:132px;--padsUp:max(30px,calc(var(--foot,18px) + 10px));--up:calc(max(var(--stick),var(--bar,120px)) + var(--padsUp) + 12px)}
 .flight{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(26px,calc(var(--foot,18px) + 8px));display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:14px;width:min(520px,calc(100vw - 340px))}
 .flight[hidden],.flightPads[hidden]{display:none}
@@ -54,9 +64,20 @@ body.flying:is([data-panel],:has(:is(#info,#walkCard):not([hidden]))) :is(.fligh
 `;
 
 /** Whether a key belongs to a panel, a card or a box to type in, and not to the flight. */
-export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight)");
+export const keysElsewhere = e => panelOpen() || !!e.target.closest?.("input, select, textarea, [contenteditable], .panel, .card:not(.flight, .first)"); // .first: the buttons of the first screen
 
-export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn}) {
+// The buttons that somebody went to with Tab since the last press of a mouse or finger. Space presses those. On any other button that kept the keyboard,
+// such as the round map after its map was closed, Space flies, as it does on the view.
+const reached = new Set();
+let tab = false;
+if (typeof addEventListener === "function") {
+  addEventListener("keydown", e => (tab = e.key === "Tab"), true);
+  addEventListener("pointerdown", () => ((tab = false), reached.clear()), true);
+  addEventListener("focusin", e => tab && reached.add(e.target), true);
+}
+export const reachedByTab = button => reached.has(button);
+
+export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn, car = false}) {
   const {camera, W} = ctx, bar = document.createElement("div"), box = document.createElement("div");
   if (!document.getElementById("flightStyle")) {
     const style = document.createElement("style");
@@ -84,6 +105,13 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn}) {
   bar.hidden = box.hidden = true;
   document.body.append(bar, box);
   new ResizeObserver(() => bar.offsetHeight && document.body.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar); // on a phone a card stands over it
+  // A panel or map that closes gives the keyboard to the button that opened it. Here it goes to the view, or the next Space would open it again.
+  const handBack = () => {
+    const at = document.activeElement;
+    if (!bar.hidden && at?.matches("button, a, summary") && !reachedByTab(at)) ctx.renderer.domElement.focus({preventScroll: true});
+  };
+  addEventListener("close", handBack, true);
+  ctx.on("panel", name => name || handBack());
   // What the pads do, in words, by touch. It stays until each was used once, and the button with the question mark brings it back.
   const how = bar.querySelector(".how"), words = bar.querySelector(".help"), used = new Set();
   let done = 0;
@@ -126,6 +154,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn}) {
       ctx.get("light").blinds(true);
       ctx.emit("view", "street"); // the haze thins (light.mjs)
       document.body.classList.add("flying");
+      document.body.classList.toggle("aloft", !car);
       bar.hidden = box.hidden = false;
       compass?.show(true);
       used.clear();
@@ -143,7 +172,7 @@ export function createCockpit(ctx, {id, label, help, keys, acts, pads, turn}) {
       camera.clearViewOffset();
       shift = "";
       camera.rotation.z = 0;
-      document.body.classList.remove("flying");
+      document.body.classList.remove("flying", "aloft");
       bar.hidden = box.hidden = true;
       compass?.show(false);
       go?.();
