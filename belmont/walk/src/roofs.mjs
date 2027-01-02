@@ -57,7 +57,7 @@ function meet(v, faces) {
 const THIN = 6.5; // feet: a strip of low roof no deeper than this, in front of a taller part of the house
 const DEEP = 8;    // feet: the same, where the two slope against each other and so make half a gable
 const LOW = 3;    // feet that the roof behind must stand over it
-const MEET = 1;   // feet: two roofs no farther apart than this meet
+const MEET = 3;   // feet: two roofs no farther apart than this meet
 const TILT = 0.2; // how much such a strip must rise along the wall behind it, in feet a foot, to cross that wall
 
 /**
@@ -67,17 +67,36 @@ const TILT = 0.2; // how much such a strip must rise along the wall behind it, i
  */
 export function drawnFaces(rec) {
   if (rec.drawn) return rec.drawn;
-  const shape = atCorners(roofFaces(rec)), v = shape.v.slice(), faces = [];
-  let thin = 0;
-  const cut = (f, ring, deep) => {
-    const parts = deep < 12 && strip(shape, f, v, ring);
-    if (!parts) return void faces.push({a: f.a, b: f.b, z: f.z, ring});
+  const shape = atCorners(roofFaces(rec)), v = shape.v.slice(), plain = f => [{a: f.a, b: f.b, z: f.z, ring: f.ring}];
+  const parts = shape.faces.map(plain);
+  let thin = 0, drawn = shape;
+  shape.faces.forEach((f, k) => {
+    const out = [], cut = (ring, deep) => {
+      const r = deep < 12 && strip(shape, f, v, ring);
+      if (!r) return void out.push({a: f.a, b: f.b, z: f.z, ring});
+      out.push(r.on);
+      for (const rest of r.rest) cut(rest, deep + 1);
+    };
+    cut(f.ring, 0);
+    if (out.length === 1 && out[0].ring === f.ring) return;
+    // Kept only where the roof line along the walls does not jump more than it did: one fault is not traded for another.
+    const next = meet(v, parts.flatMap((p, m) => m === k ? out : p));
+    if (jumps(next) > jumps(drawn) + 0.5) return;
+    parts[k] = out;
+    drawn = next;
     thin++;
-    faces.push(parts.on);
-    for (const r of parts.rest) cut(f, r, deep + 1);
-  };
-  for (const f of shape.faces) cut(f, f.ring, 0);
-  return (rec.drawn = thin ? Object.assign(meet(v, faces), {thin}) : roofFaces(rec));
+  });
+  return (rec.drawn = thin ? Object.assign(drawn, {thin}) : roofFaces(rec));
+}
+
+/** Feet that the roof line jumps up and down on its way round the walls, without the small steps. */
+function jumps({outer}) {
+  let sum = 0;
+  for (const e of outer.values()) {
+    const n = outer.get(e.next), ft = n && n.face !== e.face ? Math.abs(n.z0 - e.z1) : 0;
+    if (ft > LOW) sum += ft;
+  }
+  return sum;
 }
 
 /** The same roof, with a corner added on each side between two faces where the outline in front of it ends or turns. */
@@ -111,6 +130,7 @@ const planArea = (v, ring) => ring.reduce((s, i, k) => s + v[i][0] * v[ring[(k +
  * it has none. ring is the face, or what is left of it. New corners go into v, all on the outline or on a side that f itself had.
  */
 function strip(shape, f, v, ring) {
+  const high = (shape.high ??= Math.max(...shape.faces.flatMap(g => g.pts.map(c => c[2]))));
   const n = ring.length, known = i => i < shape.v.length, next = k => ring[(k + 1) % n], out = ring.map((i, k) => onOutline(shape, f, v, i, next(k)));
   for (let e = 0; e < n; e++) {
     if (!out[e] || Math.hypot(v[next(e)][0] - v[ring[e]][0], v[next(e)][1] - v[ring[e]][1]) < 2) continue;
@@ -147,6 +167,8 @@ function strip(shape, f, v, ring) {
       // What is left at each end, or a sliver of it, which goes with the piece.
       const sliver = r => r.length < 3 || Math.abs(planArea(v, r)) < 1, rest = [right, left].filter(r => !sliver(r));
       const on = one([fj, ...front.filter(c => at(c)[0] > lo && at(c)[0] < hi), ...(sliver(right) ? right : [fi, i]), ...(sliver(left) ? left : [j])]);
+      // Nothing is drawn higher than the highest point measured.
+      if (on.some(c => over.face.z(...v[c]) > high + 0.5)) continue;
       if (on.length < 3 || planArea(v, on) < 0.5 || rest.some(r => planArea(v, r) < 0)) continue;
       return {on: {a: over.face.a, b: over.face.b, z: over.face.z, ring: on}, rest};
     }
