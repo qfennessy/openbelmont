@@ -270,6 +270,18 @@ export function roofOf(cls, info, box, seed) {
  * rises to its peak), and body is true for a wall that carries storeys of windows.
  */
 export function plan(b, box, info, ground, index = null, measured = null) {
+  if (!index || b.whole || !measured?.raw || !drawnFaces(measured).thin) return planned(b, box, info, ground, index, measured);
+  // A roof drawn on to the edge of the house changes the walls. The storeys, the front door and the porch stay as the measured roof puts them.
+  const was = planned(b, box, info, ground, index, {...measured, drawn: measured.shape}), at = was ? frontWall(was, index) : -1, w = was?.walls[at];
+  if (!w || w.layout || COMMERCIAL.has(was.cls) || was.cls === "industrial") return planned(b, box, info, ground, index, measured, was && {eave: was.eave});
+  was.front = at;
+  const porch = porchLevels(was), p = planned(b, box, info, ground, index, measured, {eave: was.eave, front: w});
+  const k = p ? p.walls.findIndex(o => o.body && Math.hypot(o.x0 - w.x0, o.y0 - w.y0) < 0.1 && Math.hypot(o.x1 - w.x1, o.y1 - w.y1) < 0.1) : -1;
+  return k < 0 ? p : Object.assign(p, {keep: {front: k, porch}});
+}
+
+/** The plan itself. keep: what stays from the plan under the measured roof, the height of its eaves and the wall with the front door, whole. */
+function planned(b, box, info, ground, index, measured, keep = null) {
   // Only the tallest of a building's measured roof levels (meshes.mjs roofParts) has the storeys on record.
   if (b.whole && info && b.part < b.levels.parts.length - 1) info = {...info, stories: 0};
   // A wall between two parts looks into the building, so no door or shopfront goes on it.
@@ -308,7 +320,8 @@ export function plan(b, box, info, ground, index = null, measured = null) {
   const low1 = Math.max(box.base + 0.3, (street ? street.lo : Math.min(hiGround, loGround + 2.5)) + low);
   let floor, roof = b.whole || measured?.flat ? {form: "flat"} : roofOf(cls, info, obb, look.seed); // a measured level is flat
   // A measured roof: its walls come first, as they give the height of the eaves.
-  let surveyed = measured?.raw && !b.whole && shapes.length === 1 && !main.holes && !drawnFrom ? roofWalls(measured, main.pts) : null;
+  let surveyed = measured?.raw && !b.whole && shapes.length === 1 && !main.holes && !drawnFrom ? roofWalls(measured, main.pts, keep?.front) : null;
+  if (surveyed && keep) surveyed.eave = keep.eave;
   if (surveyed) {
     if (shed) shed = false;
     top = surveyed.eave + 1.2;
@@ -442,7 +455,7 @@ export function plan(b, box, info, ground, index = null, measured = null) {
 }
 
 /** The walls under a measured roof, whole between corners and steps, and the height of most of its eaves. */
-function roofWalls(rec, pts) {
+function roofWalls(rec, pts, front = null) {
   const shape = drawnFaces(rec), walls = [];
   shape.top ??= Math.max(...shape.faces.flatMap(f => f.pts.map(p => p[2])));
   for (let i = 0; i < pts.length; i++) {
@@ -451,8 +464,14 @@ function roofWalls(rec, pts) {
     const whole = wallTop(shape, p, q);
     if (!whole) return null;
     // One wall under each height of roof: a wing of one storey has its own wall beside the two storeys of the house.
-    const cuts = [0, ...stepsIn(whole, 3).filter(u => u > 1 && u < len - 1), len];
     const ex = (q[0] - p[0]) / len, ey = (q[1] - p[1]) / len;
+    let cuts = stepsIn(whole, 3).filter(u => u > 1 && u < len - 1);
+    if (front) {
+      // The wall with the front door keeps its ends, and no step divides it.
+      const [[f0, d0], [f1, d1]] = [[front.x0, front.y0], [front.x1, front.y1]].map(([x, y]) => [(x - p[0]) * ex + (y - p[1]) * ey, Math.abs((y - p[1]) * ex - (x - p[0]) * ey)]);
+      if (Math.max(d0, d1) < 0.1 && f0 > -0.1 && f1 < len + 0.1 && f1 > f0) cuts = [...cuts.filter(u => u < f0 - 0.1 || u > f1 + 0.1), f0, f1].filter(u => u > 0.1 && u < len - 0.1).sort((a, b) => a - b);
+    }
+    cuts = [0, ...cuts, len];
     for (let k = 0; k + 1 < cuts.length; k++) {
       const u0 = cuts[k], u1 = cuts[k + 1], tops = cutTop(whole, u0, u1);
       if (tops.length < 2) return null;
@@ -662,6 +681,10 @@ export function frontWall(p, index) {
     Object.assign(p.walls[seen], {street: true, streetD: facing(index, p.walls[seen])?.d ?? 40});
     return seen;
   }
+  if (p.keep) {
+    Object.assign(p.walls[p.keep.front], {street: true, streetD: facing(index, p.walls[p.keep.front])?.d ?? 40});
+    return p.keep.front;
+  }
   let best = -1, score = -Infinity;
   p.walls.forEach((w, k) => {
     if (!w.body || w.inner || w.len < 7.5) return;
@@ -787,6 +810,7 @@ export function porchLevels(p) {
   if (p.front < 0 || p.look.kind !== "wood" || (p.cls !== "house" && p.cls !== "threedecker")) return 0;
   const w = p.walls[p.front];
   if (!w || w.len < 15 || !(w.streetD >= 25) || bays(w).n < 2) return 0;
+  if (p.keep) return Math.min(p.keep.porch, w.levels ?? p.levels);
   const levels = w.levels ?? p.levels;
   if (p.cls === "threedecker") return Math.min(3, levels);
   if (p.look.family) return Math.min(p.look.entry, levels);

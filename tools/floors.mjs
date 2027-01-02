@@ -7,10 +7,10 @@ import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../belmont/walk/src/geo.mjs";
 import {deckIndex} from "../belmont/walk/src/deck.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
-import {drawnFaces, porch, roofFaces, roofTable} from "../belmont/walk/src/roofs.mjs";
+import {drawnFaces, porch, roofFaces, roofTable, spikes} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
-import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
+import {bays, centerFront, coveredBays, doorBay, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, porchLevels, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json")), ground = land.surface;
@@ -26,12 +26,28 @@ const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopf
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = {};
+// Where the front door stands and how many storeys of porch it has: [x, y, porch], or null with no door.
+const entrance = p => {
+  p.front = frontWall(p, index);
+  centerFront(p);
+  const w = p.walls[p.front];
+  if (!w || !["house", "threedecker", "apartment", "civic"].includes(p.cls)) return null;
+  const {n, slot, inset} = bays(w), u = (inset + slot * (doorBay(p, w) + 0.5)) / w.len;
+  return [w.x0 + (w.x1 - w.x0) * u, w.y0 + (w.y1 - w.y0) * u, porchLevels(p)];
+};
+const moved = []; // homes whose door or porch is elsewhere because a roof is drawn on to its edge
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
       const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, roofs.get(b[0]));
       if (!p || p.shed) continue;
+      const roof = roofs.get(b[0]);
+      if (roof?.raw && !b.whole && drawnFaces(roof).thin) {
+        const was = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, {...roof, drawn: {...roofFaces(roof), thin: 0}});
+        const from = was && entrance(was), to = from && entrance(p);
+        if (from && (!to || Math.hypot(from[0] - to[0], from[1] - to[1]) > 0.5 || from[2] !== to[2])) moved.push(p.info?.address || b[0]);
+      }
       // Every wall seen in a photograph must still be found on its building.
       if (p.look.given && p.info.main) for (const k of ["walls", "shops"]) found[p.info.address + " " + k] = Math.max(found[p.info.address + " " + k] || 0, p.walls.filter(w => k === "walls" ? w.layout : w.shops).length);
       buildings++;
@@ -136,8 +152,11 @@ function strips({v, faces, sides}) {
   return n;
 }
 const shapes = [...roofs.values()].filter(r => r.raw), crossed = shapes.filter(r => strips(roofFaces(r))).length, still = shapes.filter(r => strips(drawnFaces(r))).length;
+const MOST = 360; // the rest would get a narrow tower or a spike, or jump more than before, so they stay as measured
+const sharp = shapes.filter(r => drawnFaces(r).thin && spikes(drawnFaces(r), roofFaces(r)).length).length;
 const mended = shapes.filter(r => drawnFaces(r).thin).length;
-console.log(`${still > 200 ? "FAIL" : "ok  "} a low strip of roof crosses a taller wall on ${still} houses, of ${crossed} in the survey; ${mended} roofs are drawn on to their edge`);
+console.log(`${still > MOST ? "FAIL" : "ok  "} a low strip of roof crosses a taller wall on ${still} houses, of ${crossed} in the survey; ${mended} roofs are drawn on to their edge`);
 for (const w of wrong.slice(0, 20)) console.log("FAIL " + w);
 console.log(wrong.length ? `FAIL ${wrong.length} places on or beside Route 2` : `ok   both bridges over Route 2 meet the ground within ${joint.toFixed(1)} ft, with ${room.toFixed(1)} ft of room below; Route 2 tilts at most ${bend.toFixed(2)} ft in 1 at ${flat} places; no step in the ground beside it`);
-process.exit(bad.size || still > 200 || lost.length || wrong.length ? 1 : 0);
+console.log(`${sharp || moved.length ? "FAIL" : "ok  "} of those roofs, ${sharp} got a narrow tower or a spike, and ${moved.length} homes had the front door or porch moved ${moved.slice(0, 5).join("; ")}`);
+process.exit(bad.size || sharp || moved.length || still > MOST || lost.length || wrong.length ? 1 : 0);

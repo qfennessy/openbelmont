@@ -44,7 +44,7 @@ export const ITEMS = [
   ["estimated", "The height of a station platform: level with the rails", "platform heights"],
   ["drawn", "Windows, doors, porches, shutters and paint. House styles follow records, but the details are ours", "windows, doors, porches and paint"],
   ["drawn", "A roof where the laser survey shows no clear shape", "some roofs"],
-  ["drawn", "A thin strip at the edge of some roofs, where the survey and the mapped outline are a few feet apart. The roof behind it is drawn on to the edge. Geometry keeps what was measured", "the edge of some roofs"],
+  ["drawn", "A thin strip at the edge of some roofs, where the survey and the mapped outline are a few feet apart. The slope behind it is drawn on to the edge. That added slope is illustration, and Geometry shows the roof as it was measured", "the edge of some roofs"],
   ["drawn", "The shape of every tree, and every bush", "the shape of trees"],
   ["drawn", "Curb height, lane paint, crosswalk bars and the grass beside a street", "curbs and lane paint"],
   ["drawn", "People, cars, buses, street lamps and signals", "people, cars"],

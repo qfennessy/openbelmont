@@ -58,6 +58,9 @@ const THIN = 6.5; // feet: a strip of low roof no deeper than this, in front of 
 const DEEP = 8;    // feet: the same, where the two slope against each other and so make half a gable
 const LOW = 3;    // feet that the roof behind must stand over it
 const MEET = 3;   // feet: two roofs no farther apart than this meet
+const HALF = 5;   // feet: half a gable that rises this much to a corner of the house, with the other half farther back
+const FORE = 4.5; // feet: and that stands this much in front of the other half. Nearer, it looks like one gable
+const SPIKE = 1.5; // feet that it may stand over the roof beside it
 const TILT = 0.2; // how much such a strip must rise along the wall behind it, in feet a foot, to cross that wall
 
 /**
@@ -74,19 +77,110 @@ export function drawnFaces(rec) {
     const out = [], cut = (ring, deep) => {
       const r = deep < 12 && strip(shape, f, v, ring);
       if (!r) return void out.push({a: f.a, b: f.b, z: f.z, ring});
-      out.push(r.on);
+      out.push(...bothSlopes(shape, r, v));
       for (const rest of r.rest) cut(rest, deep + 1);
     };
     cut(f.ring, 0);
     if (out.length === 1 && out[0].ring === f.ring) return;
-    // Kept only where the roof line along the walls does not jump more than it did: one fault is not traded for another.
-    const next = meet(v, parts.flatMap((p, m) => m === k ? out : p));
-    if (jumps(next) > jumps(drawn) + 0.5) return;
+    // Kept only where the roof line along the walls does not jump more than it did and gets no tower or spike: one fault is not traded for another.
+    const next = meet(v, weld(v, shape.v.length, parts.flatMap((p, m) => m === k ? out : p)));
+    if (jumps(next) > jumps(drawn) + 0.5 || spikes(next, drawn).length) return;
     parts[k] = out;
     drawn = next;
     thin++;
   });
   return (rec.drawn = thin ? Object.assign(drawn, {thin}) : roofFaces(rec));
+}
+
+/** A piece drawn on past the ridge of a gable gets both of its slopes, so that it ends in the same peak. */
+function bothSlopes(shape, {on, over}, v) {
+  for (const s of shape.sides.values()) {
+    const t = shape.sides.get(s.j + "," + s.i);
+    if (s.face !== over || !t || Math.abs(s.z0 - t.z1) > 0.5 || Math.abs(s.z1 - t.z0) > 0.5) continue;
+    const nx = -(v[s.j][1] - v[s.i][1]), ny = v[s.j][0] - v[s.i][0], len = Math.hypot(nx, ny), g = t.face;
+    if (len < 1 || (over.a * nx + over.b * ny) / len > -TILT || (g.a * nx + g.b * ny) / len < TILT) continue;
+    if (!on.ring.some(i => [s.i, s.j].some(c => Math.hypot(v[c][0] - v[i][0], v[c][1] - v[i][1]) < 2))) continue;
+    const n = on.ring.length, h = on.ring.map(i => over.z(...v[i]) - g.z(...v[i])), cuts = [];
+    for (let k = 0; k < n; k++) if (h[k] > 0 !== h[(k + 1) % n] > 0) cuts.push(k);
+    if (cuts.length !== 2 || Math.max(...h) < 0.1) continue;
+    const from = v.length, at = cuts.map(k => {
+      const i = on.ring[k], j = on.ring[(k + 1) % n], u = h[k] / (h[k] - h[(k + 1) % n]), l = Math.hypot(v[j][0] - v[i][0], v[j][1] - v[i][1]);
+      return u * l < 0.1 ? i : (1 - u) * l < 0.1 ? j : v.push([v[i][0] + (v[j][0] - v[i][0]) * u, v[i][1] + (v[j][1] - v[i][1]) * u]) - 1;
+    });
+    const part = (a, b) => {
+      const ring = [at[a]];
+      for (let k = (cuts[a] + 1) % n; ; k = (k + 1) % n) { ring.push(on.ring[k]); if (k === cuts[b]) break; }
+      return [...ring, at[b]].filter((c, m, all) => all.indexOf(c) === m);
+    };
+    const [one, two] = [part(0, 1), part(1, 0)], first = h[(cuts[0] + 1) % n] > 0;
+    if (one.length < 3 || two.length < 3 || planArea(v, one) < 0.05 || planArea(v, two) < 0.05) { v.length = from; continue; }
+    return [{...on, ring: first ? two : one}, {a: g.a, b: g.b, z: g.z, ring: first ? one : two}];
+  }
+  return [on];
+}
+
+/** The faces with each new corner (from `from` on) put into every side that it lies on, so that they still meet. */
+function weld(v, from, faces) {
+  return faces.map(f => ({a: f.a, b: f.b, z: f.z, ring: f.ring.flatMap((i, k) => {
+    const j = f.ring[(k + 1) % f.ring.length], dx = v[j][0] - v[i][0], dy = v[j][1] - v[i][1], l = Math.hypot(dx, dy), on = [];
+    for (let c = from; c < v.length; c++) {
+      const u = ((v[c][0] - v[i][0]) * dx + (v[c][1] - v[i][1]) * dy) / l;
+      if (c !== i && c !== j && u > 0.01 && u < l - 0.01 && Math.abs((v[c][0] - v[i][0]) * dy - (v[c][1] - v[i][1]) * dx) / l < 0.01 && !f.ring.includes(c)) on.push([u, c]);
+    }
+    return [i, ...on.sort((a, b) => a[0] - b[0]).map(c => c[1])];
+  })}));
+}
+
+const NARROW = 6; // feet: a piece of wall less wide than this that stands over what is beside it looks like a tower
+
+/**
+ * Where the roof line along the walls has a narrow tower, or half a gable that stands up like a spike, and did not have it in
+ * `was`: [{x, y, kind, ft}].
+ */
+export function spikes({outer, v, faces}, was = null) {
+  const out = [], seen = new Set();
+  const top = (x, y) => Math.max(...[...(was?.outer || [])].flatMap(([i, e]) => [[i, e.z0], [e.next, e.z1]]).filter(([i]) => Math.hypot(was.v[i][0] - x, was.v[i][1] - y) < 0.5).map(c => c[1]), -Infinity);
+  for (const start of outer.keys()) {
+    if (seen.has(start)) continue;
+    const ring = [];
+    for (let i = start; outer.has(i) && !seen.has(i); i = outer.get(i).next) {
+      const e = outer.get(i), dx = v[e.next][0] - v[i][0], dy = v[e.next][1] - v[i][1], len = Math.hypot(dx, dy) || 0.001;
+      seen.add(i);
+      ring.push({i, j: e.next, z0: e.z0, z1: e.z1, len, ex: dx / len, ey: dy / len});
+    }
+    const n = ring.length, line = (a, b) => a.ex * b.ex + a.ey * b.ey > 0.94, back = (a, b) => a.ex * b.ey - a.ey * b.ex > 0.5, runs = [];
+    const whole = k => line(ring[k], ring[(k + 1) % n]) && Math.abs(ring[(k + 1) % n].z0 - ring[k].z1) < SPIKE;
+    let first = 0;
+    while (first < n && whole((first + n - 1) % n)) first++;
+    for (let k = 0; k < n;) {
+      const run = [ring[(first + k) % n]];
+      while (k + run.length < n && whole((first + k + run.length - 1) % n)) run.push(ring[(first + k + run.length) % n]);
+      k += run.length;
+      runs.push(run);
+    }
+    runs.forEach((run, k) => {
+      const a = run[0], b = run[run.length - 1], before = runs[(k + runs.length - 1) % runs.length], after = runs[(k + 1) % runs.length], p = before[before.length - 1], q = after[0];
+      const wide = run.reduce((t, s) => t + s.len, 0), left = a.z0 - p.z1, right = b.z1 - q.z0, note = (i, kind, ft, z) => z > top(...v[i]) + 1 && out.push({x: v[i][0], y: v[i][1], kind, ft});
+      if (wide < NARROW && (left > SPIKE && right > SPIKE || left > LOW && back(b, q) || right > LOW && back(p, a))) note(left > right ? a.i : b.j, left > SPIKE && right > SPIKE ? "tower" : "tower at a corner", Math.max(left, right), left > right ? a.z0 : b.z1);
+      // Each end of the run: it rises to there, and then the roof is lower or the wall turns back.
+      const up = (list, z) => { // feet that it rises to this end, over as many sides as it takes
+        let ft = 0, l = 0;
+        for (const e of list) {
+          if (e.len < 1) continue;
+          const [near, far] = z ? [e.z1, e.z0] : [e.z0, e.z1];
+          if ((near - far) / e.len < TILT) break;
+          ft += near - far;
+          l += e.len;
+        }
+        return l > 1 ? ft : 0;
+      };
+      const deep = list => list.reduce((t, e) => t + e.len, 0);
+      const atB = up([...run].reverse(), true), atA = up(run, false);
+      if (atB && (right > SPIKE || !line(b, q) && atB > HALF && deep(after) > FORE)) note(b.j, right > SPIKE ? "half gable" : "half gable at a corner", atB, b.z1);
+      if (atA && (left > SPIKE || !line(p, a) && atA > HALF && deep(before) > FORE)) note(a.i, left > SPIKE ? "half gable" : "half gable at a corner", atA, a.z0);
+    });
+  }
+  return out;
 }
 
 /** Feet that the roof line jumps up and down on its way round the walls, without the small steps. */
@@ -170,7 +264,7 @@ function strip(shape, f, v, ring) {
       // Nothing is drawn higher than the highest point measured.
       if (on.some(c => over.face.z(...v[c]) > high + 0.5)) continue;
       if (on.length < 3 || planArea(v, on) < 0.5 || rest.some(r => planArea(v, r) < 0)) continue;
-      return {on: {a: over.face.a, b: over.face.b, z: over.face.z, ring: on}, rest};
+      return {on: {a: over.face.a, b: over.face.b, z: over.face.z, ring: on}, rest, over: over.face};
     }
   }
   return null;
@@ -306,6 +400,12 @@ export function eaves(shape, o) {
     const k = o / Math.max(0.35, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
     let d = [(n1[0] + n2[0]) * k, (n1[1] + n2[1]) * k];
     const other = outer.get(h).face, f = s.face;
+    // A roof drawn on to the edge has no overhang where it ends at its high side: that would stand up over the peak.
+    const high = shape.thin ? [other.a * n1[0] + other.b * n1[1] > TILT, f.a * n2[0] + f.b * n2[1] > TILT] : [], det = n1[0] * n2[1] - n1[1] * n2[0];
+    if (high[0] !== high[1] && Math.abs(det) > 0.3) {
+      const [o1, o2] = high.map(up => up ? 0 : o);
+      d = [(o1 * n2[1] - o2 * n1[1]) / det, (o2 * n1[0] - o1 * n2[0]) / det];
+    }
     if (other !== f) {
       // Along the line where the two faces have one height.
       const gx = f.a - other.a, gy = f.b - other.b, g = Math.hypot(gx, gy);
