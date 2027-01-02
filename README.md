@@ -90,7 +90,7 @@ venv/bin/python build/build_data.py raw data  # about 2.5 minutes
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
 venv/bin/python build/islands.py data        # islands down the middle of a street
 venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks and crosswalks. Run islands.py again before a second run
-venv/bin/python build/level_streets.py raw data # a finer ground that keeps streets level from side to side, finer still beside Route 2: 10 seconds. Run the next three after it, and all four before roof_levels.py
+venv/bin/python build/level_streets.py raw data # a finer ground that keeps streets and sidewalks level from side to side, finer still beside Route 2 and under a bank: 40 seconds. Run the next three after it, and all four before roof_levels.py
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
 venv/bin/python build/rail_bed.py raw data    # the railway's own bed and banks between those places. Run after bridges.py
 venv/bin/python build/road_bridges.py raw data # the two bridges over Route 2, from the laser survey: seconds, and a download the first time
@@ -111,6 +111,10 @@ venv/bin/python build/old_map_1931.py raw data # the Town's plans of 1931: 2 min
 venv/bin/python build/owners_1931.py raw data # the owners of 1931 for the cards, on a Mac with tesseract: 6 minutes the first time, with a download
 venv/bin/python build/air_photo.py raw data    # the State's air photo for the town map: 2 minutes, with a download
 venv/bin/python build/map_layers.py raw data   # the layers of the town map, from what the steps above wrote: half a minute
+venv/bin/python build/driveways.py raw data   # the driveways read from the State's aerial pictures, and where each meets the curb: 1 minute after roof_colors.py has the pictures. Run after town_streets.py, level_streets.py and town_trees.py
+node build/front_paths.mjs                    # a path from each front door to the sidewalk, drawn by rule: 2 seconds. Run after driveways.py and everything that changes the ground, the sidewalks or the houses
+venv/bin/python build/shores.py data          # the shore of Clay Pit Pond, drawn in to the Town's trees on its bank: 2 seconds. Run after town_trees.py
+node build/trunks.mjs                         # trees known only from the laser survey: the trunk goes beside a driveway or on the bank of a pond, and the crown stays: 1 second. Run after front_paths.mjs and shores.py
 venv/bin/python build/views.py                # where each place's visitor stands
 ```
 

@@ -29,7 +29,8 @@ import {tilesNear} from "./geo.mjs";
 import {cutAt} from "./bridge.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
 import {finishNow} from "../../../viewer/slices.mjs";
-import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, waterTest, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+import {stepsTest} from "./steps.mjs";
 
 const CANOPY = "data/walk/canopy.json";
 
@@ -73,6 +74,7 @@ export function createGreen(ctx) {
     islandAt = null;
     driveAt = null;
     pathAt = null;
+    wetAt = null;
   }
   // The carriageway the ground draws around (x, y), fitted to the kerbs (streets.mjs fitRoads), as a lookup.
   let roadAt = () => false;
@@ -83,9 +85,9 @@ export function createGreen(ctx) {
     islandAt ??= polygonTest((s && s.islands) || []);
     return (px, py) => fitted(px, py) && !onWalk(px, py) && !islandAt(px, py);
   }
-  let walkAt = null, driveAt = null, pathAt = null, islandAt = null;
-  // Paths, courts, infields and pools: no LiDAR-only tree or shrub stands on them.
-  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.courts || []), ...(st.sand || []), ...(st.pools || [])] : []);
+  let walkAt = null, driveAt = null, pathAt = null, islandAt = null, wetAt = null;
+  // Paths, courts, infields and pools: no LiDAR-only tree or shrub stands on them, nor in water.
+  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.frontPaths || []), ...(st.drives || []), ...(st.mouths || []).map(m => [m]), ...(st.courts || []), ...(st.sand || []), ...(st.pools || [])] : []);
   function onWalk(x, y) {
     walkAt ??= polygonTest((data.streets && data.streets.walks) || []);
     return walkAt(x, y);
@@ -192,7 +194,8 @@ export function createGreen(ctx) {
     // (an illustration) runs over it; stats count those for the ground.
     let offRoad = 0, cityOnRoad = 0;
     pathAt ??= polygonTest(hardGround(data.streets));
-    const onFoot = (px, py) => !data.streets.onMall(px, py) && (onWalk(px, py) || pathAt(px, py));
+    wetAt ??= waterTest(data.streets.water);
+    const onFoot = (px, py) => !data.streets.onMall(px, py) && (onWalk(px, py) || pathAt(px, py) || wetAt(px, py));
     const keep = p => {
       const t = table[p[5]], why = dropReason(t, road, onFoot);
       if (why === "city on carriageway") cityOnRoad++;
@@ -205,21 +208,23 @@ export function createGreen(ctx) {
     const lawns = (data.streets && data.streets.lawns) || [];
     // [round 4] Shrubs along the street side of houses, on the planted strip by the foundation, from the
     // footprints of the tiles loaded so far (a tile that arrives later rebuilds the block).
-    const tiles = new Set(), rings = [];
+    const tiles = new Set(), rings = [], flights = [];
     for (const w of tilesNear(x, y, b.shrubReach + 60)) {
       const t = ctx.W && ctx.W.tiles.get(w.key);
       if (!t || !t.data || !t.data.b) continue;
       tiles.add(w.key);
       const shops = ctx.W.modules?.buildings;
+      if (shops) flights.push(...shops.flights(w.key));
       for (const bl of t.data.b) if (!shops?.hasShopfront(bl[0])) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
     }
-    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
+    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || []), ...((data.streets && data.streets.mouths) || []).map(m => [m])]);
     const front = (px, py, nx, ny) => {
       const d0 = streetDistance(streetGrid, px, py, 90);
       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
       return !road(px, py) && !onWalk(px, py) && !driveAt(px, py);
     };
-    const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
+    const onSteps = stepsTest(flights);
+    const shrubs = [...chooseShrubs(lawns, x, y, b, boxes).filter(s => !onSteps(s[1], -s[2], s[3] / 2)), ...foundationShrubs(rings, x, y, b, front, onSteps)]
       // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
       .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2))
       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);
@@ -250,7 +255,7 @@ export function createGreen(ctx) {
     const base = record => {
       const t = table[record];
       return {x: t.x, z: -t.y, y: ground(t.x, t.y), s: t.lidarOnly ? 1 : youngScale(t.dbh > 0 ? t.dbh : UNRECORDED_DBH),
-        h: t.h, w: t.w, form: t.form, clear: t.clear, tone: t.tone};
+        h: t.h, w: t.w, form: t.form, clear: t.clear, tone: t.tone, lean: t.crown && [t.crown[0], -t.crown[1]]};
     };
     // Each tree is fitted to its recorded height and crown width (lidar) or kept at its generated height
     // with a lower crown; the stem below the crown is illustration.
@@ -443,7 +448,8 @@ export function createGreen(ctx) {
     // A lidar crown on the carriageway is left undrawn here too (class widths; the fitted roads are wider).
     const list = farTrees(grid, x, y, f.to, f.max, drawn).filter(t => {
       pathAt ??= polygonTest(hardGround(data.streets));
-      const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => !data.streets.onMall(px, py) && (onWalk(px, py) || pathAt(px, py)));
+      wetAt ??= waterTest(data.streets.water);
+      const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => !data.streets.onMall(px, py) && (onWalk(px, py) || pathAt(px, py) || wetAt(px, py)));
       return why !== "carriageway" && why !== "path";
     });
     yield;
@@ -467,7 +473,7 @@ export function createGreen(ctx) {
         const sy = (h - base) / (k.y1 - k.y0), sxz = w / k.w, gy = data.terrain.surface(t.x, t.y);
         q.setFromAxisAngle(yAxis, hash * 6.283);
         v.set(-k.cx * sxz, 0, -k.cz * sxz).applyQuaternion(q);
-        v.x += t.x; v.z -= t.y; v.y = gy + base - k.y0 * sy;
+        v.x += t.x + (t.crown?.[0] || 0); v.z -= t.y + (t.crown?.[1] || 0); v.y = gy + base - k.y0 * sy;
         mat.compose(v, q, sc.set(sxz, sy, sxz));
         leaves.setMatrixAt(n, mat);
         if (wood) {
@@ -556,7 +562,7 @@ export function createGreen(ctx) {
     const sized = t.height ? `<p>Measured by laser from the air in spring 2021 (USGS): top ${esc(t.height)} ft above the ground, ` +
       `crown about ${esc(t.crown)} ft across.</p>` : "";
     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
-      `<p>The height is measured. The width is rougher, and the trunk may stand a little to one side: a crown over a street is moved to the street edge. It may have been cut down since. Drawn: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
+      `<p>The height is measured. The width is rougher, and the trunk may stand a little to one side: a crown over a street is moved to the street edge.${t.beside ? ` Here the trunk is drawn ${esc(t.beside)} ft from the middle of the crown, beside the driveway or on the bank.` : ""} It may have been cut down since. Drawn: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
     if (t.town) {
       const tall = t.from && t.to ? `${t.from} to ${t.to} ft` : t.to ? `under ${t.to} ft` : t.from ? `over ${t.from} ft` : "not recorded";
       return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` + (t.sci ? `<p><i>${esc(t.sci)}</i></p>` : "") +
@@ -584,7 +590,8 @@ export function createGreen(ctx) {
       const t = {...one, ...one.seen}; // the crown as detected, not as fitted to the Town's range
       // An ellipsoid from half the height to the top, as wide as the recorded crown: the top and the
       // width are the record, the lower half of the crown is left open.
-      v.set(t.x, data.terrain.surface(t.x, t.y) + t.h * 0.75, -t.y);
+      const [dx, dy] = t.crown || [0, 0];
+      v.set(t.x + dx, data.terrain.surface(t.x + dx, t.y + dy) + t.h * 0.75, -t.y - dy);
       mat.compose(v, q, sc.set(t.w / 2, t.h / 4, t.w / 2));
       m.setMatrixAt(k, mat);
     });

@@ -13,6 +13,7 @@
 
 import {cutTop, drawnFaces, stepsIn, topAt, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
+import {behindSteps} from "./steps.mjs";
 import {GIVEN, setWalls} from "./given.mjs";
 import {BRICK_TINTS, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
 
@@ -25,6 +26,10 @@ export function hash(n) {
   n = Math.imul(n, 0xc2b2ae35);
   return (n ^ (n >>> 16)) >>> 0;
 }
+
+/** The style that the State's historic inventory gives a building, which steers how it is drawn (styles.mjs), from card-facts.json. */
+export const listedStyles = facts => Object.fromEntries(Object.entries(facts.buildings)
+  .map(([row, list]) => [row, {id: list[0].id, style: [...new Set(list.flatMap(r => r.style || []))]}]).filter(([, r]) => r.style.length));
 
 /** The fronts file as a lookup: get(source_row) -> assessor fields of the structure's parcel, or null. */
 export function frontsTable(json, listed = {}) {
@@ -494,11 +499,13 @@ const STEP_FT = 4;   // how far the shopfronts along one street wall may step up
 const SHOP_MAX_FT = 18; // a taller ground storey is a shopfront with windows over it
 const SHOP_FT = 8.4; // the least height of a shopfront: a door, its transom and a sign board
 
-/** For each window bay of a wall, whether the slope outside covers the glass of a storey whose floor is at `floor`. */
+/** For each window bay of a wall, whether the slope outside covers the glass of a storey whose floor is at `floor`, or steps or a porch stand in front of it. */
 export function coveredBays(p, w, floor = p.floor) {
-  const {n, slot, inset} = bays(w);
+  // Shutters may stand behind a rail. The window itself may not.
+  const {n, slot, inset} = bays(w), half = Math.min(p.look.group === "one" ? 3.2 : 6.5, slot - 0.22) / 2;
   return Array.from({length: n}, (_, i) => !w.facet && !!p.surface &&
-    groundAlong(p.surface, w, inset + slot * i, inset + slot * (i + 1)) > floor + SILL_FT + 0.5);
+    (groundAlong(p.surface, w, inset + slot * i, inset + slot * (i + 1)) > floor + SILL_FT + 0.5 ||
+      behindSteps(w, inset + slot * (i + 0.5) - half, inset + slot * (i + 0.5) + half, floor)));
 }
 
 /** The lowest drawn ground along a wall, a foot out from its face. */
@@ -827,6 +834,10 @@ export function segBays(sg) {
  * street (the wall is at least 30 ft from the centreline).
  */
 export function porchLevels(p) {
+  const k = porchAsked(p);
+  return k > 1 && roomAt(p) < k * p.storey + PORCH_ROOF - PORCH_CUT ? k - 1 : k; // one storey less, where the roof of the house comes down too low
+}
+function porchAsked(p) {
   if (p.front < 0 || p.look.kind !== "wood" || (p.cls !== "house" && p.cls !== "threedecker")) return 0;
   const w = p.walls[p.front];
   if (!w || w.len < 15 || !(w.streetD >= 25) || bays(w).n < 2) return 0;
@@ -849,6 +860,54 @@ export function centerFront(p) {
   if (n < 2 || n % 2) return;
   if (usable / (n + 1) >= 5.3) w.bayCount = n + 1;
   else if (n > 3) w.bayCount = n - 1;
+}
+
+// Feet: how far the roof of a porch stands over its top storey, how much of that can be given up, and the least and the usual fall of it.
+const PORCH_ROOF = 0.9, PORCH_CUT = 1.2, FALL = [0.35, 1.2];
+/** The porch on the two bays at the front door: its middle along the wall and its width. */
+export function porchSpan(p, w) {
+  const db = doorBay(p, w), other = db === 0 ? 1 : db - 1, {slot, inset} = bays(w);
+  return {cu: inset + slot * ((db + other) / 2 + 0.5), wide: Math.min(2 * slot - 0.4, 17), side: db < other ? -1 : 1};
+}
+/** From the floor to the lowest edge of the house's roof over the porch. */
+function roomAt(p) {
+  const w = p.walls[p.front], {cu, wide} = porchSpan(p, w), a = Math.max(0, cu - wide / 2 - 0.4), b = Math.min(w.len, cu + wide / 2 + 0.4), tops = w.tops || [[0, w.z0], [w.len, w.z1]];
+  const at = u => {
+    for (let i = 1; i < tops.length; i++) if (u <= tops[i][0] && tops[i][0] > tops[i - 1][0]) return tops[i - 1][1] + (tops[i][1] - tops[i - 1][1]) * (u - tops[i - 1][0]) / (tops[i][0] - tops[i - 1][0]);
+    return tops.at(-1)[1];
+  };
+  return Math.min(at(a), at(b), ...tops.filter(t => t[0] > a && t[0] < b).map(t => t[1])) - p.floor;
+}
+/** The roof of a porch: how far over the floor it meets the wall, how far it falls, and how far over the floor the edge of the house's roof is. */
+export function porchRoof(p, levels) {
+  const room = roomAt(p), full = levels * p.storey + PORCH_ROOF, top = Math.min(full, Math.max(room, 6.8));
+  return {top, fall: Math.max(FALL[0], FALL[1] - (full - top)), room};
+}
+
+/**
+ * A garage door on the wall of a small building that a driveway ends at, or two where it is wide enough. Drawn: no record says where the
+ * doors are. onDrive(x, y) says whether a point is on a driveway. Set before anything is drawn, as with centerFront.
+ */
+export function garageDoors(p, onDrive) {
+  if (p.cls !== "outbuilding" || p.walls.some(w => w.layout)) return 0;
+  const found = [];
+  for (const w of p.walls) if (w.len >= 5.5 && (w.body || p.shed || (w.low ?? w.z0) - w.g >= 6)) {
+    const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len, at = (u, o) => onDrive(w.x0 + ex * u + w.nx * o, w.y0 + ey * u + w.ny * o), on = [];
+    for (let u = 0.5; u < w.len; u++) if ([2, 4, 7].some(o => at(u, o))) on.push(u);
+    // A driveway that runs on away from the wall ends here. One that runs along the wall only passes it.
+    if (on.length >= Math.min(6, w.len * 0.6)) found.push({w, on, ends: on.length + (on.filter(u => at(u, 13)).length >= 4 ? 100 : 0)});
+  }
+  const best = found.sort((a, b) => b.ends - a.ends)[0];
+  let doors = 0;
+  // The outline of some garages has a corner in the middle of the front, so the wall beside the best one gets a door too, like a pair that swings open.
+  for (const {w, on} of found) if (w === best.w || w.nx * best.w.nx + w.ny * best.w.ny > 0.98 && Math.abs((w.x0 - best.w.x0) * w.nx + (w.y0 - best.w.y0) * w.ny) < 1) {
+    const n = w.len >= 18 && on.length >= 12 ? 2 : 1, wide = Math.min(8.8, (w.len - 1) / n - 1), pitch = wide + 1.2, half = wide / 2 + 0.5;
+    const mid = n === 2 ? w.len / 2 : Math.max(half, Math.min(w.len - half, (on[0] + on.at(-1)) / 2));
+    w.layout = [Array.from({length: n}, (_, i) => ({kind: "G", count: 0, u: mid + (i - (n - 1) / 2) * pitch, wide})), []];
+    [w.body, w.facet, w.levels] = [true, false, Math.max(1, w.levels ?? p.levels)];
+    doors += n;
+  }
+  return doors;
 }
 
 /** Porch depth: up to 6.5 ft, less where the house stands close to its street. */

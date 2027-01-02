@@ -2,7 +2,10 @@
 //   node tools/floors.mjs
 // A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
 // of brick or stone must not have tall blank wall under its lowest windows.
+// The lowest step at every outside door must stand no more than one step over the ground.
+// No wall may end over the ground.
 // Then the two bridges over Route 2: each end against the ground over its whole width, the room below, and the ground beside Route 2.
+// Then how many points on the Town's sidewalks lean from side to side. --sidewalks lists the worst of them.
 import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../belmont/walk/src/geo.mjs";
 import {deckIndex} from "../belmont/walk/src/deck.mjs";
@@ -11,8 +14,12 @@ import {drawnFaces, porch, roofFaces, roofTable, spikes} from "../belmont/walk/s
 import {MENDED} from "../belmont/walk/src/mended.mjs";
 import {faults} from "./mended.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
+import {pavingTest} from "../belmont/walk/src/green-plan.mjs";
+import {setSteps} from "../belmont/walk/src/steps.mjs";
+import {reliefSteps} from "../belmont/walk/src/relief.mjs";
+import * as THREE from "../viewer/node_modules/three/build/three.module.js";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
-import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
+import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, listedStyles, plan, porchLevels, porchRoof, porchSpan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json")), ground = land.surface;
@@ -22,10 +29,16 @@ const roofs = new Map(readdirSync(new URL("../data/walk/roofs", import.meta.url)
 const raw = {};
 for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.key] = read(r.path).features;
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
-const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(read("data/walk/fronts.json"));
+const streets = streetSection(raw, []), index = streetIndex(streets.paths), onPaving = pavingTest(streets);
+const fronts = frontsTable(read("data/walk/fronts.json"), listedStyles(read("data/walk/card-facts.json")));
 
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
+const AIR = 1; // feet that the foot of a wall may stand over the ground
+const OVER = 1; // feet that the lowest outside step may stand over the ground
+let porches = 0, high = 0; // porches, and those whose roof stands over the edge of the roof of the house
+let flights = 0, turned = 0, hanging = 0;
+const over = [];
 let buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = {};
 // Roofs drawn on to the edge of the house. To try more houses: --also 4088,3269 (rows in the data).
@@ -47,8 +60,32 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       buildings++;
       p.front = frontWall(p, index);
       centerFront(p);
-      const shopWalls = shopWallsOf(p, index);
+      const shopWalls = p.shopWalls = shopWallsOf(p, index), steps = [], known = setSteps(p, ground, onPaving);
+      for (const _ of reliefSteps(THREE, [p], {eye: [b[5][0][0][0] / 10, b[5][0][0][1] / 10], fine: 400, ground, flights: steps}));
+      if (steps.length !== known.length) hanging++, sunk(b, `${steps.length} flights drawn of ${known.length},`, 9);
+      for (const f of steps) {
+        flights++;
+        if (f.turn) turned++;
+        if (f.cover > 2) over.push(`${p.info?.address}: ${f.steps} steps cover ${f.cover.toFixed(0)} square feet of a sidewalk or street`);
+        if (f.up > Math.max(OVER, f.riser + 0.35)) hanging++, sunk(b, "lowest step", f.up);
+      }
+      const porch = porchLevels(p), front = p.walls[p.front];
+      if (porch && !front.layout) {
+        // The edge of the roof is looked up again here, every half foot along the porch.
+        const {cu, wide} = porchSpan(p, front), tops = front.tops || [[0, front.z0], [front.len, front.z1]], top = p.floor + porchRoof(p, porch).top;
+        let edge = Infinity;
+        for (let u = Math.max(0, cu - wide / 2); u <= Math.min(front.len, cu + wide / 2); u += 0.5) {
+          const i = Math.max(1, tops.findIndex(t => t[0] >= u)), [a, za] = tops[i - 1], [b2, zb] = tops[i];
+          edge = Math.min(edge, za + (zb - za) * (u - a) / (b2 - a || 1));
+        }
+        porches++;
+        if (top > edge + 0.2) high++, sunk(b, "roof of the porch over the edge of the roof of the house, not", top - edge);
+      }
       p.walls.forEach((w, k) => {
+        for (let u = 0; !w.inner && u < w.len; u += 2) {
+          const ft = p.base - ground(w.x0 + (w.x1 - w.x0) * u / w.len, w.y0 + (w.y1 - w.y0) * u / w.len);
+          if (ft > AIR) sunk(b, "air under a wall,", ft);
+        }
         if (!w.body || w.facet || w.inner) return;
         if (shopWalls.includes(k)) {
           for (const s of frontSegments(p, w, k)) {
@@ -80,7 +117,11 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
     }
 console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
-console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
+console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, no wall ends over it, and none stands high over blank wall on a street");
+console.log(`${hanging ? "FAIL" : "ok  "} ${flights} flights of outside steps reach the ground; ${turned} turn along the wall${hanging ? `; ${hanging} stop over it` : ""}`);
+console.log(`${high ? "FAIL" : "ok  "} ${high || "none"} of ${porches} porches has a roof above the edge of the roof of its house`);
+console.log(`     ${over.length} flights cover more than 2 square feet of a sidewalk or street`);
+if (process.argv.includes("--steps")) for (const o of over) console.log("     " + o);
 const lost = Object.entries(GIVEN).filter(([at, g]) => ["walls", "shops"].some(k => (g[k]?.length || 0) > (found[at + " " + k] || 0))).map(([at]) => at);
 console.log(lost.length ? `FAIL a wall in given.mjs is not on its building: ${lost.join("; ")}` : `ok   every wall of the ${Object.keys(GIVEN).length} buildings drawn from photographs is found`);
 
@@ -129,6 +170,50 @@ for (const [r, c] of read("data/layers/terrain.json").fine.squares) {
       if (ft > 0.05) wrong.push(`a step of ${ft.toFixed(2)} ft in the ground at ${spot([px, py])}`);
     }
 }
+// Sidewalks lie nearly flat from side to side, and the grass behind them takes the climb (build/level_walks.py). One point every 2.5 ft
+// on the Town's sidewalks, and the lean there square to the nearest street. A few real ramps and steep corners lean.
+const LEAN = 1 / 12, STEEP = 1 / 3, MOST = 0.015, STEEPEST = 300; // ft in 1, the share of points that may lean more than LEAN, and how many points more than STEEP
+let paved = 0, leans = 0;
+const tipped = [], streetsNear = new Map(), CELL = 60;
+const key = (x, y) => Math.floor(x / CELL) * 1e5 + Math.floor(y / CELL);
+for (const f of raw["osm:streets"]) {
+  const t = f.tags;
+  if (/^(footway|path|steps|cycleway|pedestrian|corridor|proposed|construction|service|track)$/.test(t.highway) || (t.tunnel || "no") !== "no" || (t.bridge || "no") !== "no") continue;
+  for (const l of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < l.length; i += 2) {
+    const [ax, ay, bx, by] = l.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(bx - ax, by - ay);
+    for (let s = Math.min(2, n / 2); s < n; s += 4) {
+      const p = [ax + (bx - ax) * s / n, ay + (by - ay) * s / n, (ay - by) / n, (bx - ax) / n, t.name || "a street with no name"], k = key(p[0], p[1]);
+      streetsNear.has(k) ? streetsNear.get(k).push(p) : streetsNear.set(k, [p]);
+    }
+  }
+}
+for (const f of read("data/city/sidewalks.json").features) {
+  const rings = (typeof f.g[0] === "number" ? [f.g] : f.g).map(r => r.map(v => v / 10)), xs = rings[0].filter((v, k) => k % 2 === 0), ys = rings[0].filter((v, k) => k % 2);
+  for (let y = Math.ceil(Math.min(...ys) / 2.5) * 2.5; y < Math.max(...ys); y += 2.5) {
+    const cross = []; // where the outline crosses this line, from west to east: inside is between the first and the second, and so on
+    for (const r of rings) for (let k = 0, n = r.length; k < n; k += 2) {
+      const ax = r[k], ay = r[k + 1], bx = r[(k + 2) % n], by = r[(k + 3) % n];
+      if (ay > y !== by > y) cross.push(ax + (bx - ax) * (y - ay) / (by - ay));
+    }
+    cross.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cross.length; k += 2) for (let x = Math.ceil(cross[k] / 2.5) * 2.5; x < cross[k + 1]; x += 2.5) {
+      let near = null, far = CELL;
+      for (const dx of [-CELL, 0, CELL]) for (const dy of [-CELL, 0, CELL]) for (const p of streetsNear.get(key(x + dx, y + dy)) || []) {
+        const d = Math.hypot(p[0] - x, p[1] - y);
+        if (d < far) [near, far] = [p, d];
+      }
+      if (!near) continue;
+      const [, , u, v, name] = near, lean = Math.abs(ground(x + u * 0.05, y + v * 0.05) - ground(x - u * 0.05, y - v * 0.05)) / 0.1;
+      paved++;
+      if (lean > LEAN) leans++;
+      if (lean > STEEP) tipped.push({lean, name, at: [x, y]});
+    }
+  }
+}
+tipped.sort((a, b) => b.lean - a.lean);
+const tips = leans > paved * MOST || tipped.length > STEEPEST;
+console.log(`${tips ? "FAIL" : "ok  "} ${leans} of ${paved} points on sidewalks (${(leans / paved * 100).toFixed(2)}%) lean more than 1 ft in 12 from side to side, and ${tipped.length} more than 1 in 3`);
+if (process.argv.includes("--sidewalks")) for (const t of tipped.slice(0, 40)) console.log(`     ${t.lean.toFixed(2)} ft in 1, ${t.name}, ${spot(t.at)}`);
 // A thin low strip of roof that slopes along a taller wall right behind it: its edge would cross that wall at a slant.
 function strips({v, faces, sides}) {
   let n = 0;
@@ -157,4 +242,4 @@ for (const w of wrong.slice(0, 20)) console.log("FAIL " + w);
 console.log(wrong.length ? `FAIL ${wrong.length} places on or beside Route 2` : `ok   both bridges over Route 2 meet the ground within ${joint.toFixed(1)} ft, with ${room.toFixed(1)} ft of room below; Route 2 tilts at most ${bend.toFixed(2)} ft in 1 at ${flat} places; no step in the ground beside it`);
 for (const w of worse.slice(0, 20)) console.log("FAIL " + w);
 console.log(worse.length ? `FAIL ${worse.length} faults on roofs drawn on to their edge` : `ok   ${changed.length} roofs are drawn on to their edge, with no new tower, loose flap, lost or crossed window, or moved door, porch or shopfront`);
-process.exit(bad.size || worse.length || lost.length || wrong.length ? 1 : 0);
+process.exit(bad.size || worse.length || lost.length || wrong.length || tips ? 1 : 0);

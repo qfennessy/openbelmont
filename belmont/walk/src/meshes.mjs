@@ -41,6 +41,9 @@ export function boxOf(b, heights, ground) {
       sx += r[k];
       sy += r[k + 1];
       n++;
+      // The ground can dip between two corners, and no wall may end in the air over the dip.
+      const j = (k + 2) % r.length, dx = r[j] - r[k], dy = r[j + 1] - r[k + 1], parts = Math.ceil(Math.hypot(dx, dy) / 40);
+      for (let i = 1; i < parts; i++) lo = Math.min(lo, ground((r[k] + dx * i / parts) / 10, (r[k + 1] + dy * i / parts) / 10));
     }
   }
   const h = heights ? heights.get(b[0]) : undefined;

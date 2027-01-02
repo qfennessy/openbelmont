@@ -10,6 +10,7 @@ import {buildLanding} from "../landing/build.mjs";
 import {buildSnap} from "../snap/build.mjs";
 import {isDeepStrictEqual} from "node:util";
 import {pack, packed, unpack} from "./src/pack.mjs";
+import {listedStyles} from "./src/fronts.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, "../.."), dist = resolve(root, "dist"), walk = resolve(dist, "walk");
 const viewer = resolve(root, "viewer");
@@ -36,7 +37,7 @@ cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true,
 const manifest = JSON.parse(read("data/walk/manifest.json"));
 for (const [kind, path] of [["terrain", manifest.layers.find(l => l.key === "terrain").path],
   ...[...manifest.osm.layers, ...manifest.city.layers].map(l => ["features", l.path]),
-  ...readdirSync(resolve(root, "data/walk/tiles")).map(f => ["tiles", "data/walk/tiles/" + f])]) {
+  ...readdirSync(resolve(root, "data/walk/tiles")).map(f => ["tiles", "data/walk/tiles/" + f]), ["paths", "data/walk/front-paths.json"], ["drives", "data/walk/driveways.json"]]) {
   const out = JSON.stringify(pack(kind, JSON.parse(read(path))));
   if (!isDeepStrictEqual(unpack(kind, JSON.parse(out)), JSON.parse(read(path)))) throw Error("packing changed " + path);
   mkdirSync(dirname(resolve(walk, packed(path))), {recursive: true});
@@ -59,8 +60,7 @@ for (const f of readdirSync(resolve(root, "data/walk/tiles")))
     }
 writeFileSync(resolve(walk, "data/walk/outlines.json"), JSON.stringify({unit: "feet, each point as a step from the last; rows: the building of each ring", rows, rings}));
 // The style that the State's historic inventory gives a building, which steers how it is drawn (styles.mjs).
-writeFileSync(resolve(walk, "data/walk/listed.json"), JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(read("data/walk/card-facts.json")).buildings)
-  .map(([row, list]) => [row, {id: list[0].id, style: [...new Set(list.flatMap(r => r.style || []))]}]).filter(([, r]) => r.style.length))));
+writeFileSync(resolve(walk, "data/walk/listed.json"), JSON.stringify(listedStyles(JSON.parse(read("data/walk/card-facts.json")))));
 buildLanding(root, dist);
 await buildSnap({root, dist, esbuild});
 console.log("dist/walk/app.js " + result.outputFiles[0].text.length + " bytes");
