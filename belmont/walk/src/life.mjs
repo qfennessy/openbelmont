@@ -241,7 +241,8 @@ export function createLife(ctx) {
     const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
-    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear});
+    const paved = drivewayIndex([...(layers["city:driveways"] || []), ...(layers["state:driveways"] || []), ...(layers["drawn:front-paths"] || [])]); // where no pole stands
+    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives: paved, walks, clear});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signal centres near each node, so a car can find the intersection it is approaching.
     const signalOf = new Map();
@@ -354,7 +355,7 @@ export function createLife(ctx) {
       ...placed.map(o => [o.x, o.y, 10]),
       ...signals.flatMap(sg => sg.approaches.map(a => [a.post[0], a.post[1], 9]))];
     return {
-      g, signals, signalOf, stops, walks, drives, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
+      g, signals, signalOf, stops, walks, drives: paved, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
       parked, parkedCells: cells, busLines, railLines,

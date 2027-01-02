@@ -100,6 +100,8 @@ venv/bin/python build/old_map_1931.py raw data # the Town's plans of 1931: 2 min
 venv/bin/python build/owners_1931.py raw data # the owners of 1931 for the cards, on a Mac with tesseract: 6 minutes the first time, with a download
 venv/bin/python build/air_photo.py raw data    # the State's air photo for the town map: 2 minutes, with a download
 venv/bin/python build/map_layers.py raw data   # the layers of the town map, from what the steps above wrote: half a minute
+venv/bin/python build/driveways.py raw data   # the driveways read from the State's aerial pictures, and where each meets the curb. Run after town_streets.py
+node build/front_paths.mjs                    # a path from each front door to the sidewalk, drawn by rule: 2 seconds. Run after everything that changes the ground, the sidewalks or the houses
 venv/bin/python build/views.py                # where each place's visitor stands
 ```
 

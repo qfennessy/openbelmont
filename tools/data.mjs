@@ -5,7 +5,7 @@
 import {existsSync, readFileSync, readdirSync} from "node:fs";
 import {join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {terrain} from "../belmont/walk/src/geo.mjs";
+import {inRings, terrain, treeRecords} from "../belmont/walk/src/geo.mjs";
 
 const root = resolve(process.argv[2] || fileURLToPath(new URL("..", import.meta.url)));
 const read = f => readFileSync(join(root, f), "utf8");
@@ -79,6 +79,53 @@ if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json")
   }
   if (tilted.length > 100) fail("data/layers/terrain.json", `streets tilt to one side at ${tilted.length} places, such as ${tilted[0]}`);
   else console.log(`     streets tilt over 1 in 5 at ${tilted.length} places`);
+}
+
+// ---------- front paths and driveways ----------
+// None may run through a building or a tree on the Town's list. A driveway stays on one lot. Looked at every 2 ft.
+{
+  const cells = new Map(), key = (x, y) => Math.floor(x / 1000) * 1e5 + Math.floor(y / 1000), lots = new Map();
+  const put = (m, rings, id) => {
+    const r = rings[0], xs = r.filter((_, i) => i % 2 === 0), ys = r.filter((_, i) => i % 2);
+    for (let x = Math.floor(Math.min(...xs) / 1000) * 1000; x <= Math.max(...xs); x += 1000) for (let y = Math.floor(Math.min(...ys) / 1000) * 1000; y <= Math.max(...ys); y += 1000) {
+      const k = key(x, y);
+      m.has(k) ? m.get(k).push({rings, id}) : m.set(k, [{rings, id}]);
+    }
+  };
+  const at = (m, x, y) => (m.get(key(x, y)) || []).find(p => inRings(x, y, p.rings))?.id;
+  for (const [f, d] of docs) if (f.startsWith("walk/tiles/")) for (const t of Object.values(d)) {
+    for (const b of t.b) for (const g of b[5]) put(cells, g, b[0]);
+    for (const p of t.p) for (const g of p[3]) put(lots, g, p[0]);
+  }
+  const trees = new Map();
+  for (const t of treeRecords(docs.get("city/trees.json"))) {
+    const k = key(t.x * 10, t.y * 10);
+    trees.has(k) ? trees.get(k).push(t) : trees.set(k, [t]);
+  }
+  const trunk = (x, y) => [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]].some(([a, b]) => (trees.get(key(x + a, y + b)) || []).some(t => Math.hypot(t.x * 10 - x, t.y * 10 - y) < 8));
+  let n = 0;
+  const look = (where, row, points, own) => {
+    const on = new Set();
+    for (const [x, y] of points) {
+      const b = at(cells, x, y), lot = own && at(lots, x, y);
+      if (b !== undefined) return fail(where, `the one of building ${row} runs through building ${b}`);
+      if (trunk(x, y)) return fail(where, `the one of building ${row} runs through a tree`);
+      if (lot) on.add(lot);
+    }
+    if (on.size > 1) fail(where, `the one of building ${row} lies on ${on.size} lots`);
+    n++;
+  };
+  for (const [row, ax, ay, bx, by, w] of docs.get("walk/front-paths.json").rows) {
+    const d = Math.hypot(bx - ax, by - ay), u = (bx - ax) / d, v = (by - ay) / d, points = [];
+    for (let s = 20; s < d; s += 20) for (const o of [-w / 2, 0, w / 2]) points.push([ax + u * s - v * o, ay + v * s + u * o]);
+    look("data/walk/front-paths.json", row, points);
+  }
+  for (const [row, ring] of docs.get("walk/driveways.json").rows) {
+    const xs = ring.filter((_, i) => i % 2 === 0), ys = ring.filter((_, i) => i % 2), points = [];
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += 20) for (let y = Math.min(...ys); y < Math.max(...ys); y += 20) if ([[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].every(([a, b]) => inRings(x + a, y + b, [ring]))) points.push([x, y]);
+    look("data/walk/driveways.json", row, points, true);
+  }
+  console.log(`     ${n} front paths and driveways run through no building and no tree`);
 }
 
 for (const p of problems.slice(0, 40)) console.log("FAIL " + p);
