@@ -405,6 +405,7 @@ export function createGround(ctx) {
     yield* lay(s.footpaths, walk, 0.365, white, s.pathKinds);
     // Paved walkways outside the street sidewalks (City outlines, a record).
     yield* lay(s.walkways, walk, 0.38, white, null, KIND.concrete);
+    yield* lay(s.frontPaths || [], walk, 0.38, white, null, KIND.concrete);
     yield* lay(s.walks, walk, 0.39, white, s.walkKinds);
     // The walk carried across driveway aprons, and detectable warning panels at mapped crossings.
     yield* lay(s.aprons || [], walk, 0.39, white, null, KIND.concrete);
@@ -527,7 +528,7 @@ export function createGround(ctx) {
     const label = {
       "Lawns and parks": "lawn texture on mapped parks and open space; yards on private parcels and unmapped ground drawn as lawn",
       "Roads and driveways": "asphalt texture; " + s.illustration.roads + "; asphalt under City paint; City driveway and parking lot outlines",
-      "Sidewalks and paths": "paving texture" + (s.illustration.walks ? "; " + s.illustration.walks : "") + "; " + s.illustration.footpaths +
+      "Sidewalks and paths": "paving texture" + (s.illustration.walks ? "; " + s.illustration.walks : "") + "; the paths to front doors; " + s.illustration.footpaths +
         (s.illustration.finish ? "; " + s.illustration.finish : ""),
       "Curbs, paint and water": (s.illustration.curbs ? s.illustration.curbs + " and curb height; " : "") + s.illustration.markings +
         (s.illustration.centreLines ? "; center line color " + s.illustration.centreLines : "") +

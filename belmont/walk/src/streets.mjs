@@ -20,6 +20,7 @@
 //   paths     The street graph: [name, line, major, fromNode, toNode], split where streets share a
 //             vertex, so viewer/navigation.mjs can follow streets and turn at junctions.
 //   trees     City trees [x, y, diameter at breast height in inches or 0] (record).
+//   frontPaths  From the front steps of a house to the sidewalk (drawn by rule, build/front_paths.mjs).
 //   islands   The islands down the middle of a street, read from the State's aerial pictures (record).
 //   parking, lights: not mapped in Medford, always empty.
 //
@@ -1097,6 +1098,7 @@ export function streetSection(layers, trees = []) {
     gravel: areas(["city:driveways"], f => !!(f.p && f.p.Type === "UNPAVED")),
     parking: areas(["city:parking"]),
     walkways: areas(["city:walkways"]),
+    frontPaths: get("drawn:front-paths").map(f => [f.g]), // from a front door to the sidewalk, drawn by rule
     footpaths,
     pathKinds,
     plazas: areas(["osm:parks"], f => paved(f) && !court(f)),

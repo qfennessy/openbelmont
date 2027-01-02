@@ -48,6 +48,7 @@ export const ITEMS = [
   ["drawn", "A thin strip at the edge of some roofs, where the survey and the mapped outline are a few feet apart. The slope behind it is drawn on to the edge. That added slope is illustration, and Geometry shows the roof as it was measured", "the edge of some roofs"],
   ["drawn", "The shape of every tree, and every bush", "the shape of trees"],
   ["drawn", "Curb height, lane paint, crosswalk bars and the grass beside a street", "curbs and lane paint"],
+  ["drawn", "{PATHS} paths from a front door to the sidewalk. We drew one where nothing was in the way", "front paths"],
   ["drawn", "People, cars, buses, street lamps and signals", "people, cars"],
   ["drawn", "Commuter trains, how fast they run between stations, and the lights and arms at Brighton Street", "trains"],
   ["drawn", "Station edges, treads, railings and benches, and the walls of the old Belmont Center station", "station details"],
@@ -114,6 +115,7 @@ export function cardParts(rec, illustrated) {
       if (s.special === "oldStation") drawn.push("stone and timber", "arches", "columns", "windows", "doors");
       if (s.windows) drawn.push("windows");
       if (s.doors) drawn.push("doors");
+      if (rec.frontPath) drawn.push("front path");
       if (s.shops) drawn.push("shopfronts");
       drawn.push("paint");
     }

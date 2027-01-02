@@ -58,7 +58,7 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], decks: null, cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, tiles: new Map(),
+    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(),
   };
 
   data.load = async () => {
@@ -112,6 +112,12 @@ export function createData(ctx) {
     // The two tracks and the train times (build/trains.py).
     tasks.push(getJSON("data/walk/trains.json").then(d => (data.trains = d)));
     tasks.push(getJSON("data/walk/stations.json").then(d => (data.stationParts = d.stations))); // build/stations.py
+    // The paths to front doors, drawn by rule (build/front_paths.mjs).
+    tasks.push(getJSON("data/walk/front-paths.json").then(d => (raw["drawn:front-paths"] = d.rows.map(([row, ax, ay, bx, by, w]) => {
+      data.frontPaths.add(row);
+      const n = Math.hypot(bx - ax, by - ay), x = (by - ay) / n * w / 2, y = (ax - bx) / n * w / 2;
+      return {g: [ax + x, ay + y, bx + x, by + y, bx - x, by - y, ax - x, ay - y]};
+    }))));
     // The islands down the middle of a street (build/islands.py).
     tasks.push(getJSON("data/walk/islands.json").then(d => bucket((raw["state:islands"] = d.features), items, "state:islands")));
     if (city && m.city) {

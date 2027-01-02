@@ -1,0 +1,91 @@
+// Front paths: from the foot of the front steps of a house straight out to the sidewalk, or to the pavement where there is none.
+//   node build/front_paths.mjs        after everything else in build/; writes data/walk/front-paths.json
+// No map or picture was read for these. Each is drawn by rule from the front door, which is itself drawn, so "What is real?" and the
+// card call them drawn, and Geometry leaves them out.
+// A house gets no path where one would run into a building, a tree the Town
+// has on its list, a parking lot, another lot or water, up a bank steeper than STEEP, or for more than FAR feet.
+import {readFileSync, readdirSync, writeFileSync} from "node:fs";
+import {inRings, terrain, treeRecords} from "../belmont/walk/src/geo.mjs";
+import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
+import {roofTable} from "../belmont/walk/src/roofs.mjs";
+import {streetSection} from "../belmont/walk/src/streets.mjs";
+import {centerFront, frontsTable, frontWall, plan, shopWallsOf, streetIndex} from "../belmont/walk/src/fronts.mjs";
+import {setSteps} from "../belmont/walk/src/steps.mjs";
+
+const FAR = 70, STEEP = 0.45, CLEAR = 1.5, TRUNK = 1.2; // feet, ft in 1, and feet to keep off a wall and a trunk
+const read = path => JSON.parse(readFileSync(new URL("../data/" + path, import.meta.url)));
+const manifest = read("walk/manifest.json"), ground = terrain(read("layers/terrain.json")).surface, raw = {};
+for (const s of ["osm", "city"]) for (const r of manifest[s].layers) if (r.key !== "boundary") raw[s + ":" + r.key] = JSON.parse(readFileSync(new URL("../" + r.path, import.meta.url))).features;
+const heights = new Map(read("walk/heights.json").rows.map(([row, ft]) => [row, {ft}])), levels = new Map(read("walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
+const roofs = new Map(readdirSync(new URL("../data/walk/roofs", import.meta.url)).flatMap(f => [...roofTable(read("walk/roofs/" + f))]));
+const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(read("walk/fronts.json"), read("walk/card-facts.json"));
+const tiles = readdirSync(new URL("../data/walk/tiles", import.meta.url)).flatMap(f => Object.values(read("walk/tiles/" + f)));
+
+/** Polygons (rings in tenths of a foot) by the 100 ft squares they touch. at(x, y): the first that holds the point, in feet. */
+function finder(polygons) {
+  const cells = new Map(), KEY = (c, r) => c * 1e5 + r;
+  for (const p of polygons) {
+    let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+    for (let k = 0; k < p.rings[0].length; k += 2) [w, e, s, n] = [Math.min(w, p.rings[0][k]), Math.max(e, p.rings[0][k]), Math.min(s, p.rings[0][k + 1]), Math.max(n, p.rings[0][k + 1])];
+    for (let c = Math.floor(w / 1000); c <= Math.floor(e / 1000); c++) for (let r = Math.floor(s / 1000); r <= Math.floor(n / 1000); r++) {
+      const k = KEY(c, r);
+      cells.has(k) ? cells.get(k).push(p) : cells.set(k, [p]);
+    }
+  }
+  return (x, y) => (cells.get(KEY(Math.floor(x / 100), Math.floor(y / 100))) || []).find(p => inRings(x * 10, y * 10, p.rings));
+}
+const rings = f => typeof f.g[0] === "number" ? [f.g] : f.g;
+const layer = (name, keep = () => true) => (raw[name] || []).filter(keep).map(f => ({rings: rings(f)}));
+const sidewalk = finder(layer("city:sidewalks")), street = finder(layer("city:pavement", f => f.p?.part === "road")), lots = finder(tiles.flatMap(t => t.p.flatMap(p => p[3].map(g => ({rings: g, id: p[0]})))));
+const house = finder(tiles.flatMap(t => t.b.flatMap(b => b[5].map(g => ({rings: g, row: b[0]})))));
+const other = finder(["city:parking", "osm:water", "city:ponds", "osm:parking"].flatMap(n => layer(n, f => typeof f.g[0] === "number" ? f.g.length > 6 : typeof f.g[0]?.[0] === "number")));
+const trunks = new Map();
+for (const t of treeRecords(read("city/trees.json"))) {
+  const k = Math.floor(t.x / 20) * 1e5 + Math.floor(t.y / 20);
+  trunks.has(k) ? trunks.get(k).push(t) : trunks.set(k, [t]);
+}
+const trunk = (x, y, r) => {
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of trunks.get((Math.floor(x / 20) + i) * 1e5 + Math.floor(y / 20) + j) || []) if (Math.hypot(t.x - x, t.y - y) < r) return true;
+  return false;
+};
+
+const why = {}, out = [], seen = new Set(), no = k => (why[k] = (why[k] || 0) + 1, null);
+function path(row, f) {
+  const [x, y] = f.at, [nx, ny] = f.way, wide = f.turn ? 3 : 3.8, half = wide / 2, lot = lots(x, y)?.id;
+  let last = ground(x, y);
+  for (let s = 0; s <= FAR; s += 0.5) {
+    const at = (o, side = 0) => [x + nx * o - ny * side, y + ny * o + nx * side], [px, py] = at(s);
+    const walk = sidewalk(px, py), road = !walk && street(px, py);
+    if (walk || road) {
+      if (s < 2) return no("steps reach the sidewalk");
+      const ends = [...at(-0.2), ...at(s + (walk ? 0.6 : 0.1))];
+      return {row, to: walk ? "sidewalk" : "street", ft: s, line: [...ends, wide].map(v => Math.round(v * 10))};
+    }
+    for (const side of [-half - CLEAR, 0, half + CLEAR]) if (s > 0.5 && house(...at(s, side))) return no("a building in the way");
+    if (trunk(px, py, half + TRUNK)) return no("a tree on the Town's list");
+    if (other(px, py)) return no("a parking lot or water");
+    const here = lots(px, py)?.id;
+    if (lot && here && here !== lot) return no("another lot");
+    const z = ground(...at(s + 2));
+    if (Math.abs(z - ground(px, py)) / 2 > STEEP) return no("a steep bank");
+  }
+  return no("too far from a street");
+}
+for (const t of tiles) for (const b of t.b) for (const part of roofParts(b, levels)) {
+  const p = plan(part, boxOf(part, heights, ground), fronts.get(part[0]), ground, index, roofs.get(part[0]));
+  if (!p || p.shed || p.library !== undefined || p.townHall) continue;
+  p.front = frontWall(p, index);
+  centerFront(p);
+  p.shopWalls = shopWallsOf(p, index);
+  const flights = setSteps(p, ground, (x, y) => !!(sidewalk(x, y) || street(x, y)));
+  for (const f of flights.filter(f => f.front)) {
+    const made = path(b[0], f);
+    if (made) out.push(made), seen.add(b[0]);
+  }
+}
+out.sort((a, b) => a.row - b.row);
+writeFileSync(new URL("../data/walk/front-paths.json", import.meta.url), JSON.stringify({
+  note: "Drawn by rule from the front steps of each house to the sidewalk. Not a record (build/front_paths.mjs)",
+  fields: ["building row, then the east and north of the steps, then of the other end, and the width, in tenths of a foot"], rows: out.map(o => [o.row, ...o.line])}) + "\n");
+console.log(`${out.length} front paths at ${seen.size} buildings; ${out.filter(o => o.to === "street").length} of them to a street with no sidewalk; the middle one is ${out.map(o => o.ft).sort((a, b) => a - b)[out.length >> 1]} ft long`);
+console.log("no path:", why);

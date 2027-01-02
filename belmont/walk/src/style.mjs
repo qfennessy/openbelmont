@@ -136,7 +136,7 @@ const ILLUSTRATED = {
     "tree branches, leaves and the stem below the crown (the laser survey gives only the place, height and width)",
     "the shape of each tree (the Town's list gives the kind of a public tree; no other tree has one)", "far tree crowns",
     "a listed tree set back up to 10 ft, to stand clear of the drawn street",
-    "tree pits", "mulch rings and contact shade at tree feet", "stakes beside young trees", "shrubs along park edges and house fronts",
+    "tree pits", "mulch rings and contact shade at tree feet", "the path from the front steps of a house to the sidewalk", "stakes beside young trees", "shrubs along park edges and house fronts",
     // --- end green.mjs ---
     // --- street life (src/life-streets.mjs LIFE_ILLUSTRATIONS; added by the street life builder) ---
     "signal mast arms, heads and phases at mapped OpenStreetMap signals", "street lamps, utility poles and wires, and their light at dusk (not mapped)",
