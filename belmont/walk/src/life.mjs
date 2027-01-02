@@ -502,6 +502,7 @@ export function createLife(ctx) {
       signalSets.set(c.tileKey, sets);
     }
   }
+  const span = m => ((m.userData.span = true), m); // solid to what flies (tools/flights.mjs)
   function tileGroup(t) {
     const group = new THREE.Group();
     group.name = "street furniture " + t.key;
@@ -530,10 +531,10 @@ export function createLife(ctx) {
     hider.register("tile " + t.key, fittings);
     const track = trackMeshes(THREE, trackRuns(t.i, t.j), railGround, phone, (x, y) => (bridgeAt(data.bridges, x, y) ? Infinity : ground(x, y)));
     if (track) group.add(track);
-    for (const b of data.bridges) if (tileKey(...tileOf((b.opening[0] + b.opening[1]) / 2, (b.sides[0] + b.sides[1]) / 2)) === t.key) group.add(bridgeMesh(THREE, b, ground));
+    for (const b of data.bridges) if (tileKey(...tileOf((b.opening[0] + b.opening[1]) / 2, (b.sides[0] + b.sides[1]) / 2)) === t.key) group.add(span(bridgeMesh(THREE, b, ground)));
     for (const c of data.cuts) {
-      for (const m of cutMeshes(THREE, c, data.section, t.i, t.j, ground)) group.add(m);
-      for (const d of c.over) if (tileKey(...tileOf(...d.sides[0][0])) === t.key) group.add(deckMesh(THREE, d, ground));
+      for (const m of cutMeshes(THREE, c, data.section, t.i, t.j, ground)) group.add(span(m));
+      for (const d of c.over) if (tileKey(...tileOf(...d.sides[0][0])) === t.key) group.add(span(deckMesh(THREE, d, ground)));
     }
     for (const c of data.levelCrossings) if (tileKey(...tileOf(...c.at)) === t.key) group.add(levelCrossing(THREE, c, crossingLine(c), ground, trackOffsets(c)));
     return group.children.length ? group : null;

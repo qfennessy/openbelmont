@@ -35,6 +35,7 @@ import {createMapLayers} from "./maplayers.mjs";
 import {createAccess} from "../../../screen/access.mjs";
 import {WORDS} from "./menu.mjs";
 import {createWalks} from "./walks.mjs";
+import {createFlight} from "./flight.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -269,6 +270,7 @@ async function start() {
   if (!m.city) ctx.state.city = false;
   // Order matters only for frame(): movement first, the light last before render.
   modules.movement = createMovement(ctx);
+  modules.flight = createFlight(ctx);
   // --- light builder: pace runs before the builders that ask it for a slice ---
   modules.pace = createPace(ctx);
   // --- end light builder ---

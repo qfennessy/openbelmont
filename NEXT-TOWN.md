@@ -1,6 +1,6 @@
 # Building the next town
 
-Created: 2026-12-29. Last edited: 2027-01-01.
+Created: 2026-12-29. Last edited: 2027-01-02.
 
 Notes from making Open Belmont out of Open Charlottesville, to make the next one easier. Add to them when something costs time.
 
@@ -110,6 +110,8 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Read old typed lists with two programs, and keep only what both say.** The Mac's own reader and tesseract agreed on most of Belmont's 5,600 lines of 1931. Give them whole table rows, because single columns of numbers get read upside down. Then test the result on the ground: a house number must stand on the plan its list belongs to.
 - **Light on the ground must lean with the ground.** The pool of light under a street lamp was a level disc. In flat Medford nobody saw it. On Belmont's hills its edge stood out of the street as a bright line.
 - **The browser check passed on a hidden card.** A check should ask whether the thing can be seen, not only whether its words are there.
+- What flies must know every bridge, bank and cutting that is drawn, or it goes through them. Only `belmont/walk/src/spans.mjs` is the town's own. The random flights in `tools/flights.mjs` find what it forgets: mark each drawn bridge with `userData.span`.
+- Water comes in three kinds: ponds, pools and brooks. A brook is a line on the map, so give it a width, or people stand on it.
 
 ## An order that works
 

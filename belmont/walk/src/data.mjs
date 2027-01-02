@@ -59,8 +59,10 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], decks: null, cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(), driveways: new Set(),
+    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(), driveways: new Set(), whole: false,
   };
+  let tell = null;
+  data.wholeReady = new Promise(r => (tell = r)); // what flies waits for the streets and the water (flight.mjs)
 
   data.load = async () => {
     data.manifest = await getJSON("data/walk/manifest.json");
@@ -152,6 +154,8 @@ export function createData(ctx) {
     data.treesMoved = standClear(raw, trees); // after bucket(), so Geometry mode marks the recorded places
     data.streets = streetSection({...raw, ...drawn}, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
+    data.whole = true;
+    tell();
     return data;
   };
 

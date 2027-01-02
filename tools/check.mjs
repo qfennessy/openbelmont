@@ -11,11 +11,15 @@
 // and `screens-sideways` the last part. The place `keyboard` uses the walk without a mouse. The place `walk` presses
 // Walk at every place in the list and at every stop of the guided walks.
 // The place `bridges` walks over and under both bridges over Route 2, in both directions.
+// The place `drone` flies over Belmont Center, under the railway bridge on Concord Avenue and over Route 2, and makes random flights
+// that may go through nothing. The place `jetpack` also lands on roofs, Town Hall's among them, and finds no footing on Clay Pit Pond.
+// `drone-390x844` and `jetpack-390x844` do that at the size of a phone, whatever --size says.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
 // about 20 seconds a place. GPU=metal uses the graphics card of a Mac, which is far quicker.
 import {mkdir, readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {chromium} from "playwright-core";
+import {flights} from "./flights.mjs";
 import {serve} from "./serve.mjs";
 import {writeAt} from "../belmont/walk/src/geo.mjs";
 
@@ -31,15 +35,29 @@ const browser = await chromium.launch({...(process.env.CHROME ? {executablePath:
   args: [...(process.env.GPU ? ["--use-angle=" + process.env.GPU] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "--ignore-gpu-blocklist"]});
 await mkdir(options.out, {recursive: true});
 let failed = 0;
-async function open(touch = width < 600) {
-  const page = await browser.newPage({viewport: {width, height}, hasTouch: touch}), problems = [];
+// What the walk is busy with, for a wait that ran out: a slow machine gives few long frames, and something that never ends gives many short ones.
+const busy = page => Promise.race([page.evaluate(() => {
+  const W = window.belmontWalk, m = W?.modules, last = W?.frameTimes?.slice(-10) || [];
+  if (!W?.ready) return "the walk is not ready";
+  const waits = {"the cover": !document.querySelector("#cover").hidden, "the whole walk": !W.ctx.data.whole, tiles: W.loading > 0, ground: !m.ground.settled(), trees: !m.green.settled(), "the distance": !m.distance.settled(), "the buildings": !W.stats().settled};
+  return `${W.frameTimes.length} frames so far, the last of ${Math.round(last.reduce((a, b) => a + b, 0) / (last.length || 1))} ms; still to come: ${Object.keys(waits).filter(k => waits[k]).join(", ") || "nothing"}`;
+}).catch(e => e.message.split("\n")[0]), new Promise(done => setTimeout(done, 20000, "the page does not answer"))]);
+async function open(touch = width < 600, size = {width, height}) {
+  const page = await browser.newPage({viewport: size, hasTouch: touch}), problems = [];
   page.setDefaultTimeout(30000 * SLOW);
+  // Each problem is printed as it comes, so a job that GitHub stops at its limit still says what was wrong.
+  const from = Date.now(), add = problems.push.bind(problems), wait = page.waitForFunction.bind(page);
+  problems.push = (...all) => (all.forEach(p => console.log(`  after ${Math.round((Date.now() - from) / 1000)} s: ${p}`)), add(...all));
+  page.waitForFunction = (...all) => wait(...all).catch(async e => {
+    if (/Timeout/.test(e.message)) e.message = e.message.split("\n")[0] + ` (${await busy(page)})`;
+    throw e;
+  });
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
   return {page, problems};
 }
-// For the checks of buttons, panels and cards. A machine without a graphics card needs seconds to draw the city once, and each press waits for a few
+// For the checks of buttons, panels and cards. A machine without a graphics card needs seconds to draw the town once, and each press waits for a few
 // frames. So once the first view is there, the city itself is drawn only for a picture. All the rest of the walk runs as it always does.
 const sparing = page => page.addInitScript(() => {
   let draw = true, asked = 0;
@@ -49,10 +67,13 @@ const sparing = page => page.addInitScript(() => {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  const gl = WebGL2RenderingContext.prototype;
+  const gl = WebGL2RenderingContext.prototype, {viewport} = gl;
+  // The picture from which the drone reads the heights of the roofs (air.mjs) is always drawn. It is 512 wide and high, or 1024 for the jet pack.
+  let roofs = false;
+  gl.viewport = function (x, y, w, h) { roofs = w === h && (w === 512 || w === 1024); viewport.call(this, x, y, w, h); };
   for (const name of ["clear", "drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
     const was = gl[name];
-    gl[name] = function (...all) { if (draw) was.apply(this, all); };
+    gl[name] = function (...all) { if (draw || roofs) was.apply(this, all); };
   }
 });
 // A line of the Menu, by its id or the panel it opens.
@@ -1332,6 +1353,394 @@ async function bridgeChecks() {
   await report("the bridges over Route 2", page, problems);
 }
 
+// ---------- the drone ----------
+
+/** What the drone and the jet pack have in common (cockpit.mjs): the card with its buttons, the keys while a panel is open, and random flights. */
+function cockpitChecks(page, problems, size, kind, id) {
+  const touch = size.width < 600;
+  const wait = (what, test, arg) => page.waitForFunction(test, arg, {timeout: 60000 * SLOW, polling: 200}).catch(async () => problems.push(what + ": " + await page.evaluate(kind => JSON.stringify(belmontWalk.modules.flight[kind]()?.state() || null), kind)));
+  // Whatever words the buttons show, none leaves the card or the screen, is cut, or lies under a pad or anything else, at four sizes.
+  const bare = () => page.evaluate(([parts, id]) => {
+    const all = [...document.querySelectorAll(parts + `,#${id} :is(button,p,output),#${id}Pads :is(div,button),#notice`)].filter(e => e.checkVisibility() && e.offsetWidth), R = e => e.getBoundingClientRect(), name = e => e.id || e.dataset.stick || e.dataset.lift || e.className || e.tagName, bad = [], card = R(document.querySelector("#" + id));
+    all.forEach((e, k) => {
+      const a = R(e), inside = e.closest("#" + id);
+      if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1 || (inside && (a.right > card.right || a.bottom > card.bottom))) bad.push(name(e) + " leaves the card or the screen");
+      if (inside && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) bad.push(name(e) + " is cut");
+      if (e.matches(`#${id} button,#${id}Pads :is(div,button)`) && Math.min(a.width, a.height) < 43.5) bad.push(name(e) + " is too small");
+      for (const f of all.slice(k + 1)) if (!e.contains(f) && !f.contains(e)) {
+        const b = R(f);
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${name(e)} and ${name(f)} lie on each other`);
+      }
+    });
+    return bad;
+  }, [PARTS, id]);
+  // The pads stand over the credits by their real height, which the page measures before it paints. On a slow machine this script can look sooner than that.
+  const settle = async w => {
+    await wait("the pads do not stand over the credits at a width of " + w, w => innerWidth === w && parseFloat(document.documentElement.style.getPropertyValue("--foot")) === document.querySelector(".foot").offsetHeight, w);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  };
+  const fits = async words => {
+    const sizes = touch ? [[390, 844], [844, 390], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
+    for (const [w, h] of sizes) {
+      await page.setViewportSize({width: w, height: h});
+      await settle(w);
+      for (const [land, eye] of words) {
+        await page.waitForTimeout(100);
+        await page.evaluate(([id, land, eye]) => {
+          for (const [name, text] of [["Land", land], ["Eye", eye], ["High", "400"], ["Fast", "42"]]) document.getElementById(id + name).textContent = text;
+        }, [id, land, eye]);
+        const bad = await bare();
+        if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} (${land}): ${bad.join(", ")}`);
+      }
+      // With larger letters, as on some phones, the credits take more lines. All of it moves up, and the link in the credits still works.
+      // What a notice says for a few seconds may lie on the card then.
+      await page.evaluate(() => { document.querySelector(".foot").style.fontSize = "18px"; document.querySelector("#notice").hidden = true; });
+      await settle(w);
+      const bad = await bare();
+      if (!await page.evaluate(() => { const a = document.querySelector(".foot a").getBoundingClientRect(); return document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2)?.closest(".foot a"); })) bad.push("the link in the credits is covered");
+      if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} with large credits: ${bad.join(", ")}`);
+      await page.evaluate(() => { document.querySelector(".foot").style.fontSize = ""; });
+    }
+    await page.setViewportSize(size);
+  };
+  const panels = async () => {
+    // With the Menu or the search open the keys are theirs, and the flyer waits in the air.
+    for (const button of ["#menuButton", "#whereButton"]) {
+      await page.locator(button).click();
+      const was = await page.evaluate(kind => belmontWalk.modules.flight[kind]().state(), kind);
+      for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"]) await page.keyboard.down(key);
+      await page.waitForTimeout(1200);
+      for (const key of ["ArrowUp", "ArrowDown", "ArrowRight"]) await page.keyboard.up(key);
+      const far = await page.evaluate(([kind, s]) => { const d = belmontWalk.modules.flight[kind]().state(); return Math.hypot(d.x - s.x, d.y - s.y, d.z - s.z) + Math.abs((d.yaw ?? d.heading) - (s.yaw ?? s.heading)); }, [kind, was]);
+      if (far > 0.5) problems.push(`the keys move the ${kind} while ${button} is open: ${far}`);
+      await page.keyboard.press("Escape");
+    }
+  };
+  const tried = async (what, x, y, seed) => {
+    await page.evaluate(([kind, x, y]) => belmontWalk.modules.flight[kind]().put({x, y, z: belmontWalk.ctx.data.terrain.surface(x, y) + 200}), [kind, x, y]);
+    await page.waitForTimeout(500);
+    await wait("the city below does not load at " + what, kind => { const d = belmontWalk.modules.flight[kind](), s = d.state(); return belmontWalk.stats().settled && d.air.covers(s.x, s.y) && d.air.fresh(); }, kind);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(flights, {n: 70, seed, kind});
+    if (r.steps < 15000 || r.bumps < 50 || r.triangles < (options.mode === "geometry" ? 100 : 500)) problems.push(`the random flights at ${what} show nothing: ${JSON.stringify(r)}`);
+    problems.push(...r.faults.slice(0, 3).map(f => `${what}: ${f}`));
+  };
+  // Along a way, a second of flight for each frame, which is faster than anybody flies. The city below must be there all the way.
+  const route = async (what, points) => {
+    const way = await page.evaluate(async ([kind, points]) => {
+      const W = belmontWalk, d = W.modules.flight[kind](), ground = W.ctx.data.terrain.surface, known = new Set(W.manifest.tiles.map(t => t.tile.join("_"))), out = {frames: 0, bare: 0, reached: 0};
+      d.put({x: points[0][0], y: points[0][1], z: ground(...points[0]) + 200});
+      for (const [x, y] of points.slice(1)) for (let n = 0; n < 400; n++) {
+        await new Promise(requestAnimationFrame);
+        let s = d.state();
+        if (Math.hypot(x - s.x, y - s.y) < 60) { out.reached++; break; }
+        out.frames++;
+        const key = Math.floor(s.x / 1000) + "_" + Math.floor(s.y / 1000);
+        if (known.has(key) && !W.tiles.has(key)) out.bare++;
+        for (let k = 0; k < 30 && d.air.covers(s.x, s.y); k++) {
+          const to = Math.atan2(x - s.x, y - s.y), up = s.z - ground(s.x, s.y) < 180 ? 1 : 0;
+          s = kind === "drone" ? d.fly({...s, yaw: to}, {ahead: 1, climb: up}, 1 / 30) : d.fly({...s, heading: to}, {ahead: 1, lift: up, fast: true}, 1 / 30);
+        }
+        const {view, home, down, ...craft} = s;
+        d.put(craft);
+      }
+      return out;
+    }, [kind, points]);
+    if (way.reached < points.length - 1 || way.bare) problems.push(`the flight from ${what}: ${JSON.stringify(way)}`);
+  };
+  // From the air every window has its blind down, upstairs too: in Leonard Street the glass of a shop and of the floor above it is pale.
+  // With the blinds up, in the same picture, it is dark.
+  const blinds = async () => {
+    await page.evaluate(kind => {
+      const d = belmontWalk.modules.flight[kind](), a = Math.PI / 2;
+      d.put({x: 840, y: 1010, z: belmontWalk.ctx.data.terrain.surface(840, 1010) + 19, vx: 0, vy: 0, vz: 0, ...(kind === "drone" ? {yaw: a} : {heading: a})});
+      d.eye(true);
+    }, kind);
+    await page.waitForTimeout(500);
+    await wait("the street by the windows does not load", () => belmontWalk.stats().settled);
+    await page.waitForTimeout(700 * SLOW);
+    const [down, up] = await page.evaluate(async () => {
+      const {light} = belmontWalk.modules, src = belmontWalk.ctx.renderer.domElement, c = document.createElement("canvas"), pen = c.getContext("2d", {willReadFrequently: true});
+      [c.width, c.height] = [300, 200];
+      window.drawCity?.();
+      await new Promise(requestAnimationFrame);
+      const pale = () => {
+        light.render();
+        pen.drawImage(src, src.width * 0.2, src.height * 0.05, src.width * 0.6, src.height * 0.65, 0, 0, 300, 200);
+        const p = pen.getImageData(0, 0, 300, 200).data;
+        let n = 0;
+        for (let k = 0; k < p.length; k += 4) if (Math.min(p[k], p[k + 1], p[k + 2]) > 90) n++;
+        return n / 60000;
+      };
+      const first = pale();
+      light.blinds(false);
+      const then = pale();
+      light.blinds(true);
+      return [first, then];
+    });
+    console.log(`  ${(down * 100).toFixed(1)} % of the picture of the windows is pale with the blinds down, ${(up * 100).toFixed(1)} % with them up`);
+    if (down < up + 0.04) problems.push(`the blinds are not down from the air: ${down.toFixed(3)} of the picture is pale, and ${up.toFixed(3)} without blinds`);
+    await page.evaluate(kind => belmontWalk.modules.flight[kind]().eye(false), kind);
+  };
+  return {wait, fits, panels, tried, route, blinds};
+}
+
+async function droneChecks(page, problems, size) {
+  const asked = [], touch = size.width < 600, cockpit = cockpitChecks(page, problems, size, "drone", "flight"), {wait} = cockpit;
+  page.on("request", r => asked.push(new URL(r.url()).pathname));
+  await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#belmont-center`);
+  await settled(page);
+  if (asked.some(a => /drone/.test(a))) problems.push("the drone loads before anybody chooses it");
+  const before = await page.evaluate(() => [belmontWalk.ctx.state.x, belmontWalk.ctx.state.y, belmontWalk.ctx.camera.near, belmontWalk.ctx.camera.far]);
+  const fly = async () => {
+    await menu(page, "fly");
+    await wait("the drone does not take off", () => { const s = belmontWalk.modules.flight.drone()?.state(); return s && !s.waiting && s.rise === null; });
+  };
+  // Along Concord Avenue under the railway: through the arch at 7 ft over the road, and not through the bank beside it.
+  const through = async () => {
+    await page.evaluate(() => belmontWalk.modules.flight.drone().put({x: 823, y: 620, z: belmontWalk.ctx.data.terrain.surface(823, 620) + 150}));
+    await page.waitForTimeout(300);
+    await wait("the railway bridge does not load", () => { const d = belmontWalk.modules.flight.drone(), s = d.state(); return belmontWalk.stats().settled && d.air.covers(s.x, s.y) && d.air.fresh(); });
+    const ends = await page.evaluate(() => {
+      const d = belmontWalk.modules.flight.drone(), {bridges: [b]} = belmontWalk.ctx.data, [w, e] = b.opening, [s, n] = b.sides, middle = (w + e) / 2;
+      return [middle, e + 25].map(x => {
+        let p = {...d.state(), x, y: n + 40, yaw: Math.PI, vx: 0, vy: 0, vz: 0, z: Math.max(...b.road) + 7};
+        for (let k = 0; k < 400 && p.y > s - 30; k++) p = d.fly(p, {ahead: 1}, 1 / 30);
+        return [p.y < s - 25, p.z < Math.max(...b.road) + 14];
+      });
+    });
+    const want = options.mode === "geometry" ? null : "true,true,false";
+    if (want && !ends.flat().join().startsWith(want)) problems.push("the drone does not fly under the railway bridge, or flies through its bank: " + JSON.stringify(ends));
+  };
+  await fly();
+  if (!asked.some(a => /drone\.js$/.test(a))) problems.push("drone.js is not asked for");
+  await cockpit.fits([["Land", "Camera"], ["Stop landing", "See the drone"], ["Take off", "Camera"]]);
+  await page.evaluate(() => belmontWalk.modules.flight.drone().eye(false)); // its own word again
+  // Up with the left stick and ahead with the right one, by keys or by touch.
+  const stick = async (side, key, down) => touch ? page.evaluate(([side, down]) => {
+    const pad = document.querySelector(`#flightPads [data-stick=${side}]`), b = pad.getBoundingClientRect();
+    pad.setPointerCapture = () => {};
+    const send = (type, y) => pad.dispatchEvent(new PointerEvent(type, {pointerId: 7, pointerType: "touch", bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: y}));
+    if (down) send("pointerdown", b.top + b.height / 2), send("pointermove", b.top + 4);
+    else send("pointerup", b.top + 4);
+  }, [side, down]) : page.keyboard[down ? "down" : "up"](key);
+  const height = ([x, y, ft]) => { const s = belmontWalk.modules.flight.drone().state(); return s.z - belmontWalk.ctx.data.terrain.surface(s.x, s.y) > ft && Math.hypot(s.x - x, s.y - y) < 40; };
+  await stick("left", "w", true);
+  await wait("the left stick does not climb", height, [before[0], before[1], 50]);
+  await stick("left", "w", false);
+  await stick("right", "ArrowUp", true);
+  await wait("the right stick does not fly", ([x, y]) => { const s = belmontWalk.modules.flight.drone().state(); return Math.hypot(s.x - x, s.y - y) > 60; }, before);
+  await stick("right", "ArrowUp", false);
+  await wait("the drone does not hold its place", () => { const s = belmontWalk.modules.flight.drone().state(); return Math.hypot(s.vx, s.vy, s.vz) < 0.1; });
+  await page.evaluate(() => window.drawCity?.());
+  await page.screenshot({path: join(options.out, `drone-${size.width}x${size.height}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+  await cockpit.panels();
+  // The pads work with a mouse too. At the edge they are fast.
+  if (!touch) {
+    const pad = await page.locator("#flightPads [data-stick=left]").boundingBox(), [cx, cy] = [pad.x + pad.width / 2, pad.y + pad.height / 2], high = () => page.evaluate(() => belmontWalk.modules.flight.drone().state().z), was = await high();
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx, pad.y + 3);
+    await wait("the left pad does not climb with a mouse", z => belmontWalk.modules.flight.drone().state().z > z + 20, was);
+    if (!await page.evaluate(() => belmontWalk.modules.flight.drone().pads.left?.fast)) problems.push("the edge of a pad is not fast");
+    await page.mouse.up();
+  } else {
+    // The words about the pads: gone once each was used, and back with a tap.
+    const shown = () => page.evaluate(() => !document.querySelector("#flightHelp").hidden), gone = !await shown();
+    await page.evaluate(() => document.querySelector("#flightHow").click());
+    if (!gone || !await shown()) problems.push("the words about the pads do not go and come back");
+  }
+  if (options.mode !== "geometry") await cockpit.blinds();
+  await through();
+  // Random flights where a flyer meets most: the shops, the railway on its bank and in its cutting, and Route 2 with its bridges.
+  await cockpit.tried("Belmont Center", 822, 700, 11);
+  await cockpit.tried("the bridges over the railway at Waverley", -3290, -2560, 12);
+  await cockpit.route("Belmont Center to Route 2 and back", [[822, 700], [-845, 5740], [822, 700]]);
+  await cockpit.tried("Park Avenue over Route 2", -845, 5740, 13);
+  await cockpit.tried("Pleasant Street over Route 2", 3900, 4100, 14);
+  // Down onto Route 2. A picture is saved, and Home ends the flight where it began.
+  await page.evaluate(() => { const d = belmontWalk.modules.flight.drone(), {x, y} = d.state(); d.put({x, y, z: d.air.floor(x, y, 2000) + 25, vx: 0, vy: 0, vz: 0}); });
+  await page.locator("#flightLand").click();
+  await wait("the drone does not land", () => belmontWalk.modules.flight.drone().state().landed);
+  const picture = page.waitForEvent("download", {timeout: 30000 * SLOW});
+  await page.locator("#flightPicture").click();
+  if (!/\.jpg$/.test(await picture.then(p => p.suggestedFilename(), () => ""))) problems.push("Picture saves no picture");
+  await page.locator("#flightHome").click();
+  const home = await page.evaluate(() => [belmontWalk.ctx.state.x, belmontWalk.ctx.state.y, belmontWalk.ctx.camera.near, belmontWalk.ctx.camera.far]);
+  if (home.some((v, k) => Math.abs(v - before[k]) > 2) || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push(`Home does not bring the walker back: ${home}, not ${before}`);
+  await settled(page);
+  // Stop flying, in the air: the visitor walks on from the street below.
+  await fly();
+  await page.evaluate(() => { const d = belmontWalk.modules.flight.drone(), {x, y, z} = d.state(); d.put({x: x + 150, y, z: z + 150}); });
+  await page.locator("#flightStop").click();
+  await page.waitForTimeout(300 * SLOW);
+  const out = await page.evaluate(() => [belmontWalk.modules.flight.flying(), belmontWalk.ctx.state.x, belmontWalk.ctx.state.y, belmontWalk.ctx.camera.position.y - belmontWalk.ctx.data.terrain.surface(belmontWalk.ctx.state.x, belmontWalk.ctx.state.y)]);
+  if (out[0] || Math.hypot(out[1] - before[0] - 150, out[2] - before[1]) > 200 || out[3] > 8 || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push("Stop flying does not lead back to the street: " + out);
+  await settled(page);
+  // A jump ends a flight, and the visitor is where they jumped to.
+  await fly();
+  await page.evaluate(() => belmontWalk.modules.movement.goPlace(301, 611, 0));
+  const jumped = await page.evaluate(() => [belmontWalk.modules.flight.flying(), Math.hypot(belmontWalk.ctx.state.x - 301, belmontWalk.ctx.state.y - 611) < 60]);
+  if (jumped.join() !== "false,true") problems.push("a jump does not end the flight: " + jumped);
+}
+
+// ---------- the jet pack ----------
+
+// Where the jet pack is told to land, and whether that is water.
+const WATERS = [["Clay Pit Pond", 3839, -254, true], ["the grass by Clay Pit Pond", 3480, -620, false], ["the Underwood Pool", 1853, -209, true], ["Spy Pond", 4417, 4183, true], ["Beaver Brook", -5031, -917, true]];
+
+async function jetChecks(page, problems, size) {
+  const asked = [], touch = size.width < 600, cockpit = cockpitChecks(page, problems, size, "jetpack", "jet"), {wait} = cockpit, state = () => page.evaluate(() => belmontWalk.modules.flight.jetpack().state());
+  const shot = async name => {
+    await page.evaluate(() => window.drawCity?.());
+    await page.screenshot({path: join(options.out, `jetpack-${name}-${size.width}x${size.height}-${options.mode}.jpg`), type: "jpeg", quality: 80});
+  };
+  page.on("request", r => asked.push(new URL(r.url()).pathname));
+  await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#789,925,30`);
+  await settled(page);
+  if (asked.some(a => /jetpack|drone/.test(a))) problems.push("the jet pack loads before anybody chooses it");
+  const before = await page.evaluate(() => [belmontWalk.ctx.state.x, belmontWalk.ctx.state.y, belmontWalk.ctx.camera.near, belmontWalk.ctx.camera.far]);
+  const wear = async () => {
+    await menu(page, "jetpack");
+    await wait("the jet pack is not put on", () => { const s = belmontWalk.modules.flight.jetpack()?.state(); return s && !s.waiting && s.landed; });
+  };
+  await wear();
+  if (!asked.some(a => /jetpack\.js$/.test(a))) problems.push("jetpack.js is not asked for");
+  await cockpit.fits([["Land", "Look ahead"], ["Stop landing", "See yourself"], ["Take off", "Look ahead"]]);
+  await page.evaluate(() => belmontWalk.modules.flight.jetpack().eye(false)); // its own word again
+  // Up by the key or the button, and let go: one hovers.
+  const press = (name, on) => touch ? page.evaluate(([name, on]) => {
+    const pad = document.querySelector(`#jetPads ${name === "ahead" ? "[data-stick]" : `[data-lift=${name}]`}`), b = pad.getBoundingClientRect(), send = (type, y) => pad.dispatchEvent(new PointerEvent(type, {pointerId: 7, pointerType: "touch", bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: y}));
+    pad.setPointerCapture = () => {};
+    if (on) send("pointerdown", b.top + b.height / 2), name === "ahead" && send("pointermove", b.top + 4);
+    else send("pointerup", b.top + 4);
+  }, [name, on]) : page.keyboard[on ? "down" : "up"]({up: "Space", down: "q", ahead: "w"}[name]);
+  await press("up", true);
+  await wait("the pack does not climb", () => { const s = belmontWalk.modules.flight.jetpack().state(); return s.z - belmontWalk.ctx.data.terrain.surface(s.x, s.y) > 70; });
+  await press("up", false);
+  await wait("one does not hover", () => { const s = belmontWalk.modules.flight.jetpack().state(); return !s.landed && !s.falling && Math.abs(s.vz) < 0.3; });
+  await press("ahead", true);
+  await wait("one does not fly ahead", ([x, y]) => { const s = belmontWalk.modules.flight.jetpack().state(); return Math.hypot(s.x - x, s.y - y) > 50; }, before);
+  await press("ahead", false);
+  await shot("air");
+  if (touch && await page.evaluate(() => !document.querySelector("#jetHelp").hidden)) problems.push("the words about the pads stay after both were used");
+  await cockpit.panels();
+  // Down onto four roofs: a flat one in Leonard Street, the ridge and the tower of Town Hall, and the ridge of a church.
+  for (const [what, x, y] of [["flat roof", 716, 936], ["roof of Town Hall", 357, 700], ["tower of Town Hall", 333, 748], ["gable", 900, 163]]) {
+    await page.evaluate(([x, y]) => belmontWalk.modules.flight.jetpack().put({x, y, z: belmontWalk.ctx.data.terrain.surface(x, y) + 140}), [x, y]);
+    await page.waitForTimeout(300);
+    await wait("the roofs are not measured by the " + what, () => { const d = belmontWalk.modules.flight.jetpack(), s = d.state(); return d.air.covers(s.x, s.y) && d.air.fresh(); });
+    await page.evaluate(() => { const d = belmontWalk.modules.flight.jetpack(), {x, y} = d.state(); d.put({x, y, z: d.air.body(x, y).column(2000).floor + 12}); });
+    await page.locator("#jetLand").click();
+    await wait("one does not land on the " + what, () => belmontWalk.modules.flight.jetpack().state().landed);
+    const s = await state();
+    if (!await page.evaluate(() => belmontWalk.modules.flight.jetpack().onRoof()) || Math.hypot(s.x - x, s.y - y) > 3) problems.push(`one does not stand on the ${what}: ${JSON.stringify(s)}`);
+    await page.waitForTimeout(400 * SLOW);
+    await shot(what.replaceAll(" ", "-"));
+  }
+  // On foot over the gable: down its slope with the feet on it. Then off the edge, a fall, and the pack catches it.
+  const ways = await page.evaluate(() => {
+    const d = belmontWalk.modules.flight.jetpack(), out = [];
+    for (let k = 0; k < 8; k++) { // the shortest way off that roof
+      let s = {...d.state(), x: 900, y: 163, heading: k * Math.PI / 4, vx: 0, vy: 0, vz: 0, landed: true, falling: false, dropping: false};
+      s.z = d.air.body(s.x, s.y).column(2000).floor;
+      const top = s.z;
+      let low = top, steps = 0;
+      while (s.landed && steps++ < 400) (s = d.fly(s, {ahead: 1}, 1 / 30)), s.landed && (low = Math.min(low, s.z));
+      const over = s.z - belmontWalk.ctx.data.terrain.surface(s.x, s.y);
+      if (!s.falling) { out.push({k, steps, stays: true}); continue; }
+      let fall = 0;
+      for (let n = 0; n < 12 && !s.landed; n++) s = d.fly(s, {}, 1 / 30);
+      fall = s.vz;
+      for (let n = 0; n < 60 && !s.landed && s.vz <= 1; n++) s = d.fly(s, {lift: 1}, 1 / 30);
+      out.push({k, steps, slope: top - low, over, fall, caught: !s.landed && s.vz > 0});
+    }
+    return out;
+  });
+  // With records only most roofs are flat, this one too.
+  if (!ways.some(w => w.slope > (options.mode === "geometry" ? -1 : 3) && w.over > 12 && w.fall < -8 && w.caught)) problems.push("nobody walks down the gable, steps off and is caught by the pack: " + JSON.stringify(ways));
+  if (options.mode !== "geometry") await cockpit.blinds();
+  // Land, over each kind of water on the map: nobody stands on it, and the page says why. Beside the pools of the town's swimming place one may land.
+  for (const [what, x, y, wet] of WATERS) {
+    await page.evaluate(([x, y]) => {
+      document.querySelector("#notice").textContent = "";
+      belmontWalk.modules.flight.jetpack().put({x, y, z: belmontWalk.ctx.data.terrain.surface(x, y) + 60, vx: 0, vy: 0, vz: 0, landed: false, dropping: false});
+    }, [x, y]);
+    await page.waitForTimeout(300);
+    await wait(what + " does not load", () => { const d = belmontWalk.modules.flight.jetpack(), s = d.state(); return d.air.covers(s.x, s.y) && d.air.fresh(); });
+    await page.locator("#jetLand").click();
+    if (wet) await wait("nothing says that one cannot land on " + what, () => /That is water/.test(document.querySelector("#notice")?.textContent));
+    else await wait("one does not land on " + what, () => belmontWalk.modules.flight.jetpack().state().landed);
+    await page.waitForTimeout(500 * SLOW);
+    const at = await state();
+    if (wet && (at.landed || at.dropping)) problems.push(`one stands on ${what}: ${JSON.stringify(at)}`);
+  }
+  await cockpit.tried("Concord Avenue under the railway", 822, 515, 21);
+  await cockpit.route("Leonard Street to Waverley", [[822, 700], [-370, -110], [-3290, -2560]]);
+  await cockpit.tried("the bridges over the railway at Waverley", -3290, -2560, 22);
+  await cockpit.tried("the footbridge at Clark Street", -370, -110, 23);
+  await cockpit.tried("Park Avenue over Route 2", -845, 5740, 24);
+  await page.evaluate(() => belmontWalk.modules.flight.jetpack().put({x: 789, y: 925, z: belmontWalk.ctx.data.terrain.surface(789, 925) + 200}));
+  // J, in the air: the visitor walks on from the street below. J again puts the pack on.
+  await page.evaluate(() => { const d = belmontWalk.modules.flight.jetpack(), {x, y} = d.state(); d.put({x, y, z: belmontWalk.ctx.data.terrain.surface(x, y) + 150}); });
+  const over = await state();
+  await page.keyboard.press("j");
+  await page.waitForTimeout(300 * SLOW);
+  const out = await page.evaluate(() => { const {state: s, camera: c, data} = belmontWalk.ctx; return [belmontWalk.modules.flight.flying(), s.x, s.y, c.position.y - data.terrain.surface(s.x, s.y), c.near, c.far]; });
+  if (out[0] || Math.hypot(out[1] - over.x, out[2] - over.y) > 250 || out[3] > 8 || out[4] !== before[2] || out[5] !== before[3] || await page.locator("#jet").isVisible() || !await page.locator("#walk").isVisible()) problems.push("J does not lead back to the street: " + out);
+  await settled(page);
+  await page.keyboard.press("j");
+  await wait("J does not put the pack on", () => { const s = belmontWalk.modules.flight.jetpack().state(); return s && !s.waiting; });
+  await page.locator("#jetStop").click();
+  if (await page.evaluate(() => belmontWalk.modules.flight.flying())) problems.push("Stop flying does not take the pack off");
+  // With a card, a panel, the Menu or the search open, a single key starts nothing: J no flight, and M no map.
+  await settled(page);
+  const quiet = async what => {
+    await page.evaluate(() => document.activeElement?.blur());
+    for (const key of ["j", "m"]) await page.keyboard.press(key);
+    await page.waitForTimeout(700 * SLOW);
+    const got = await page.evaluate(() => [belmontWalk.modules.flight.flying() && "J flies", document.querySelector("dialog[open]") && "M opens the map"].filter(Boolean));
+    if (got.length) problems.push(`with ${what} open ${got.join(" and ")}`);
+    await page.evaluate(() => (belmontWalk.modules.flight.stop(), document.querySelector("dialog[open]")?.close()));
+  };
+  // A tap on a building opens its card. In Leonard Street, where buildings stand on both sides, and at a place on the screen where the walk says that one is:
+  // after the flight the walker may look at nothing but the sky. Two frames later the camera is the walker's again.
+  await page.evaluate(() => (belmontWalk.modules.movement.goTo(789, 925, 30), new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  await settled(page);
+  const spot = await page.evaluate(() => {
+    const W = belmontWalk, canvas = W.ctx.renderer.domElement;
+    for (const v of [0.4, 0.3, 0.5]) for (const u of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9]) {
+      const x = innerWidth * u, y = innerHeight * v;
+      if (document.elementFromPoint(x, y) !== canvas) continue;
+      W.pick(x, y);
+      const found = W.selected?.row !== undefined;
+      document.querySelector("#info .close")?.click();
+      if (found) return [x, y];
+    }
+  });
+  if (!spot) problems.push("no building in view in Leonard Street");
+  else {
+    await (touch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    await wait("a tap on a building opens no card", () => !document.querySelector("#info").hidden && belmontWalk.selected?.row !== undefined);
+  }
+  await quiet("a building's card");
+  await page.evaluate(() => document.querySelector("#info .close")?.click());
+  for (const [what, button] of [["the Menu", "#menuButton"], ["the search", "#whereButton"]]) {
+    await page.locator(button).click();
+    await quiet(what);
+    await page.evaluate(() => document.querySelector(".panel:not([hidden]) [data-close]")?.click());
+  }
+}
+
+const isDrone = p => /^(drone|jetpack)(-|$)/.test(p);
+for (const p of places.filter(isDrone)) {
+  const [w, h] = (p.split("-")[1] || options.size).split("x").map(Number), size = {width: w, height: h}, {page, problems} = await open(w < 600, size);
+  await sparing(page);
+  const jet = p.startsWith("jetpack");
+  await (jet ? jetChecks : droneChecks)(page, problems, size).catch(e => problems.push(said(e)));
+  await report(`the ${jet ? "jet pack" : "drone"} at ${w}x${h}`, page, problems);
+}
+
 // Walk leads on from every place in the list, and from every stop of the guided walks: none stands where a wall stops it.
 async function pressWalk() {
   const {page, problems} = await open(), {walks} = JSON.parse(await readFile(new URL("../data/walk/walks.json", import.meta.url), "utf8"));
@@ -1358,6 +1767,24 @@ async function pressWalk() {
       if (/in the way/.test(got.said) || got.far < 30) problems.push(`Walk stops at a wall at ${name}, ${got.link}, after ${got.far} ft: ${got.said}`);
     }
     console.log(`     Walk pressed at ${spots.length} places`);
+    // Walk pressed in a lot behind Leonard Street while the houses round the walker are still on their way: it waits for them, and then it goes.
+    await page.evaluate(() => belmontWalk.modules.movement.goTo(640, 980, 30));
+    await page.waitForTimeout(300);
+    await settled(page);
+    const early = await page.evaluate(() => {
+      const {ctx, modules: {movement}} = belmontWalk, far = () => Math.hypot(movement.position().x - from.x, movement.position().y - from.y), on = n => { for (let k = 0; k < n && far() < 20; k++) movement.frame(0.05); return far(); };
+      let from;
+      ctx.emit("untile", "0_0");
+      movement.goTo(640, 980, 30);
+      from = movement.position();
+      document.querySelector("#walk").click();
+      const before = on(20);
+      ctx.emit("tile", "0_0");
+      const after = on(200);
+      movement.setWalking(false);
+      return [before, after, document.querySelector("#notice").textContent];
+    });
+    if (early[0] > 0 || early[1] < 20) problems.push("Walk pressed before the houses have come: " + early);
     // From yards and lots round Cushing Square too, where the nearest street is often behind a house.
     await page.evaluate(() => belmontWalk.modules.movement.goPlace(590, -4878, 0));
     await page.waitForTimeout(300);
@@ -1490,7 +1917,7 @@ async function backAndForward(page, problems) {
   }
 }
 
-for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !isScreens(p) && !/^walks(:|$)/.test(p))) {
+for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !isScreens(p) && !isDrone(p) && !/^walks(:|$)/.test(p))) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);

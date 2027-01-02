@@ -9,8 +9,8 @@ import {TILE_FT} from "./geo.mjs";
 import {label} from "./life-props.mjs";
 
 export const BRIDGE_LABEL = "stone arch and bank walls of the railway bridge (its opening, deck and height are measured)";
-const UNDER = 0.8; // ft: the survey sees the rails and sleepers, which are drawn on top of this level
-const STONE = 1.2; // ft: the coping along the edge stands this far above the bank
+export const UNDER = 0.8; // ft: the survey sees the rails and sleepers, which are drawn on top of this level
+export const STONE = 1.2; // ft: the coping along the edge stands this far above the bank
 const LANE = 0.68; // the posted clearance holds this far out from the middle of the arch, as a share of the half span
 
 const lerp = (line, x) => {
@@ -19,6 +19,9 @@ const lerp = (line, x) => {
   const [x0, z0] = line[k - 1], [x1, z1] = line[k];
   return z0 + (z1 - z0) * Math.max(0, Math.min(1, (x - x0) / (x1 - x0)));
 };
+
+/** The measured height of a bridge's line at x. */
+export const lineHeight = (b, x) => lerp(b.line, x);
 
 /** The bridge whose measured line passes over (x, y), or undefined. `out` widens the sides. */
 export const bridgeAt = (bridges, x, y, out = 0) => bridges.find(b => x >= b.line[0][0] && x <= b.line[b.line.length - 1][0] && y >= b.sides[0] - out && y <= b.sides[1] + out);
@@ -244,36 +247,41 @@ export const CUT_LABEL = "finish of the railway cutting (its shape is measured)"
 export const DECK_LABEL = "thickness, walls and railings of the bridge (its outline and level are records)";
 const GRAVEL = [0.42, 0.4, 0.37], GRASS = [[0.25, 0.33, 0.13], [0.22, 0.3, 0.11], [0.28, 0.35, 0.15]], WALL = [0.9, 0.89, 0.86];
 
+/** The points across a cutting at one measured row: [x, y, height, feet to the left of its line]. */
+function profile(cut, [x, y, nx, ny, , l, rr, z], section, ground) {
+  const pts = [];
+  section.forEach((o, k) => {
+    if (o <= -rr || o >= l) return;
+    pts.push([x + nx * o, y + ny * o, z[k], o]);
+  });
+  // The top of the side meets the lawn, or stays hidden under a street that crosses here.
+  const rim = o => {
+    const px = x + nx * o, py = y + ny * o;
+    return [px, py, ground(px, py) + (deckAt([cut], px, py) ? -0.6 : 0.32), o];
+  };
+  return [rim(-rr), ...pts, rim(l)];
+}
+/** The points of both ends of the piece of a cutting before row k, as many at one as at the other. */
+export function pieceOf(cut, k, section, ground) {
+  const p = profile(cut, cut.rows[k - 1], section, ground), q = profile(cut, cut.rows[k], section, ground);
+  // The two sections may differ in width: the shorter one repeats its rim, so no gap opens.
+  const lo = Math.min(p[1][3], q[1][3]), hi = Math.max(p[p.length - 2][3], q[q.length - 2][3]);
+  const pad = r => {
+    const left = [], right = [];
+    for (let o = lo; o < r[1][3]; o += 5) left.push(r[0]);
+    for (let o = r[r.length - 2][3]; o < hi; o += 5) right.push(r[r.length - 1]);
+    return [r[0], ...left, ...r.slice(1, -1), ...right, r[r.length - 1]];
+  };
+  return [pad(p), pad(q)];
+}
+
 /** The part of a cutting inside tile (i, j): gravel by the track, grass on the slopes, stone where the side is steep. */
 export function cutMeshes(THREE, cut, section, i, j, ground) {
   const soft = builder(THREE), hard = builder(THREE), out = [];
-  const profile = r => {
-    const [x, y, nx, ny, , l, rr, z] = r, pts = [];
-    section.forEach((o, k) => {
-      if (o <= -rr || o >= l) return;
-      pts.push([x + nx * o, y + ny * o, z[k], o]);
-    });
-    // The top of the side meets the lawn, or stays hidden under a street that crosses here.
-    const rim = o => {
-      const px = x + nx * o, py = y + ny * o;
-      return [px, py, ground(px, py) + (deckAt([cut], px, py) ? -0.6 : 0.32), o];
-    };
-    return [rim(-rr), ...pts, rim(l)];
-  };
   for (let k = 1; k < cut.rows.length; k++) {
     const a = cut.rows[k - 1], b = cut.rows[k], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     if (Math.floor(mx / TILE_FT) !== i || Math.floor(my / TILE_FT) !== j) continue;
-    let p = profile(a), q = profile(b);
-    // The two sections may differ in width: the shorter one repeats its rim, so no gap opens.
-    const lo = Math.min(p[1][3], q[1][3]), hi = Math.max(p[p.length - 2][3], q[q.length - 2][3]);
-    const pad = r => {
-      const left = [], right = [];
-      for (let o = lo; o < r[1][3]; o += 5) left.push(r[0]);
-      for (let o = r[r.length - 2][3]; o < hi; o += 5) right.push(r[r.length - 1]);
-      return [r[0], ...left, ...r.slice(1, -1), ...right, r[r.length - 1]];
-    };
-    p = pad(p);
-    q = pad(q);
+    const [p, q] = pieceOf(cut, k, section, ground);
     for (let m = 1; m < p.length; m++) {
       const [c, d, e, f] = [p[m - 1], p[m], q[m], q[m - 1]], run = Math.max(1, Math.abs(d[3] - c[3]), Math.abs(e[3] - f[3]));
       let steep = Math.max(Math.abs(d[2] - c[2]), Math.abs(e[2] - f[2])) / run;
@@ -305,7 +313,7 @@ export function cutMeshes(THREE, cut, section, i, j, ground) {
   const ends = cut.ends || [0, 0];
   for (const r of [cut.rows[0], cut.rows[cut.rows.length - 1]].filter((_, k) => ends[k])) {
     if (Math.floor(r[0] / TILE_FT) !== i || Math.floor(r[1] / TILE_FT) !== j) continue;
-    const p = profile(r), up = ([x, y, z, o]) => [x, y, Math.max(z, ground(x, y) + 0.32), o];
+    const p = profile(cut, r, section, ground), up = ([x, y, z, o]) => [x, y, Math.max(z, ground(x, y) + 0.32), o];
     for (let m = 1; m < p.length; m++) {
       const c = p[m - 1], d = p[m], e = up(d), f = up(c);
       if (e[2] > d[2] || f[2] > c[2]) soft.quad([c, d, e, f], [c, d, e, f].map(q => [q[3], q[2]]), GRASS[0]);
