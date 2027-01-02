@@ -8,10 +8,10 @@
 // Every building mesh carries `era` (its year, and the height of its foot), and one shared uniform holds the
 // chosen year, so moving the slider redraws no geometry. A building rises only in play, after its year.
 //
-// Interface: createTime(ctx) -> {wire(), frame(dt, now), on(), past(), ages(), moving(), gone(row), colour(row),
+// Interface: createTime(ctx) -> {wire(), enter(), leave(), sign(), isOpen(), frame(dt, now), on(), past(), ages(), moving(), gone(row), colour(row),
 //   built(row), year(), last, version(), dress(group), mapNote()}; eraMaterial(material). Emits "year" when the year or the
 //   colours change, and "shade" when the shadows are due.
-import {nearest} from "./oldmap.mjs";
+import {OLD_MAPS} from "./oldmap.mjs";
 import {SPAN} from "./gone.mjs";
 import {readdress} from "./geo.mjs";
 
@@ -138,12 +138,11 @@ export function createTime(ctx) {
     $("#yearPlay").classList.toggle("on", playing);
     $("#yearPlay path").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
     $("#yearAges").checked = ages;
-    $("#yearOld").textContent = nearest(year) + " map";
     $("#ageKey").hidden = !ages;
     const lost = ctx.get("gone").count(), there = ctx.get("gone").on();
     $("#yearGone").hidden = year === 1922;
     $("#yearLost").textContent = there ? `With ${lost ? number(lost) : "the"} lost buildings from the fire insurance map of March 1922. Their heights are estimated. Other lost buildings are missing.`
-      : `Buildings torn down are missing, but in Illustrated ${lost || "some"} stand here again from ${SPAN[0]} to ${SPAN[1]}.`;
+      : `Buildings torn down are missing, but ${lost || "some"} stand here again from ${SPAN[0]} to ${SPAN[1]}, unless only what is on record is shown.`;
     if (ready) $("#yearUnknown").textContent = `${number(total - years.length)} buildings with no year on record stay, in gray.`;
   }
   function apply(at) {
@@ -179,8 +178,6 @@ export function createTime(ctx) {
     on = value;
     playing = false;
     $("#years").hidden = !on;
-    $("#yearsButton").setAttribute("aria-pressed", String(on));
-    $("#yearsButton").classList.toggle("on", on);
     year = on ? Math.max(FIRST, Math.min(last, first)) : last;
     apply(performance.now());
     if (!on || ready) return;
@@ -196,23 +193,42 @@ export function createTime(ctx) {
     apply(performance.now());
   }
 
+  // "Go back in time" in the Menu: the years, and the old town maps. Closing it brings back today.
+  function enter() {
+    $("#years").hidden = false;
+    open(true).then(address);
+    $("#yearRange").focus({preventScroll: true});
+  }
+  function leave() {
+    if (!on) return;
+    open(false);
+    address();
+  }
+  /** What the button at the top says while another year is on and this panel is not in sight, or "". */
+  const sign = () => (!past() && !(on && ages)) || $("#years").checkVisibility() ? "" : `${past() ? year : "Colored by age"} · Back to today`;
+
   function wire() {
     const range = $("#yearRange");
     range.min = FIRST;
     range.max = last;
     $("#ageKey").innerHTML = KEY;
-    $("#yearsButton").addEventListener("click", () => (open(!on), address()));
-    $("#yearOld").addEventListener("click", () => ctx.get("ui").cityMap().openOld(nearest(year)));
+    for (const y of Object.keys(OLD_MAPS)) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: y});
+      b.setAttribute("aria-label", "Open the town map of " + y);
+      b.setAttribute("aria-haspopup", "dialog");
+      b.addEventListener("click", () => ctx.get("ui").cityMap().openOld(Number(y)));
+      $("#yearMaps").append(b);
+    }
     $("#yearGone").addEventListener("click", () => {
       if (playing) play(false);
       setYear(1922);
       address();
     });
     $("#yearsClose").addEventListener("click", () => {
-      open(false);
-      address();
-      $("#yearsButton").focus({preventScroll: true});
+      leave();
+      $("#menuButton").focus({preventScroll: true});
     });
+    $("#years").addEventListener("keydown", e => e.code !== "Escape" && e.stopPropagation()); // the keys here do not walk
     range.addEventListener("input", () => {
       if (playing) play(false);
       setYear(Number(range.value));
@@ -233,8 +249,6 @@ export function createTime(ctx) {
         ctx.get("ui").notice("Copy this link: " + link, 12000);
       }
     });
-    // The round map and the turn button move up over the panel on a phone (walk.css).
-    if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--years", ($("#years").offsetHeight ? $("#years").offsetHeight + 8 : 0) + "px")).observe($("#years"));
     ages = !!ctx.state.ages;
     if (ctx.state.year || ages) open(true, ctx.state.year || last);
   }
@@ -262,6 +276,6 @@ export function createTime(ctx) {
     }
   }
 
-  return {wire, frame, mode: () => on && show(), mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
+  return {wire, enter, leave, sign, isOpen: () => !$("#years").hidden, frame, mode: () => on && show(), mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
     moving: () => active() && (playing || performance.now() - changedAt < 350), version: () => version};
 }

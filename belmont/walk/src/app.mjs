@@ -32,7 +32,8 @@ import {createGone} from "./gone.mjs";
 import {createStations} from "./stations.mjs";
 import {createStops} from "./stops.mjs";
 import {createMapLayers} from "./maplayers.mjs";
-import {createAccess} from "./access.mjs";
+import {createAccess} from "../../../screen/access.mjs";
+import {WORDS} from "./menu.mjs";
 import {createWalks} from "./walks.mjs";
 
 const $ = s => document.querySelector(s);
@@ -233,7 +234,6 @@ function frame(now) {
 
 function resize() {
   const css = document.documentElement.style;
-  css.setProperty("--bar", $(".bar").offsetHeight + "px");
   css.setProperty("--foot", $(".foot").offsetHeight + "px");
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -283,7 +283,7 @@ async function start() {
   modules.stops = createStops(ctx); // the cards of the stations and bus stops (stops.mjs)
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
   modules.sound = W.sound = createSound(ctx);
-  modules.access = createAccess(ctx); // before ui, whose words it says (access.mjs)
+  modules.access = createAccess(ctx, WORDS); // before ui, whose words it says (screen/access.mjs)
   modules.ui = createUI(ctx);
   modules.time = createTime(ctx);
   modules.gone = createGone(ctx); // the buildings of 1922 that are gone (gone.mjs)

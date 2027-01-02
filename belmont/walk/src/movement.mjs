@@ -1,16 +1,16 @@
 // Movement and collisions: how it feels to move, after the Cambridge walk (viewer/walk.js).
 //
 // The walker is either on a street (a position on the street graph, viewer/navigation.mjs on
-// data.nav) or off it on foot. Walk follows the street at 10 ft/s (Faster: 2x, 4x; Stroll in Display),
+// data.nav) or off it on foot. Walk follows the street at 10 ft/s (Run: 2x; Stroll and 4x in Settings),
 // takes the straightest way at each junction unless a turn was chosen, and eases the view round
 // corners. The walked point trails the centreline by a few feet (a smoothed line that rounds the
 // mapped polyline's kinks) and the view steers toward the route AHEAD feet on, the chosen turn
 // included, so it holds the street ahead. Held keys (W A S D, the up and down arrows) move relative
 // to the view and slide along structure walls (viewer/roam.mjs createWalls, fed from the loaded walk tiles); the left and right
-// arrows, Q and E turn; Shift runs; Space starts and pauses Walk; Escape stops. Pressing Walk after
+// arrows, Q and E turn; Page Up and Page Down look up and down; Enter reads the building ahead; Shift runs; Space starts and pauses Walk; Escape stops. Pressing Walk after
 // roaming first walks back to the street, around nothing: a wall in the way stops it with a notice.
 // Drag looks (grab the world), the wheel and a two-finger pinch step forward and back, a click or tap
-// that does not drag emits "pick". With mouse capture on (Display), a click captures the pointer.
+// that does not drag emits "pick". With mouse capture on (Settings), a click captures the pointer.
 // Two views, as in Cambridge (viewer/walk.js changeView): Street, at eye height, and Rooftops, an oblique
 // view from above the walker (38 degrees down, about 260 ft off) that keeps Walk, turns and keys working;
 // up there a drag turns round the walker and tilts the view, the wheel and pinch come nearer or go further.
@@ -18,10 +18,10 @@
 //
 // Interface: createMovement(ctx) -> {frame(dt), goTo(x, y, heading), goStreet(x, y), goPlace(x, y, heading),
 //   goAddress(x, y), setWalking(on), walking(), stepBy(feet), reverse(), lookAhead(), pace(), setPace(p),
-//   junctions(), chooseTurn(item), jumpTurn(), clearTurn(), turn(), street(), position(), inside(x, y),
+//   junctions(), corner(feet), chooseTurn(item), turnTo(item), jumpTurn(), clearTurn(), turn(), rate(), street(), position(), inside(x, y),
 //   setCapture(on), view(), setView("street" | "roof"), riding(), setRiding(on)}
 // Events emitted: walking (bool), moved, street (name), pace (pace), turn (item | null), notice (text),
-//   escape, pick ({x, y}), view ("street" | "roof"), riding (bool), jump (a move to another place).
+//   escape, pick ({x, y, key}), view ("street" | "roof"), riding (bool), jump (a move to another place), end (Walk came to the end of a street).
 import {EYE_FT, tilesNear} from "./geo.mjs";
 import {bearing, createWalls, rejoin} from "../../../viewer/roam.mjs";
 import {faster, followTurn, walkRate} from "../../../viewer/walking.mjs";
@@ -30,6 +30,7 @@ import {viewFor} from "./views.mjs";
 import {bodyGap} from "./life-streets.mjs";
 
 const RAD = Math.PI / 180;
+const OPEN_FT = 400; // how far off a street Walk looks for one that no building hides
 const JOINT_FT = 3;              // this near the end of a street with no name, the next street gives its name
 const TILT = 5 * RAD;            // Cambridge looks 5 degrees up along a street
 const FARTHEST = 700;            // ft a walker may roam from any mapped street
@@ -46,6 +47,7 @@ const KEYS = {KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", ArrowUp: "ArrowUp", Ar
   ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", KeyQ: "q", KeyE: "e",
   PageUp: "PageUp", PageDown: "PageDown", Equal: "+", NumpadAdd: "+", Minus: "-", NumpadSubtract: "-"};
 const LOOKS = new Set(["ArrowLeft", "ArrowRight", "q", "e", "PageUp", "PageDown", "+", "-"]); // keys that look, and do not walk
+const GLIDE = 160;            // ft a second, from where you stand to the corner whose street you chose
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const ang = (dx, dy) => Math.atan2(dx, dy);
 
@@ -78,6 +80,7 @@ export function createMovement(ctx) {
   let level = null; // the height the walker stands at: on a bridge over Route 2 or below it (deck.mjs). Null after a jump
   let line = null, lineHeading = null; // the smoothed walked point on a street, and the heading Walk steers by
   let pace = readPace(), lastStreet = null, captureOn = false, holding = 0;
+  let gliding = false; // on the way to a corner chosen while standing
   let roof = readView() === "roof", range = ROOF.range, angle = ROOF.angle, riding = false, keep = null, kept = false;
   state.pace = pace;
   state.view = roof ? "roof" : "street";
@@ -319,8 +322,10 @@ export function createMovement(ctx) {
 
   function setWalking(on) {
     if (on && !nav()) return;
+    if (on && foot && !auto) pos = open() || pos;
     if (on && !pos) pos = rail(...(foot || [state.x, state.y]));
     if (on && !pos) return;
+    if (on) gliding = stuck = false, shoves = 0;
     if (on === auto) return;
     auto = on;
     if (!on && riding) setRiding(false);
@@ -354,12 +359,49 @@ export function createMovement(ctx) {
     ctx.emit("pace", p);
   }
   function clearTurn() {
+    gliding = false;
     if (!pendingTurn) return;
     pendingTurn = null;
     ctx.emit("turn", null);
   }
   function notice(text) {
     ctx.emit("notice", text);
+  }
+
+  // Off the street, with something between the walker and the nearest one.
+  let stuck = false, shoves = 0;
+  function halt(why) {
+    setWalking(false);
+    stuck = true;
+    notice(why + " Press Turn around, " + (matchMedia("(pointer: coarse)").matches ? "" : "walk round it with W A S D, ") + "or tap the map to go to a street.");
+    ctx.emit("end");
+  }
+  // Whether Walk can bring the walker to a point of the street. It goes as Walk does, 3 ft at a time: round a corner of a
+  // house if it need not stop, and never through a gap too narrow for a person.
+  function clear(to) {
+    let [x, y] = foot, left = Math.hypot(to.x - x, to.y - y);
+    if (left > 1) [x, y] = wallsAt(x, y).move(x, y, ((to.x - x) * 0.1) / left, ((to.y - y) * 0.1) / left); // off the wall first
+    left = Math.hypot(to.x - x, to.y - y);
+    while (left > 0.01) {
+      const t = Math.min(1, 3 / left);
+      [x, y] = wallsAt(x, y).move(x, y, (to.x - x) * t, (to.y - y) * t);
+      const now = Math.hypot(to.x - x, to.y - y);
+      if (now > left - Math.min(0.3, left / 2)) return false;
+      left = now;
+    }
+    return true;
+  }
+  /** The nearest street that the walker can go straight to, or null: the nearest one of all may be behind a house. */
+  function open() {
+    const n = nav(), first = rail(...foot);
+    if (!first || clear(n.sample(first))) return first;
+    const found = [], way = {...heading(), allow: level === null ? undefined : ctx.get("decks").reach(...foot, level)};
+    for (let r = 40; r <= OPEN_FT; r += 40)
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12, p = n.nearest(foot[0] + r * Math.sin(a), foot[1] + r * Math.cos(a), way);
+        if (p) found.push([p, Math.hypot(n.sample(p).x - foot[0], n.sample(p).y - foot[1])]);
+      }
+    return found.filter(f => f[1] <= OPEN_FT).sort((a, b) => a[1] - b[1]).find(([p]) => clear(n.sample(p)))?.[0] ?? null;
   }
 
   // Along the street by feet (negative goes back). Walks back to the street first after roaming.
@@ -371,13 +413,17 @@ export function createMovement(ctx) {
     if (!pos) pos = rail(...(foot || [state.x, state.y]));
     if (!pos) return;
     const prev = at(), was = n.sample(pos);
+    let rejoined = false;
     if (foot) {
-      const r = rejoin(wallsAt(...foot), foot, n.sample(pos), feet);
-      if (r.blocked) {
-        setWalking(false);
-        notice("A building is in the way. Walk round it with W A S D, or tap the map to go back to a street.");
+      const stayed = r => r.blocked && Math.hypot(r.foot[0] - foot[0], r.foot[1] - foot[1]) < 0.01;
+      let r = rejoin(wallsAt(...foot), foot, n.sample(pos), feet);
+      // Closer to a wall than a person stands, a small first step goes away from the wall, and a long one not at all.
+      if (stayed(r)) r = rejoin(wallsAt(...foot), foot, n.sample(pos), Math.sign(feet) * 0.1);
+      if (stayed(r) || (r.blocked && ++shoves > 5)) {
+        halt("A building is in the way.");
         return;
       }
+      rejoined = !r.foot;
       foot = r.foot;
       feet = r.feet;
     }
@@ -408,8 +454,11 @@ export function createMovement(ctx) {
     }
     const next = at();
     if (moved < 1e-4 && Math.hypot(next.x - prev.x, next.y - prev.y) < 1e-4) {
+      if (foot) return halt("A building is in the way.");
       setWalking(false);
-      if (!held.size) notice("End of this street. Turn round, or tap the map to choose another street.");
+      gliding = false;
+      if (!held.size) notice("End of this street. Press Turn around, or tap the map to choose another street.");
+      ctx.emit("end");
       return;
     }
     if (!foot) {
@@ -421,6 +470,7 @@ export function createMovement(ctx) {
         if (Math.abs(d) > 0.002) ease = Math.max(ease, 0.2);
       }
       lineHeading = h;
+      if (rejoined && auto) turnToPath(); // or the walk goes on sideways, as the view stood beside the street
     }
     place();
     ctx.emit("moved");
@@ -530,11 +580,22 @@ export function createMovement(ctx) {
     },
     reverse() {
       clearTurn();
+      if (foot && stuck) { // turn to a street that can be reached, or stand on the nearest one
+        const way = open();
+        if (!way) return goStreet(...foot);
+        pos = way;
+        const to = nav().sample(way);
+        yaw = ang(to.x - foot[0], to.y - foot[1]);
+        tilt = TILT;
+        ease = 0.45;
+        return;
+      }
       if (!pos) pos = rail(...(foot || [state.x, state.y]));
       if (!pos) return;
       pos = {...pos, dir: -pos.dir};
       onLine();
       turnToPath();
+      ctx.emit("turn", null);
     },
     lookAhead: turnToPath,
     pace: () => pace,
@@ -542,6 +603,16 @@ export function createMovement(ctx) {
     junctions() {
       if (!pos) pos = rail(...(foot || [state.x, state.y]));
       return pos && nav() ? nav().junctions(pos) : [];
+    },
+    /** The streets at the next corner, when it is within this many feet. None while roaming off the street. */
+    corner: feet => (pos && !foot && nav() ? nav().junctions(pos, {maxAhead: feet, limit: 1})[0] || [] : []),
+    rate: () => rate(),
+    /** Standing: go to the corner and face along the chosen street, and stand there. */
+    turnTo(item) {
+      pendingTurn = item;
+      ctx.emit("turn", item);
+      if (still?.matches) return api.jumpTurn();
+      gliding = true;
     },
     chooseTurn(item) {
       pendingTurn = item;
@@ -601,7 +672,7 @@ export function createMovement(ctx) {
       return;
     }
     if (typing(e) || ride()) return;
-    if (/^Key/.test(e.code) && document.querySelector("#letters")?.checked === false) return; // Display: letter keys off
+    if (/^Key/.test(e.code) && document.querySelector("#letters")?.checked === false) return; // Settings: letter keys off
     // Enter reads the building ahead (ui.mjs), for a visitor who cannot point at one.
     if (e.code === "Enter" && e.target === el && !e.repeat) {
       e.preventDefault();
@@ -610,7 +681,7 @@ export function createMovement(ctx) {
     }
     if (e.code === "ShiftLeft" || e.code === "ShiftRight") held.add("Shift");
     const k = KEYS[e.code];
-    if (k && !(!roof && (k === "+" || k === "-"))) { // plus and minus zoom from the rooftops only
+    if (k && !(!roof && (k === "+" || k === "-"))) { // plus and minus zoom from above only
       e.preventDefault();
       if (!e.repeat) {
         held.add(k);
@@ -723,7 +794,7 @@ export function createMovement(ctx) {
     if (held.has("ArrowLeft") || held.has("q")) yaw -= 1.25 * dt;
     if (held.has("ArrowRight") || held.has("e")) yaw += 1.25 * dt;
     if (held.has("ArrowLeft") || held.has("q") || held.has("ArrowRight") || held.has("e")) shownYaw = yaw;
-    // Page Up looks up and Page Down looks down; from the rooftops plus comes nearer and minus goes further.
+    // Page Up looks up and Page Down looks down; from above plus comes nearer and minus goes further.
     const nod = (held.has("PageUp") ? 1 : 0) - (held.has("PageDown") ? 1 : 0), near = (held.has("+") ? 1 : 0) - (held.has("-") ? 1 : 0);
     if (nod && roof) angle = Math.min(ROOF.high, Math.max(ROOF.low, angle - nod * 0.6 * dt));
     else if (nod) shownTilt = tilt = Math.min(1.32, Math.max(-1.05, tilt + nod * 0.6 * dt));
@@ -732,6 +803,15 @@ export function createMovement(ctx) {
     // From the rooftops held keys cover ground three times as fast: a block a few seconds.
     if (dir) roam(dir, dt * walkRate({pace, light: ""}, 0) * (held.has("Shift") ? 3 : 1) * (roof ? 3 : 1));
     else if (auto) step(dt * rate());
+    else if (gliding) {
+      if (pendingTurn) step(Math.min(dt * GLIDE, pendingTurn.distance + 0.5));
+      if (!pendingTurn && gliding) {
+        gliding = false;
+        onLine();
+        turnToPath();
+        place();
+      }
+    }
     else if (holding) step(holding * dt * walkRate({pace, light: ""}, 0));
     // The view eases round corners and after a jump; dragging sets it at once.
     const k = ease > 0 && !still?.matches ? 1 - Math.exp(-dt / Math.max(0.05, ease / 3)) : 1; // at once with reduced motion
