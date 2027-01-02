@@ -234,7 +234,7 @@ export function createLife(ctx) {
     const walks = layers["city:sidewalks"]?.length ? polygonIndex(layers["city:sidewalks"]) : null; // an empty layer is no layer
     if (walks && layers["city:pavement"]?.length) walks.pave = polygonIndex(layers["city:pavement"].filter(f => f.p.part === "road"));
     const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
-    const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
+    const drives = drivewayIndex([...(layers["city:driveways"] || []), ...(layers["state:driveways"] || [])]);
     const stops = features("mbta:stops").map(f => f.stop);
     const avoid = [
       ...(layers["osm:crossings"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10, 14]),
@@ -243,7 +243,13 @@ export function createLife(ctx) {
     const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
-    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear});
+    // Where no pole or bin stands. The mouth of a driveway is taken 9 ft further, over the sidewalk.
+    const across = ({g}) => {
+      const d = Math.hypot(g[6] - g[0], g[7] - g[1]) || 1, x = (g[6] - g[0]) / d * 90, y = (g[7] - g[1]) / d * 90;
+      return {g: [...g.slice(0, 4), g[4] + x, g[5] + y, g[6] + x, g[7] + y]};
+    };
+    const paved = drivewayIndex([...(layers["state:mouths"] || []).map(across), ...(layers["city:driveways"] || []), ...(layers["state:driveways"] || []), ...(layers["drawn:front-paths"] || [])]);
+    const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives: paved, walks, clear});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signal centres near each node, so a car can find the intersection it is approaching.
     const signalOf = new Map();
@@ -356,7 +362,7 @@ export function createLife(ctx) {
       ...placed.map(o => [o.x, o.y, 10]),
       ...signals.flatMap(sg => sg.approaches.map(a => [a.post[0], a.post[1], 9]))];
     return {
-      g, signals, signalOf, stops, walks, drives, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
+      g, signals, signalOf, stops, walks, drives: paved, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
       parked, parkedCells: cells, busLines, railLines,

@@ -218,7 +218,9 @@ export function* reliefSteps(THREE, plans, opts) {
             if (t.box) boxWindow(t.count * 3.25 + 1 + (t.shut ? 2.4 : 0), H, D);
             room = [wide, sh, (seed % 9973) * 0.37, HOME];
             const q = {...style, ...(upper ? {kind: upper.finish, style: "COLONIAL"} : {}), width: wide, height: H, story: l, seed, quality: near ? 1 : 0, shutters: t.shut, group: ["one", "pair", "triple"][t.count - 1]};
-            detailBay(q, (x, y, z, ...r) => box(x, y, z + D, ...r), (x, y, z, ...r) => pane(x, y, z + D, ...r));
+            // A shutter needs a wall behind it.
+            const held = (x, bw) => cu + x - bw / 2 > -0.1 && cu + x + bw / 2 < w.len + 0.1;
+            detailBay(q, (x, y, z, bw, bh, bd, c) => (c !== L.accent || held(x, bw)) && box(x, y, z + D, bw, bh, bd, c), (x, y, z, ...r) => pane(x, y, z + D, ...r));
             room = null;
           }
           if (back) porchPosts(l, sh);

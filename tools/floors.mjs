@@ -14,12 +14,12 @@ import {drawnFaces, porch, roofFaces, roofTable, spikes} from "../belmont/walk/s
 import {MENDED} from "../belmont/walk/src/mended.mjs";
 import {faults} from "./mended.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
-import {polygonTest} from "../belmont/walk/src/green-plan.mjs";
+import {pavingTest} from "../belmont/walk/src/green-plan.mjs";
 import {setSteps} from "../belmont/walk/src/steps.mjs";
 import {reliefSteps} from "../belmont/walk/src/relief.mjs";
 import * as THREE from "../viewer/node_modules/three/build/three.module.js";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
-import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
+import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, listedStyles, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json")), ground = land.surface;
@@ -29,8 +29,8 @@ const roofs = new Map(readdirSync(new URL("../data/walk/roofs", import.meta.url)
 const raw = {};
 for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.key] = read(r.path).features;
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
-const streets = streetSection(raw, []), index = streetIndex(streets.paths), road = polygonTest(streets.roads), onPaving = (x, y) => streets.onWalk(x, y) || road(x, y);
-const fronts = frontsTable(read("data/walk/fronts.json"));
+const streets = streetSection(raw, []), index = streetIndex(streets.paths), onPaving = pavingTest(streets);
+const fronts = frontsTable(read("data/walk/fronts.json"), listedStyles(read("data/walk/card-facts.json")));
 
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall

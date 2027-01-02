@@ -23,7 +23,7 @@ import {drawnFaces} from "./roofs.mjs";
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
-import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
+import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, centerFront, garageDoors, shopWallsOf, matchSigns, tradeSegment} from "./fronts.mjs";
 import {roofPaint, styleNote} from "./styles.mjs";
 import {LIBRARY} from "./library.mjs";
 import {FRONT, TOWN_HALL} from "./townhall.mjs";
@@ -32,7 +32,7 @@ import {OLD_STATION} from "./stations.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
-import {polygonTest} from "./green-plan.mjs";
+import {pavingTest, polygonTest} from "./green-plan.mjs";
 import {setSteps} from "./steps.mjs";
 import {art} from "../../../viewer/architecture.js";
 
@@ -77,11 +77,15 @@ export function createBuildings(ctx) {
     if (!s) return null;
     if (pavedFor !== s) {
       pavedFor = s;
-      const road = polygonTest(s.roads);
-      onPaving = (x, y) => s.onWalk(x, y) || road(x, y);
+      onPaving = pavingTest(s);
     }
     return onPaving;
   }
+  let onDrive = null, drivesFor = null;
+  const drives = () => {
+    if (drivesFor !== data.streets) [drivesFor, onDrive] = [data.streets, polygonTest(data.streets?.drives)];
+    return onDrive || (() => false);
+  };
   let signs = [], roofColors = null;
   const gunzip = async res => {
     if (!res.ok) throw new Error(res.url + " " + res.status);
@@ -272,6 +276,7 @@ export function createBuildings(ctx) {
         }
         p.shopWalls = p.library === undefined && !p.oldStation ? shopWallsOf(p, index) : [];
         if (p.shopWalls.length) shopRows.add(p.row);
+        garageDoors(p, drives());
         setSteps(p, ground, paved());
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])
@@ -282,7 +287,7 @@ export function createBuildings(ctx) {
         const info = p.info;
         p.record = {row: b[0], struct: b[1], imageryDate: b[2], imagery: b[3], type: b[4], ...box,
           bbox: [bx0, by0, bx1, by1], rings: b[5], whole: b.whole, address: info && info.address || "",
-          ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", roofColor: seen?.color || "", drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-story garage or shed" : "",
+          ...heightRecord(b), name: info && info.name || "", walls: info?.walls || "", roofCover: info?.roof || "", roofColor: seen?.color || "", frontPath: data.frontPaths.has(b[0]), driveway: data.driveways.has(b[0]), drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-story garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           illustration: `${data.roofs.has(b[0]) || b.whole ? (seen ? "Roof texture" : "Roof cover") : `Roof form (${p.roof.form})`}, ${info?.walls ? "wall colors" : "wall finish"}, paint, windows, doors` +

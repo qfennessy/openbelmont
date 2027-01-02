@@ -5,7 +5,13 @@
 import {existsSync, readFileSync, readdirSync} from "node:fs";
 import {join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {terrain} from "../belmont/walk/src/geo.mjs";
+import {centerFront, frontsTable, frontWall, listedStyles, plan, shopWallsOf, streetIndex} from "../belmont/walk/src/fronts.mjs";
+import {inRings, terrain, treeRecords} from "../belmont/walk/src/geo.mjs";
+import {pavingTest} from "../belmont/walk/src/green-plan.mjs";
+import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
+import {roofTable} from "../belmont/walk/src/roofs.mjs";
+import {setSteps} from "../belmont/walk/src/steps.mjs";
+import {streetSection} from "../belmont/walk/src/streets.mjs";
 
 const root = resolve(process.argv[2] || fileURLToPath(new URL("..", import.meta.url)));
 const read = f => readFileSync(join(root, f), "utf8");
@@ -79,6 +85,87 @@ if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json")
   }
   if (tilted.length > 100) fail("data/layers/terrain.json", `streets tilt to one side at ${tilted.length} places, such as ${tilted[0]}`);
   else console.log(`     streets tilt over 1 in 5 at ${tilted.length} places`);
+}
+
+// ---------- front paths and driveways ----------
+// None may run through a building or a tree, on the Town's list or seen by the laser survey. A driveway stays on one lot. Looked at every 2 ft.
+{
+  const cells = new Map(), key = (x, y) => Math.floor(x / 1000) * 1e5 + Math.floor(y / 1000), lots = new Map();
+  const put = (m, rings, id) => {
+    const r = rings[0], xs = r.filter((_, i) => i % 2 === 0), ys = r.filter((_, i) => i % 2);
+    for (let x = Math.floor(Math.min(...xs) / 1000) * 1000; x <= Math.max(...xs); x += 1000) for (let y = Math.floor(Math.min(...ys) / 1000) * 1000; y <= Math.max(...ys); y += 1000) {
+      const k = key(x, y);
+      m.has(k) ? m.get(k).push({rings, id}) : m.set(k, [{rings, id}]);
+    }
+  };
+  const at = (m, x, y) => (m.get(key(x, y)) || []).find(p => inRings(x, y, p.rings))?.id;
+  for (const [f, d] of docs) if (f.startsWith("walk/tiles/")) for (const t of Object.values(d)) {
+    for (const b of t.b) for (const g of b[5]) put(cells, g, b[0]);
+    for (const p of t.p) for (const g of p[3]) put(lots, g, p[0]);
+  }
+  const trees = new Map();
+  for (const t of treeRecords(docs.get("city/trees.json"))) {
+    const k = key(t.x * 10, t.y * 10);
+    trees.has(k) ? trees.get(k).push(t) : trees.set(k, [t]);
+  }
+  const trunk = (x, y) => [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]].some(([a, b]) => (trees.get(key(x + a, y + b)) || []).some(t => Math.hypot(t.x * 10 - x, t.y * 10 - y) < 8));
+  let n = 0;
+  const look = (where, row, points, own) => {
+    const on = new Set();
+    for (const [x, y] of points) {
+      const b = at(cells, x, y), lot = own && at(lots, x, y);
+      if (b !== undefined) return fail(where, `the one of building ${row} runs through building ${b}`);
+      if (trunk(x, y)) return fail(where, `the one of building ${row} runs through a tree`);
+      if (lot) on.add(lot);
+    }
+    if (on.size > 1) fail(where, `the one of building ${row} lies on ${on.size} lots`);
+    n++;
+  };
+  for (const [row, ax, ay, bx, by, w] of docs.get("walk/front-paths.json").rows) {
+    const d = Math.hypot(bx - ax, by - ay), u = (bx - ax) / d, v = (by - ay) / d, points = [];
+    for (let s = 20; s < d; s += 20) for (const o of [-w / 2, 0, w / 2]) points.push([ax + u * s - v * o, ay + v * s + u * o]);
+    look("data/walk/front-paths.json", row, points);
+  }
+  for (const [row, ring] of docs.get("walk/driveways.json").rows) {
+    const xs = ring.filter((_, i) => i % 2 === 0), ys = ring.filter((_, i) => i % 2), points = [];
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += 20) for (let y = Math.min(...ys); y < Math.max(...ys); y += 20) if ([[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].every(([a, b]) => inRings(x + a, y + b, [ring]))) points.push([x, y]);
+    look("data/walk/driveways.json", row, points, true);
+  }
+  // A tree that only the laser survey saw is not drawn on paving, so a trunk there would take the tree away (build/trunks.mjs).
+  const paved = new Map();
+  for (const [row, ring, mouth] of docs.get("walk/driveways.json").rows) for (const g of [ring, mouth]) if (g.length) put(paved, [g], row);
+  for (const [row, ax, ay, bx, by, w] of docs.get("walk/front-paths.json").rows) {
+    const d = Math.hypot(bx - ax, by - ay), u = (by - ay) / d * w / 2, v = (ax - bx) / d * w / 2;
+    put(paved, [[ax + u, ay + v, bx + u, by + v, bx - u, by - v, ax - u, ay - v]], row);
+  }
+  for (const [x, y, , , listed, , tx = x, ty = y] of docs.get("walk/canopy.json").rows) if (!listed && at(paved, tx, ty) !== undefined) fail("data/walk/canopy.json", `a tree stands on the path or driveway of building ${at(paved, tx, ty)}: run trunks.mjs`);
+  // Each path starts at the lowest step that shows. The steps are worked out again here, and a path that was made for other steps fails.
+  const ground = terrain(docs.get("layers/terrain.json")).surface, raw = {}, lines = new Map(), met = new Set();
+  for (const s of ["osm", "city"]) for (const r of docs.get("walk/manifest.json")[s].layers) if (r.key !== "boundary") raw[s + ":" + r.key] = docs.get(r.path.slice(5)).features;
+  const tables = f => new Map(docs.get(f).rows.map(r => [r[0], f.includes("heights") ? {ft: r[1]} : {parts: r[2]}])), heights = tables("walk/heights.json"), levels = tables("walk/levels.json");
+  const roofs = new Map([...docs].filter(([f]) => f.startsWith("walk/roofs/")).flatMap(([, d]) => [...roofTable(d)])), streets = streetSection(raw, []), index = streetIndex(streets.paths), paving = pavingTest(streets), fronts = frontsTable(docs.get("walk/fronts.json"), listedStyles(docs.get("walk/card-facts.json")));
+  for (const r of docs.get("walk/front-paths.json").rows) lines.set(r[0], [...(lines.get(r[0]) || []), r]);
+  for (const [f, d] of docs) if (f.startsWith("walk/tiles/")) for (const t of Object.values(d)) for (const b of t.b) if (lines.has(b[0])) for (const part of roofParts(b, levels)) {
+    const p = plan(part, boxOf(part, heights, ground), fronts.get(part[0]), ground, index, roofs.get(part[0]));
+    if (!p || p.shed) continue;
+    p.front = frontWall(p, index);
+    centerFront(p);
+    p.shopWalls = shopWallsOf(p, index);
+    for (const s of setSteps(p, ground, paving)) {
+      const [nx, ny] = s.way, tread = s.porch ? 0.95 : 1, [[a, b2], [c, e]] = s.rect, seen = [[-s.half, s.half, 0, s.deep]];
+      for (let j = 1; j < s.steps; j++) {
+        const r = s.turn ? (s.turn > 0 ? [a + j - 1, a + j, c, e] : [b2 - j, b2 - j + 1, c, e]) : [a, b2, c + (j - 1) * tread, c + j * tread], u = s.turn ? (s.turn > 0 ? r[1] : r[0]) : (a + b2) / 2, o = s.turn ? (c + e) / 2 : r[3];
+        if (s.bz - j * s.riser > ground(s.door[0] - ny * u + nx * o, s.door[1] + nx * u + ny * o) + 0.35) seen.push(r); // a lawn lies 0.31 ft over the ground
+      }
+      const [u0, u1, o0, o1] = seen.at(-1);
+      for (const l of lines.get(b[0])) {
+        const dx = l[1] / 10 - s.door[0], dy = l[2] / 10 - s.door[1], out = dx * nx + dy * ny, u = dy * nx - dx * ny, h = l[5] / 20;
+        if (!s.hit && Math.max(u0 - u - h, u - h - u1, out - o1, o0 - out - 3) < 0.5) met.add(l);
+      }
+    }
+  }
+  for (const [row, all] of lines) for (const l of all) if (!met.has(l)) fail("data/walk/front-paths.json", `the path of building ${row} does not touch the foot of its steps: run front_paths.mjs`);
+  console.log(`     ${n} front paths and driveways run through no building and no tree, and ${met.size} paths start at the lowest step that shows`);
 }
 
 for (const p of problems.slice(0, 40)) console.log("FAIL " + p);

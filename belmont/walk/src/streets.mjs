@@ -9,7 +9,7 @@
 // What is a record and what is illustration:
 //   walks     City sidewalk outlines (record). Without City: OpenStreetMap sidewalk lines widened to
 //             5 ft (the width is illustration).
-//   drives    City driveway outlines (record).
+//   drives    City driveway outlines (record), and the ones read from aerial pictures (build/driveways.py).
 //   markings  City paint lines (record) widened to 6 in (the width is illustration).
 //   lawns     OpenStreetMap parks and City park, open space, cemetery and recreation outlines.
 //   water     OpenStreetMap water areas and City ponds and Mystic River outlines.
@@ -20,6 +20,7 @@
 //   paths     The street graph: [name, line, major, fromNode, toNode], split where streets share a
 //             vertex, so viewer/navigation.mjs can follow streets and turn at junctions.
 //   trees     City trees [x, y, diameter at breast height in inches or 0] (record).
+//   frontPaths  From the front steps of a house to the sidewalk (drawn by rule, build/front_paths.mjs).
 //   islands   The islands down the middle of a street, read from the State's aerial pictures (record).
 //   parking, lights: not mapped in Medford, always empty.
 //
@@ -1093,10 +1094,11 @@ export function streetSection(layers, trees = []) {
     roads,
     fitRoads,
     walks,
-    drives: areas(["city:driveways"], f => !(f.p && f.p.Type === "UNPAVED")),
+    drives: areas(["city:driveways", "state:driveways"], f => !f.mouth && !(f.p && f.p.Type === "UNPAVED")),
     gravel: areas(["city:driveways"], f => !!(f.p && f.p.Type === "UNPAVED")),
     parking: areas(["city:parking"]),
     walkways: areas(["city:walkways"]),
+    frontPaths: get("drawn:front-paths").map(f => [f.g]), // from a front door to the sidewalk, drawn by rule
     footpaths,
     pathKinds,
     plazas: areas(["osm:parks"], f => paved(f) && !court(f)),
@@ -1136,14 +1138,55 @@ export function streetSection(layers, trees = []) {
   lazy(out, "laneMarks", () => painted().lanes); // the last laneMarks markings are OpenStreetMap lane paint
   lazy(out, "wells", pits);
   let kerbOwners = [];
-  lazy(out, "curbs", () => town ? part("edge").filter(f => f.p.kerb).map(f => f.g[0]) : (city ? kerbLines(walks, index, 9, apronsOf().skip, (kerbOwners = [])) : []));
+  const mouths = out.mouths = get("state:mouths").map(f => f.g); // where a driveway meets the curb: two points at the curb, then two at the sidewalk
+  lazy(out, "curbs", () => town ? cutAtMouths(part("edge").filter(f => f.p.kerb).map(f => f.g[0]), mouths) : (city ? kerbLines(walks, index, 9, apronsOf().skip, (kerbOwners = [])) : []));
   lazy(out, "bands", () => (city && !town ? kerbBands(walks, out.curbs, kerbOwners) : []));
   lazy(out, "aprons", () => apronsOf().polys);
-  lazy(out, "apronKerbs", () => apronsOf().kerbs);
-  lazy(out, "apronSlopes", () => apronsOf().slopes); // [ground r4] [ring] with .d (ft x10 from the kerb per vertex): flare strips beside dropped kerbs
+  lazy(out, "apronKerbs", () => [...apronsOf().kerbs, ...mouths.map(m => m.slice(0, 4))]);
+  lazy(out, "apronSlopes", () => [...apronsOf().slopes, ...mouths.map(m => Object.assign([m], {d: [0, 0, 30, 30]}))]); // [ground r4] [ring] with .d (ft x10 from the kerb per vertex): flare strips beside dropped kerbs
   lazy(out, "ramps", ramps);
   lazy(out, "driveGrid", () => (city ? drivesGrid() : null));
   return out;
+}
+
+/** Curb lines with a gap at the mouth of each driveway. Tenths of a foot. */
+export function cutAtMouths(curbs, mouths) {
+  const cells = new Map(), key = (x, y) => Math.floor(x / 500) * 1e5 + Math.floor(y / 500), near = 15;
+  for (const m of mouths) {
+    const seen = new Set();
+    for (const [x, y] of [[m[0], m[1]], [m[2], m[3]], [(m[0] + m[2]) / 2, (m[1] + m[3]) / 2]]) for (const a of [-near, near]) for (const b of [-near, near]) seen.add(key(x + a, y + b));
+    for (const k of seen) cells.has(k) ? cells.get(k).push(m) : cells.set(k, [m]);
+  }
+  if (!mouths.length) return curbs;
+  return curbs.flatMap(l => {
+    const out = [];
+    let run = [l[0], l[1]], cut = false;
+    for (let k = 2; k < l.length; k += 2) {
+      const [ax, ay, bx, by] = [l[k - 2], l[k - 1], l[k], l[k + 1]], len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, gaps = [], tried = new Set();
+      for (let s = 0; ; s = Math.min(len, s + 250)) {
+        for (const m of cells.get(key(ax + ux * s, ay + uy * s)) || []) {
+          if (tried.has(m)) continue;
+          tried.add(m);
+          const [u0, u1] = [0, 2].map(i => (m[i] - ax) * ux + (m[i + 1] - ay) * uy), off = [0, 2].map(i => Math.abs((m[i + 1] - ay) * ux - (m[i] - ax) * uy));
+          const from = Math.max(0, Math.min(u0, u1)), to = Math.min(len, Math.max(u0, u1));
+          if (to - from > 1 && Math.min(...off) < near) gaps.push([from, to]);
+        }
+        if (s >= len) break;
+      }
+      const joined = []; // two driveways side by side share one gap
+      for (const g of gaps.sort((a, b) => a[0] - b[0])) joined.length && g[0] <= joined.at(-1)[1] + 15 ? (joined.at(-1)[1] = Math.max(joined.at(-1)[1], g[1])) : joined.push(g);
+      for (const [from, to] of joined) {
+        cut = true;
+        run.push(Math.round(ax + ux * from), Math.round(ay + uy * from));
+        if (run.length > 4 || Math.hypot(run[2] - run[0], run[3] - run[1]) > 1) out.push(run);
+        run = [Math.round(ax + ux * to), Math.round(ay + uy * to)];
+      }
+      run.push(bx, by);
+    }
+    if (!cut) return [l];
+    if (run.length > 4 || Math.hypot(run[2] - run[0], run[3] - run[1]) > 1) out.push(run);
+    return out;
+  });
 }
 
 function bounds(l) {

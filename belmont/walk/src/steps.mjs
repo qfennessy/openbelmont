@@ -166,6 +166,19 @@ export function stepsTest(flights) {
   });
 }
 
+const GRASS = 0.35; // feet: a lawn is drawn 0.31 ft over the ground (ground.mjs)
+/** The step of a flight where it meets the ground, counted from the landing (0), and the middle of that step's far edge. On a bank the lowest steps are under the grass. */
+export function footOf(f, ground) {
+  const [nx, ny] = f.way, tread = f.porch ? 0.95 : 1, mid = (f.rect[1][0] + f.rect[1][1]) / 2;
+  const at = j => {
+    const [out, side] = f.turn ? [mid, f.turn * (f.half + j)] : [f.deep + j * tread, f.side];
+    return [f.door[0] - ny * side + nx * out, f.door[1] + nx * side + ny * out];
+  };
+  let j = f.steps - 1;
+  while (j > 0 && f.bz - j * f.riser < ground(...at(j)) + GRASS) j--;
+  return {step: j, at: at(j)};
+}
+
 const FOOT = 3; // feet kept free of bushes before the lowest step
 export const flightAt = (w, cu) => w.flights?.find(f => Math.abs(f.cu - cu) < 0.05);
 
