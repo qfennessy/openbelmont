@@ -238,7 +238,7 @@ export function createUI(ctx) {
     const [best, d] = nearest();
     if (!best) return;
     const next = m.places[(m.places.indexOf(best) + (d < NEAR_PLACE ? 1 : 0)) % m.places.length];
-    const place = d < NEAR_PLACE ? best.name : "", name = mv().street(), phone = innerWidth < 791;
+    const place = d < NEAR_PLACE ? best.name : "", name = mv().street(), phone = innerWidth < 791 || !!ctx.W.ride?.air; // in the air the pads leave less room on a computer, too
     const street = name && (mv().away() > OFF_STREET ? "Near " : "") + (phone ? shortName(name) : name);
     const key = [place, street, next.key].join(">");
     if (key === near) return;
@@ -846,6 +846,7 @@ export function createUI(ctx) {
       showStop({station: name}, document.activeElement?.matches(":focus-visible"), true);
     },
     cityMap: () => cityMap,
+    roundMap: () => minimap,
     notice,
     frame(dt, now) {
       cover(now);
