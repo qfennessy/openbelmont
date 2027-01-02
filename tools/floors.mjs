@@ -3,6 +3,7 @@
 // A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
 // of brick or stone must not have tall blank wall under its lowest windows.
 // Then the two bridges over Route 2: each end against the ground over its whole width, the room below, and the ground beside Route 2.
+// Then how many points on the Town's sidewalks lean from side to side. --sidewalks lists the worst of them.
 import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../belmont/walk/src/geo.mjs";
 import {deckIndex} from "../belmont/walk/src/deck.mjs";
@@ -119,6 +120,50 @@ for (const [r, c] of read("data/layers/terrain.json").fine.squares) {
       if (ft > 0.05) wrong.push(`a step of ${ft.toFixed(2)} ft in the ground at ${spot([px, py])}`);
     }
 }
+// Sidewalks lie nearly flat from side to side, and the grass behind them takes the climb (build/level_walks.py). One point every 2.5 ft
+// on the Town's sidewalks, and the lean there square to the nearest street. A few real ramps and steep corners lean.
+const LEAN = 1 / 12, STEEP = 1 / 3, MOST = 0.015, STEEPEST = 300; // ft in 1, the share of points that may lean more than LEAN, and how many points more than STEEP
+let paved = 0, leans = 0;
+const tipped = [], streetsNear = new Map(), CELL = 60;
+const key = (x, y) => Math.floor(x / CELL) * 1e5 + Math.floor(y / CELL);
+for (const f of raw["osm:streets"]) {
+  const t = f.tags;
+  if (/^(footway|path|steps|cycleway|pedestrian|corridor|proposed|construction|service|track)$/.test(t.highway) || (t.tunnel || "no") !== "no" || (t.bridge || "no") !== "no") continue;
+  for (const l of typeof f.g[0] === "number" ? [f.g] : f.g) for (let i = 2; i < l.length; i += 2) {
+    const [ax, ay, bx, by] = l.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(bx - ax, by - ay);
+    for (let s = Math.min(2, n / 2); s < n; s += 4) {
+      const p = [ax + (bx - ax) * s / n, ay + (by - ay) * s / n, (ay - by) / n, (bx - ax) / n, t.name || "a street with no name"], k = key(p[0], p[1]);
+      streetsNear.has(k) ? streetsNear.get(k).push(p) : streetsNear.set(k, [p]);
+    }
+  }
+}
+for (const f of read("data/city/sidewalks.json").features) {
+  const rings = (typeof f.g[0] === "number" ? [f.g] : f.g).map(r => r.map(v => v / 10)), xs = rings[0].filter((v, k) => k % 2 === 0), ys = rings[0].filter((v, k) => k % 2);
+  for (let y = Math.ceil(Math.min(...ys) / 2.5) * 2.5; y < Math.max(...ys); y += 2.5) {
+    const cross = []; // where the outline crosses this line, from west to east: inside is between the first and the second, and so on
+    for (const r of rings) for (let k = 0, n = r.length; k < n; k += 2) {
+      const ax = r[k], ay = r[k + 1], bx = r[(k + 2) % n], by = r[(k + 3) % n];
+      if (ay > y !== by > y) cross.push(ax + (bx - ax) * (y - ay) / (by - ay));
+    }
+    cross.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cross.length; k += 2) for (let x = Math.ceil(cross[k] / 2.5) * 2.5; x < cross[k + 1]; x += 2.5) {
+      let near = null, far = CELL;
+      for (const dx of [-CELL, 0, CELL]) for (const dy of [-CELL, 0, CELL]) for (const p of streetsNear.get(key(x + dx, y + dy)) || []) {
+        const d = Math.hypot(p[0] - x, p[1] - y);
+        if (d < far) [near, far] = [p, d];
+      }
+      if (!near) continue;
+      const [, , u, v, name] = near, lean = Math.abs(ground(x + u * 0.05, y + v * 0.05) - ground(x - u * 0.05, y - v * 0.05)) / 0.1;
+      paved++;
+      if (lean > LEAN) leans++;
+      if (lean > STEEP) tipped.push({lean, name, at: [x, y]});
+    }
+  }
+}
+tipped.sort((a, b) => b.lean - a.lean);
+const tips = leans > paved * MOST || tipped.length > STEEPEST;
+console.log(`${tips ? "FAIL" : "ok  "} ${leans} of ${paved} points on sidewalks (${(leans / paved * 100).toFixed(2)}%) lean more than 1 ft in 12 from side to side, and ${tipped.length} more than 1 in 3`);
+if (process.argv.includes("--sidewalks")) for (const t of tipped.slice(0, 40)) console.log(`     ${t.lean.toFixed(2)} ft in 1, ${t.name}, ${spot(t.at)}`);
 for (const w of wrong.slice(0, 20)) console.log("FAIL " + w);
 console.log(wrong.length ? `FAIL ${wrong.length} places on or beside Route 2` : `ok   both bridges over Route 2 meet the ground within ${joint.toFixed(1)} ft, with ${room.toFixed(1)} ft of room below; Route 2 tilts at most ${bend.toFixed(2)} ft in 1 at ${flat} places; no step in the ground beside it`);
-process.exit(bad.size || lost.length || wrong.length ? 1 : 0);
+process.exit(bad.size || lost.length || wrong.length || tips ? 1 : 0);

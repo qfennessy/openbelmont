@@ -41,9 +41,10 @@ OX, OY, M = 743000, 2969000, 3937 / 1200  # the grid's origin, and US survey fee
 NO_STREET = {"footway", "path", "steps", "cycleway", "pedestrian", "corridor", "proposed", "construction"}
 HIGHWAY = {"motorway", "motorway_link", "trunk", "trunk_link"}
 FINE, BESIDE, MISS, NEARLY = 5, 110, (1, 5), 0.7  # feet: between fine posts, from the middle of Route 2, and off the survey on a street and elsewhere
-CLOSE = 0.08 # feet: as NEARLY, away from Route 2
+CLOSE = 0.08  # feet: as NEARLY, away from Route 2
 RIM = 3  # feet past the edge of the Town's pavement and sidewalks
 JOINT = 65  # feet: every square this close to a bridge over Route 2 is a fine one, so that the two ends of its deck meet the ground
+FEW = 10  # squares: stop when a turn adds no more than this
 LEAN = 1 / 12  # a sidewalk that leans more than this from side to side gets fine posts
 SMALL = {"service", "track"}  # driveways and tracks count once, as lawns do
 
@@ -268,9 +269,10 @@ for turn in range(8):  # a square that is fitted again without its neighbors may
     beyond = square(lean) + np.where(np.abs(d[:, 0]) > np.abs(d[:, 1]), np.sign(d[:, 0]), -C * np.sign(d[:, 1])).astype(int)
     more = np.unique(np.r_[finer, beside[(np.where(paved, off_by / MISS[0], off_by / MISS[1]) > 1).any(1) | joint], np.where(np.isin(square(lean), finer), np.where(np.abs(d).max(1) > 0.3, beyond, square(lean)), square(lean))])
     print(f"   {len(finer)} finer squares, {len(lean)} of {len(walks.points)} points on sidewalks lean")
-    if len(more) == len(finer):
-        break
+    few = len(more) - len(finer) <= FEW
     finer = more
+    if few:
+        break
 V = fit(np.intersect1d(finer, beside))
 fine = finest(V, finer)
 print(f"finer posts in {len(fine)} squares, {np.isin(finer, beside).sum()} of them beside Route 2; {leaning(V, fine).mean():.2%} of the sidewalks lean more than 1 ft in 12")
@@ -290,12 +292,13 @@ def tilting(T):
 
 
 before = tilting(T)
-for k in ("was", "bridges"):  # bridges.py writes these again
+for k in ("was", "was_fine", "bridges"):  # bridges.py writes these again
     T.pop(k, None)
 T["grid"] = dict(west=W, north=N, step=STEP, cols=C, rows=R)
 T["min_ft"], T["max_ft"] = round(float(V.min()) / 10, 1), round(float(V.max()) / 10, 1)
 T["values"] = V.reshape(R, C).tolist()
-T["fine"] = dict(step=FINE, squares=fine)  # row and column of the north-west post, then the posts from there: east, then south
+highway_first = sorted(zip(~np.isin(finer, beside), fine), key=lambda f: bool(f[0]))
+T["fine"] = dict(step=FINE, beside=int(np.isin(finer, beside).sum()), squares=[f for _, f in highway_first])  # the first `beside` lie beside Route 2. Each: row and column of the north-west post, then the posts from there: east, then south
 T["fit"] = "Posts are set together so that the drawn ground lies closest to the survey. Points on streets count 100 times (build/level_streets.py)"
 print("places that tilt over 1 in 5: before", before, "after", tilting(T))
 path.write_text(json.dumps(T, separators=(",", ":"), ensure_ascii=False))
