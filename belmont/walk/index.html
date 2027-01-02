@@ -31,7 +31,13 @@
   <div class="top"><h2 id="weatherTitle">Time and weather</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
   <p class="onRecord small">Only what is on record is shown now, and no record gives the light. Show the rest to change it.</p>
   <div id="lightBar"></div>
-  <p class="small">The light and the weather are drawn. Shadows are approximate.</p>
+  <fieldset id="clock">
+    <legend>Date and time</legend>
+    <label>Date <input id="clockDate" type="date" min="1900-01-01" max="2100-12-31"></label>
+    <label>Time <input id="clockTime" type="range" min="0" max="1439" step="5"> <output id="clockShown"></output></label>
+    <div><button id="clockNow" type="button" aria-pressed="false">Now</button> <button id="clockUsual" type="button" hidden>Usual light</button></div>
+    <p class="small"><span id="clockSun"></span> Belmont time. Where the sun and moon stand is worked out. The weather, stars and lights are drawn. Shadows are approximate.</p>
+  </fieldset>
 </section>
 <section id="trains" class="card panel" role="dialog" aria-labelledby="trainsTitle" tabindex="-1" hidden>
   <div class="top"><h2 id="trainsTitle">Trains</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>

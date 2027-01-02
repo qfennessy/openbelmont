@@ -28,6 +28,16 @@ body.keys::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23263752' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}
 #weather select:disabled{opacity:.55;cursor:default}
 #lightBar label{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 12px;font-weight:600}
+#clock{border:0;margin:4px 0 0;padding:0 12px;min-width:0;display:grid;gap:4px}
+#clock:disabled{opacity:.55}
+#clock p{margin:2px 0 4px}
+#clock legend{margin:8px 0 2px;padding:0;font-weight:700}
+#clock label{display:flex;align-items:center;gap:10px;min-height:44px}
+#clock input[type=date]{font:inherit;font-size:16px;color:var(--ink);min-height:44px;padding:4px 10px;border:1px solid #8fa39b;border-radius:10px;background:#fff;min-width:0}
+#clock input[type=range]{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--pine)}
+#clock output{min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
+#clock button{font:inherit;min-height:44px;padding:7px 16px;border:1px solid #8fa39b;border-radius:999px;background:#fff;color:var(--ink);cursor:pointer}
+#clock button[aria-pressed=true]{background:var(--ink);color:#fff}
 #status:empty{display:none}
 #displaySwitches{display:grid}
 #displaySwitches:empty{display:none}

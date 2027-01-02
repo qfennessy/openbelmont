@@ -25,7 +25,7 @@ import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, driv
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {bridgeAt, bridgeMesh, cutAt, cutMeshes, deckAt, deckMesh, levelCrossing, railBed} from "./bridge.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
-import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
+import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, busLights, vertexLambert} from "./life-props.mjs";
 
 const FT = 3.28084;
 // Fleet dimensions follow viewer/walk-trains.js (Railwayback fleet records); the Orange Line cars are
@@ -1793,6 +1793,7 @@ export function createLife(ctx) {
     const mesh = new THREE.Mesh(busShape, vertexLambert(THREE));
     mesh.userData = live ? {live, keep: true} : {illustration: LIFE_ILLUSTRATIONS.transit, keep: true};
     mesh.name = live ? "Bus (live position)" : "MBTA bus (illustration)";
+    mesh.add(busLights(THREE));
     // Both answer a tap: a live bus's card offers Ride along (ride-panel.mjs); an illustrated one's says
     // it cannot be ridden and how to see the live ones (userData.transit).
     if (!live) mesh.userData.transit = "bus";
@@ -2139,8 +2140,9 @@ export function createLife(ctx) {
     clock += dt;
     // The Light menu's dusk look lights the lamps and vehicle lights (asked of the light module).
     const light = ctx.get("light");
-    const dusk = !!(light && light.look && DUSK_LOOKS.has(light.look()));
+    const dusk = !!(light && light.look && DUSK_LOOKS.has(light.look()) || light?.lamps?.());
     if (dusk !== lit) setNight((lit = dusk));
+    if (fleet && fleet.shone !== lit) fleet.shine(!lit);
     const cx = ctx.camera.position.x, cy = -ctx.camera.position.z;
     recheckSignals(dt);
     for (const sets of signalSets.values()) for (const s of sets) s.set(clock, cx, cy);

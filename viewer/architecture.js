@@ -16,6 +16,7 @@ export const art = {
   lite: { value: false },
   day: { value: 1 },
   glow: { value: 0 },
+  late: { value: 0 }, // more rooms stand dark (rooms.js ocLate)
   depth: { value: 1 },
 };
 
@@ -90,7 +91,7 @@ export function shadeArchitecture(material, kind = "wall") {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { ocOn: art.on, ocDepth: art.depth, ocSun: art.sun, ocCool: art.cool, ocWarm: art.warm });
     if (facade) Object.assign(shader.uniforms,
-      { ocHigh: art.high, ocLow: art.low, ocLite: art.lite, ocDay: art.day, ocGlow: art.glow });
+      { ocHigh: art.high, ocLow: art.low, ocLite: art.lite, ocDay: art.day, ocGlow: art.glow, ocLate: art.late });
     // wallInfo holds the eave height and a seed. Meshes without it read zero, meaning no eave.
     shader.vertexShader = `
       attribute vec2 wallInfo;
@@ -110,7 +111,7 @@ export function shadeArchitecture(material, kind = "wall") {
       ${facade ? "vRay = ocAt.xyz-cameraPosition;" : ""}
       vWall = wallInfo;
       vec3 ocFace = inverseTransformDirection(transformedNormal,viewMatrix);
-      vTurn = vec3(1.-smoothstep(.35,.75,abs(ocFace.y)),dot(ocFace.xz,normalize(ocSun.xz)),ocFace.y);
+      vTurn = vec3(1.-smoothstep(.35,.75,abs(ocFace.y)),dot(ocFace.xz,normalize(ocSun.xz))*length(ocSun),ocFace.y);
     `);
     shader.fragmentShader = (kind === "ground" ? "#define OC_GROUND\n" : "") + shadeGLSL + (facade ? `
       uniform vec3 ocSun, ocHigh, ocLow;
