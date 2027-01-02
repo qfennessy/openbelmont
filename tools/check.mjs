@@ -1444,6 +1444,52 @@ async function atNight(page, problems, place) {
   if (day.light.look !== "springAfterRain" || /light=|date=/.test(day.link) || await lit()) problems.push("Usual light does not bring back the day: " + JSON.stringify(day.light));
 }
 
+// Back and Forward bring the spot, the light and the year of each address, whichever of them was chosen in between.
+async function backAndForward(page, problems) {
+  const spots = {start: "#590,-4878,118", next: "#789,925,30"};
+  const see = () => page.evaluate(() => {
+    const s = belmontWalk.ctx.state;
+    return {x: s.x, y: s.y, light: belmontWalk.stats().light.look, time: s.time, year: s.year, ages: s.ages, open: !document.querySelector("#years").hidden, address: location.search + location.hash};
+  });
+  const expect = async (what, hash, want) => {
+    const [x, y] = hash.slice(1).split(",").map(Number);
+    let got;
+    for (let i = 0; i < 12 * SLOW; i++) {
+      got = await see();
+      if (Math.hypot(got.x - x, got.y - y) < 3 && Object.entries(want).every(([k, v]) => got[k] === v)) return;
+      await page.waitForTimeout(250);
+    }
+    problems.push(`${what}: wanted ${hash} ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+  };
+  const usual = {light: "springAfterRain", year: null, ages: false, open: false};
+  const choices = {
+    light: [{light: "time", time: 1290, year: null, open: false}, /light=time&date=2026-12-21&time=21:30/, async () => {
+      await menu(page, "weather");
+      await page.locator("#clockDate").fill("2026-12-21");
+      await page.locator("#clockTime").fill("1290");
+    }],
+    year: [{light: "springAfterRain", year: 1922, open: true}, /year=1922/, async () => {
+      await menu(page, "past");
+      await page.locator("#yearGone").click();
+    }],
+  };
+  for (const [name, [chosen, inAddress, choose]] of Object.entries(choices)) {
+    await page.goto("about:blank");
+    await page.goto(`${origin}/walk/${spots.start}`);
+    await settled(page);
+    await page.evaluate(h => (location.hash = h), spots.next);
+    await expect(`a link within the page, before the ${name}`, spots.next, usual);
+    await choose();
+    await page.waitForFunction(r => new RegExp(r).test(decodeURIComponent(location.search)), inAddress.source, {timeout: 5000 * SLOW}).catch(() => problems.push(`the address does not keep the ${name}`));
+    await page.evaluate(() => history.back());
+    await expect(`Back after a choice of ${name}`, spots.start, usual);
+    await page.evaluate(() => history.forward());
+    await expect(`Forward to a choice of ${name}`, spots.next, chosen);
+    await page.evaluate(() => history.back());
+    await expect(`Back again from a choice of ${name}`, spots.start, usual);
+  }
+}
+
 for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !isScreens(p) && !/^walks(:|$)/.test(p))) {
   const {page, problems} = await open();
   try {
@@ -1717,7 +1763,10 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
     }
     await named(page, problems, "the walk");
     await narrow(page, problems, "the walk");
-    if (place === "cushing-square" && options.mode !== "geometry") await atNight(page, problems, place); // last: it loads the page anew
+    if (place === "cushing-square" && options.mode !== "geometry") { // last: they load the page anew
+      await atNight(page, problems, place);
+      await backAndForward(page, problems);
+    }
   } catch (e) {
     problems.push(said(e));
   }

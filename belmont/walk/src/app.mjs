@@ -304,11 +304,20 @@ async function start() {
     modules.movement.goAddress(target.x, target.y);
     target = null;
   };
-  addEventListener("hashchange", () => {
+  // Back, Forward and a link within the page: the light, the year and the spot follow the address. A browser says "popstate"
+  // for each of them. "hashchange" comes only when nothing before the # differs, and after a choice of light or year it does.
+  let arrived = null;
+  const arrive = e => {
+    if (e.type === "hashchange" && arrived === location.href) return;
+    arrived = location.href;
+    modules.light.follow(location.search);
+    modules.time.follow(location.search);
     if ((target = readTarget(location.hash))) return faceTarget();
     const s = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
     if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1 || s.level && s.level !== ctx.state.level) modules.movement.goTo(s.x, s.y, s.heading, s.level);
-  });
+  };
+  addEventListener("popstate", arrive);
+  addEventListener("hashchange", arrive);
   // A link to a guided walk (?walk=name) opens at its first stop.
   const walkLink = new URLSearchParams(location.search).get("walk"), stop = modules.walks.first(walkLink);
   if (stop) Object.assign(ctx.state, {x: stop.x, y: stop.y, heading: stop.h, place: null, level: null});

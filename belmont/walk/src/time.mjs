@@ -13,7 +13,7 @@
 //   colours change, and "shade" when the shadows are due.
 import {OLD_MAPS} from "./oldmap.mjs";
 import {SPAN} from "./gone.mjs";
-import {readdress} from "./geo.mjs";
+import {readState, readdress} from "./geo.mjs";
 
 const FIRST = 1800, OPENS_AT = 1950, RISE = 3; // years a building takes to rise in play
 // Oldest to newest, dark to light in one warm run, 25 years each. The grey for no year is outside the run.
@@ -204,6 +204,17 @@ export function createTime(ctx) {
     open(false);
     address();
   }
+  /** The year that the page's address asks for, after Back or Forward (app.mjs). */
+  function follow(search) {
+    const {year: y, ages: a} = readState(search, "", ctx.data.manifest.places), want = y ? Math.max(FIRST, Math.min(last, y)) : last;
+    if (want === (on ? year : last) && a === (on && ages)) return;
+    if (want === last && !a) return open(false);
+    ages = a;
+    if (!on) return open(true, want);
+    playing = false;
+    year = want;
+    apply(performance.now());
+  }
   /** What the button at the top says while another year is on and this panel is not in sight, or "". */
   const sign = () => (!past() && !(on && ages)) || $("#years").checkVisibility() ? "" : `${past() ? year : "Colored by age"} · Back to today`;
 
@@ -276,6 +287,6 @@ export function createTime(ctx) {
     }
   }
 
-  return {wire, enter, leave, sign, isOpen: () => !$("#years").hidden, frame, mode: () => on && show(), mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
+  return {wire, enter, leave, follow, sign, isOpen: () => !$("#years").hidden, frame, mode: () => on && show(), mapNote, past, gone, colour, built, dress, year: () => year, last, on: () => active(), ages: () => on && ages,
     moving: () => active() && (playing || performance.now() - changedAt < 350), version: () => version};
 }
