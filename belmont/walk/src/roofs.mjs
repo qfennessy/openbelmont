@@ -2,6 +2,8 @@
 // roof, where they meet and how high they are. A record, so Geometry mode draws them too. Everything here is in
 // feet, with heights above sea level, as in the rest of the walk. No THREE, so Node can check it.
 
+import {MENDED} from "./mended.mjs";
+
 const STEP = 0.35; // feet: a smaller step between two faces is rounding, and is not drawn
 const ALONG = 0.0349; // about 2 degrees: walls this close to one line are one wall
 
@@ -66,10 +68,12 @@ const TILT = 0.2; // how much such a strip must rise along the wall behind it, i
 /**
  * The roof as Illustrated draws it. The survey and the mapped outline can be a few feet apart, and then a strip at the edge of
  * a house gets a low piece of roof that slopes sideways: its edge crosses the wall behind it at a slant. There the roof behind
- * is drawn on to the edge of the house. Geometry keeps the measured faces (roofFaces). `thin` counts the strips.
+ * is drawn on to the edge of the house, on the houses where that was seen to look better (mended.mjs). Geometry keeps the
+ * measured faces (roofFaces). `thin` counts the strips.
  */
 export function drawnFaces(rec) {
   if (rec.drawn) return rec.drawn;
+  if (!MENDED[rec.raw[0]]) return (rec.drawn = roofFaces(rec));
   const shape = atCorners(roofFaces(rec)), v = shape.v.slice(), plain = f => [{a: f.a, b: f.b, z: f.z, ring: f.ring}];
   const parts = shape.faces.map(plain);
   let thin = 0, drawn = shape;
@@ -131,7 +135,7 @@ function weld(v, from, faces) {
   })}));
 }
 
-const NARROW = 6; // feet: a piece of wall less wide than this that stands over what is beside it looks like a tower
+const NARROW = 10; // feet: a piece of wall less wide than this that stands over what is beside it looks like a tower
 
 /**
  * Where the roof line along the walls has a narrow tower, or half a gable that stands up like a spike, and did not have it in
@@ -263,6 +267,8 @@ function strip(shape, f, v, ring) {
       const on = one([fj, ...front.filter(c => at(c)[0] > lo && at(c)[0] < hi), ...(sliver(right) ? right : [fi, i]), ...(sliver(left) ? left : [j])]);
       // Nothing is drawn higher than the highest point measured.
       if (on.some(c => over.face.z(...v[c]) > high + 0.5)) continue;
+      // A roof drawn on that comes down below the strip it covers would hang in front of the wall.
+      if (on.some(c => over.face.z(...v[c]) < f.z(...v[c]) - 0.5)) continue;
       if (on.length < 3 || planArea(v, on) < 0.5 || rest.some(r => planArea(v, r) < 0)) continue;
       return {on: {a: over.face.a, b: over.face.b, z: over.face.z, ring: on}, rest, over: over.face};
     }

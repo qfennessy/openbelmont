@@ -11,7 +11,7 @@
 //
 // Units are feet on the Medford grid: x east, y north, z up (NAVD88 from the terrain).
 
-import {cutTop, drawnFaces, stepsIn, wallTop} from "./roofs.mjs";
+import {cutTop, drawnFaces, stepsIn, topAt, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
 import {GIVEN, setWalls} from "./given.mjs";
 import {BRICK_TINTS, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
@@ -539,6 +539,26 @@ export function groundAlong(ground, w, u0 = 0, u1 = w.len) {
     z = Math.max(z, ground(w.x0 + (w.x1 - w.x0) * t + w.nx, w.y0 + (w.y1 - w.y0) * t + w.ny));
   }
   return z;
+}
+
+/** Where a gable that stands high enough over the storeys has its one or two attic windows: {mid, half, count, z}, or null. */
+export function atticSpot(w, zBody) {
+  const z = zBody + 7.5;
+  // The widest part of the gable that is 7 feet over the storeys.
+  let best = null, from = null;
+  const n = Math.ceil(w.len / 0.5);
+  for (let i = 0; i <= n + 1; i++) {
+    const u = Math.min(w.len, i * w.len / n), high = i <= n && topAt(w.tops, u) >= z;
+    if (high && from === null) from = u;
+    if (!high && from !== null) {
+      const to = Math.min(w.len, (i - 1) * w.len / n);
+      if (!best || to - from > best[1] - best[0]) best = [from, to];
+      from = null;
+    }
+  }
+  if (!best || best[1] - best[0] < 3.6) return null;
+  const count = best[1] - best[0] >= 8.5 ? 2 : 1;
+  return {mid: (best[0] + best[1]) / 2, half: count * 2.1, count, z};
 }
 
 /** Classes whose street walls carry shopfronts on a tall ground storey. */

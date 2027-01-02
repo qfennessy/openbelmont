@@ -8,9 +8,11 @@ import {terrain} from "../belmont/walk/src/geo.mjs";
 import {deckIndex} from "../belmont/walk/src/deck.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
 import {drawnFaces, porch, roofFaces, roofTable, spikes} from "../belmont/walk/src/roofs.mjs";
+import {MENDED} from "../belmont/walk/src/mended.mjs";
+import {faults} from "./mended.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
-import {bays, centerFront, coveredBays, doorBay, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, porchLevels, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
+import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json")), ground = land.surface;
@@ -26,16 +28,9 @@ const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopf
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = {};
-// Where the front door stands and how many storeys of porch it has: [x, y, porch], or null with no door.
-const entrance = p => {
-  p.front = frontWall(p, index);
-  centerFront(p);
-  const w = p.walls[p.front];
-  if (!w || !["house", "threedecker", "apartment", "civic"].includes(p.cls)) return null;
-  const {n, slot, inset} = bays(w), u = (inset + slot * (doorBay(p, w) + 0.5)) / w.len;
-  return [w.x0 + (w.x1 - w.x0) * u, w.y0 + (w.y1 - w.y0) * u, porchLevels(p)];
-};
-const moved = []; // homes whose door or porch is elsewhere because a roof is drawn on to its edge
+// Roofs drawn on to the edge of the house. To try more houses: --also 4088,3269 (rows in the data).
+for (const row of (process.argv[process.argv.indexOf("--also") + 1] || "").split(",")) if (process.argv.includes("--also")) MENDED[row] ??= fronts.get(+row)?.address;
+const worse = []; // what such a roof makes worse
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
@@ -45,8 +40,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       const roof = roofs.get(b[0]);
       if (roof?.raw && !b.whole && drawnFaces(roof).thin) {
         const was = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, {...roof, drawn: {...roofFaces(roof), thin: 0}});
-        const from = was && entrance(was), to = from && entrance(p);
-        if (from && (!to || Math.hypot(from[0] - to[0], from[1] - to[1]) > 0.5 || from[2] !== to[2])) moved.push(p.info?.address || b[0]);
+        for (const f of was ? faults(was, p, roofFaces(roof), drawnFaces(roof), index) : []) worse.push(`${p.info?.address || b[0]} (${b[0]}): ${f}`);
       }
       // Every wall seen in a photograph must still be found on its building.
       if (p.look.given && p.info.main) for (const k of ["walls", "shops"]) found[p.info.address + " " + k] = Math.max(found[p.info.address + " " + k] || 0, p.walls.filter(w => k === "walls" ? w.layout : w.shops).length);
@@ -152,11 +146,15 @@ function strips({v, faces, sides}) {
   return n;
 }
 const shapes = [...roofs.values()].filter(r => r.raw), crossed = shapes.filter(r => strips(roofFaces(r))).length, still = shapes.filter(r => strips(drawnFaces(r))).length;
-const MOST = 360; // the rest would get a narrow tower or a spike, or jump more than before, so they stay as measured
-const sharp = shapes.filter(r => drawnFaces(r).thin && spikes(drawnFaces(r), roofFaces(r)).length).length;
-const mended = shapes.filter(r => drawnFaces(r).thin).length;
-console.log(`${still > MOST ? "FAIL" : "ok  "} a low strip of roof crosses a taller wall on ${still} houses, of ${crossed} in the survey; ${mended} roofs are drawn on to their edge`);
+const changed = [...roofs].filter(([, r]) => r.raw && drawnFaces(r).thin).map(([row]) => row);
+for (const [row, address] of Object.entries(MENDED)) {
+  if (fronts.get(+row)?.address !== address) worse.push(`${address}: row ${row} is now ${fronts.get(+row)?.address || "another building"}, so mended.mjs needs new numbers`);
+  else if (!changed.includes(+row)) worse.push(`${address} (${row}): on the list in mended.mjs, but its roof does not change`);
+}
+for (const r of roofs.values()) if (r.raw && drawnFaces(r).thin) for (const s of spikes(drawnFaces(r), roofFaces(r))) worse.push(`${MENDED[r.raw[0]]} (${r.raw[0]}): a ${s.kind}`);
+console.log(`     a low strip of roof crosses a taller wall on ${still} houses, of ${crossed} in the survey; those stay as measured`);
 for (const w of wrong.slice(0, 20)) console.log("FAIL " + w);
 console.log(wrong.length ? `FAIL ${wrong.length} places on or beside Route 2` : `ok   both bridges over Route 2 meet the ground within ${joint.toFixed(1)} ft, with ${room.toFixed(1)} ft of room below; Route 2 tilts at most ${bend.toFixed(2)} ft in 1 at ${flat} places; no step in the ground beside it`);
-console.log(`${sharp || moved.length ? "FAIL" : "ok  "} of those roofs, ${sharp} got a narrow tower or a spike, and ${moved.length} homes had the front door or porch moved ${moved.slice(0, 5).join("; ")}`);
-process.exit(bad.size || sharp || moved.length || still > MOST || lost.length || wrong.length ? 1 : 0);
+for (const w of worse.slice(0, 20)) console.log("FAIL " + w);
+console.log(worse.length ? `FAIL ${worse.length} faults on roofs drawn on to their edge` : `ok   ${changed.length} roofs are drawn on to their edge, with no new tower, loose flap, lost or crossed window, or moved door, porch or shopfront`);
+process.exit(bad.size || worse.length || lost.length || wrong.length ? 1 : 0);
