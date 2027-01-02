@@ -28,6 +28,9 @@ node tools/check.mjs                  # landing page, place pages, Belmont Cente
 node tools/check.mjs --size 390x844   # the same on a phone
 node tools/snap.mjs                   # the photo app
 node tools/floors.mjs                 # every shopfront and window against the ground, and the bridges over Route 2
+node tools/check.mjs screens          # the first screen at six sizes, by touch on a phone
+node tools/check.mjs keyboard walk    # the walk without a mouse, and Walk pressed at every place and stop
+node --test tools/*.test.mjs          # the names at a corner, and saved choices
 node tools/check.mjs bridges          # walks over and under both bridges over Route 2
 node tools/data.mjs                   # no private details in the data, and terms for every layer
 ```
@@ -35,6 +38,12 @@ node tools/data.mjs                   # no private details in the data, and term
 GitHub runs all of these on every pull request and after every merge (`.github/workflows/check.yml`). `SLOW=4` makes the browser check wait four times as long, for a busy computer.
 
 `node tools/pictures.mjs` retakes the landing page's pictures. Add names to retake only some.
+
+## The first screen
+
+Five controls are always there: **Where to?**, **Menu**, the round map, **Walk** and **Bike**. Everything else is one tap inside one of them, or shows only when it is of use, such as the streets at a corner. `screen/` holds this first screen: `screen.html`, `screen.css`, `screen.mjs`, and `access.mjs` for screen readers. The files there are the same in Open Charlottesville and Open Belmont, so make a change in both. Each town has its own lines of the Menu and its own words, here in `belmont/walk/src/menu.mjs`.
+
+A new feature gets a line in the Menu, a switch in Settings or a place on a card, not a button of its own.
 
 ## What is real
 
@@ -54,7 +63,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 
 ## Street photos and mistakes
 
-In the walk, press the street name for a link to the spot, a street photo and a mistake report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here. At a bridge over Route 2, `&level=over` or `&level=under` says which level.
+In the walk, **Menu → Share this spot** has a link to the spot and a street photo, and **Menu → Report a mistake** has the report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here. At a bridge over Route 2, `&level=over` or `&level=under` says which level.
 
 A street photo opens Google Street View in a new tab. Looking is fine. Copying is not. Nobody may copy from Street View, trace it or measure from it for this map, whether a picture, a name or a size. [Google's guidelines](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) forbid it. The same goes for anyone helping to build the map, person or program.
 

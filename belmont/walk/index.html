@@ -23,65 +23,76 @@
 </head>
 <body data-mode="illustrated">
 <noscript><div class="plain"><h1>Belmont in 3D</h1><p>The walk needs JavaScript. You can read about these places without it:</p><ul>{{PLACE_LINKS}}</ul><p><a href="../">Home page</a></p></div><style>.plain{position:fixed;inset:0;z-index:99;overflow:auto;padding:24px;background:#fcf4e5}</style></noscript>
-<canvas id="scene" tabindex="0" role="application" aria-label="Street-level 3D view of Belmont. Enter reads the building ahead. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Page Up and Page Down look up and down, Space starts and pauses Walk. From the rooftops, plus and minus zoom. Click a structure or the ground to read its record."></canvas>
+<canvas id="scene" tabindex="0" role="application" aria-label="Street-level 3D view of Belmont. Enter reads the building ahead. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Page Up and Page Down look up and down, Space starts and stops Walk. From above, plus and minus zoom. Click a structure or the ground to read its record."></canvas>
 <div id="backdrop" aria-hidden="true"></div>
-<header class="bar">
-  <h1 class="sr">Belmont Walk</h1>
-  <div class="card" id="searchbox">
-    <a class="back" href="../" aria-label="Open Belmont home page" title="Home page"><span aria-hidden="true">←</span><span class="backName">Home</span></a>
-    <input id="search" type="search" placeholder="Search a street, place, shop or address" aria-label="Search a street, place, shop, station or address" autocomplete="off" spellcheck="false">
-    <div id="results" role="listbox" aria-label="Search results"></div>
+<h1 class="sr">Belmont Walk</h1>
+{{SCREEN}}
+<section id="weather" class="card panel" role="dialog" aria-labelledby="weatherTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="weatherTitle">Time and weather</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <p class="onRecord small">Only what is on record is shown now, and no record gives the light. Show the rest to change it.</p>
+  <div id="lightBar"></div>
+  <p class="small">The light and the weather are drawn. Shadows are approximate.</p>
+</section>
+<section id="trains" class="card panel" role="dialog" aria-labelledby="trainsTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="trainsTitle">Trains</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <p id="trainNext"></p>
+  <p id="trainWhen" class="small"></p>
+  <button type="button" class="row" data-station="Belmont">Next trains at Belmont station</button>
+  <button type="button" class="row" data-station="Waverley">Next trains at Waverley station</button>
+  <h3>See one go by</h3>
+  <button type="button" class="row" data-go="belmont">Watch at Belmont station</button>
+  <button type="button" class="row" data-go="brighton">Watch at Brighton Street</button>
+  <button type="button" class="row" id="trainBring">Bring one now</button>
+  <p id="trainStill" class="small" hidden>No trains are drawn now. They need today’s year, Street life on in Settings, and the drawn parts shown.</p>
+  <p class="small" id="trainNote" role="status"></p>
+</section>
+<section id="real" class="card panel" role="dialog" aria-labelledby="realTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="realTitle">What is real?</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <button id="records" type="button" class="row switch" role="switch" aria-checked="false">Show only what is on record</button>
+  <p id="illustration" class="small">{{NOTE}}</p>
+  <div id="geoKey" role="group" aria-label="What the colors mean" hidden></div>
+  <p class="onRecord small">Estimates stay too. No windows, people or other made-up things are drawn.</p>
+  <button type="button" class="row" data-panel="sources-panel">Sources and licenses</button>
+  {{REAL}}
+  <p class="small">{{REAL_CREDIT}}</p>
+</section>
+<section id="share" class="card panel" role="dialog" aria-labelledby="shareTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="shareTitle">Share this spot</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <p>The link opens the walk here, looking the same way.</p>
+  <p><button id="spotLink" type="button">Copy a link to this spot</button> <span id="spotSaid" role="status"></span></p>
+  <h3>See a photo of this spot</h3>
+  <p id="sharePhoto"></p>
+  <p class="small" data-here="why" id="shareWhy"></p>
+</section>
+<section id="settings" class="card panel" role="dialog" aria-labelledby="settingsTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="settingsTitle">Settings</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <h3>Walking</h3>
+  <label><input id="stroll" type="checkbox"> Walk at a slow stroll</label>
+  <label><input id="quick" type="checkbox"> Run and Bike twice as fast</label>
+  <label><input id="extrasSwitch" type="checkbox"> Show extra walking buttons</label>
+  <label><input id="letters" type="checkbox" checked> Letter keys: W A S D, Q, E and M</label>
+  <label><input id="capture" type="checkbox"> Capture mouse on click (Esc to exit)</label>
+  <h3>Show</h3>
+  <label id="city-label"><input id="city" type="checkbox" checked> State and Town layers</label>
+  <div id="displaySwitches"></div>
+  <label id="cars-label" title="Detailed cars are about a hundred times the drawing work of simple ones. Auto starts detailed and switches to simple if frames run slow.">Cars
+    <select id="carDetail">
+      <option value="auto">Auto</option>
+      <option value="detailed">Detailed</option>
+      <option value="simple">Simple</option>
+    </select></label>
+  <p id="cars-note" class="small" role="status" hidden></p>
+  <p id="status" class="small"></p>
+</section>
+<section id="sources-panel" class="card panel" role="dialog" aria-labelledby="sources-panelTitle" tabindex="-1" hidden>
+  <div class="top"><h2 id="sources-panelTitle">Sources and licenses</h2><button type="button" class="x" data-close data-first aria-label="Close">×</button></div>
+  <div id="legend" class="legend">
+    <ul id="legend-list"></ul>
+    <p class="small">Buildings are drawn from MassGIS outlines. Most were traced from an aerial picture of 2011, and MassGIS adds newer buildings from later pictures, the last in April 2025. Most heights and roof shapes were measured by laser from the air in 2021. Other heights come from Overture Maps, and many of those are estimated by a computer from pictures. Some buildings have no height on record. A card says "estimated" beside a height that is one. Tree heights were measured in the same laser survey. The width of a crown is rougher, and a tree planted or cut down since 2021 is wrong. A street or path that is not drawn is not mapped, which says nothing about the ground.</p>
+    <p class="small">An independent project made with the open-source method of <a href="https://openmedford.org/medford/how-it-was-made/" target="_blank" rel="noopener">Open Medford</a> and Open Cambridge (MIT licence). Not a Town of Belmont or MassGIS site, and not endorsed by either. Parcel lines are for planning, not legal or surveyed boundaries.</p>
+    <p id="sources" class="small"></p>
   </div>
-  <details id="views">
-    <summary><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>Places</summary>
-    <nav class="card" id="destinations" aria-label="Belmont places">
-      <button id="openMap" type="button" aria-haspopup="dialog">Choose on the town map <span aria-hidden="true">→</span></button>
-      <div id="placeList"></div>
-    </nav>
-  </details>
-  <div id="toolbar">
-    <div class="card" id="camView" role="group" aria-label="View">
-      <button id="street" type="button" class="on" aria-pressed="true" title="Street: at eye height on the street">Street</button><button id="roof" type="button" aria-pressed="false" title="Rooftops: an oblique view from above. Walk, Bike, turns and the keys still work. Drag to turn and tilt, scroll or pinch to come nearer.">Rooftops</button>
-    </div>
-    <div class="card" id="lightBar" title="Illustrated light only. Shadows are approximate."></div>
-    <div class="card" id="style" role="group" aria-label="Drawing">
-      <button id="art" type="button" class="on" aria-pressed="true" title="Illustrated: sky, light, surfaces, curbs, walls, windows and trees drawn around the records">Illustrated</button><button id="mode" type="button" aria-pressed="false" title="Geometry: only what is recorded or estimated, nothing drawn, in neutral source colours">Geometry</button>
-    </div>
-    <button id="yearsButton" type="button" class="card" aria-pressed="false" aria-controls="years" title="Which buildings stood when, and buildings colored by age">Years</button>
-    <button id="sfx" type="button" class="card" aria-pressed="false" aria-label="Sound effects" title="Sound effects off">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.2h4.2L12.5 5v14l-5.3-4.2H3Z" fill="currentColor"/><path class="waves" d="M15.6 8.6a4.6 4.6 0 0 1 0 6.8M18.3 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="slash" d="M15.5 9l6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-    </button>
-    <details id="display">
-      <summary>Display</summary>
-      <div id="displayPanel" class="card">
-        <p id="illustration">{{NOTE}} <button type="button" aria-haspopup="dialog">What is real?</button></p>
-        <h2>Show</h2>
-        <label id="city-label"><input id="city" type="checkbox" checked> State and Town layers</label>
-        <div id="displaySwitches"></div>
-        <label id="cars-label" title="Detailed cars are about a hundred times the drawing work of simple ones. Auto starts detailed and switches to simple if frames run slow.">Cars
-          <select id="carDetail">
-            <option value="auto">Auto</option>
-            <option value="detailed">Detailed</option>
-            <option value="simple">Simple</option>
-          </select></label>
-        <p id="cars-note" class="small" role="status" hidden></p>
-        <h2>Walking</h2>
-        <label><input id="stroll" type="checkbox"> Stroll at walking pace</label>
-        <label><input id="capture" type="checkbox"> Capture mouse on click (Esc to exit)</label>
-        <label><input id="letters" type="checkbox" checked> Letter keys: W A S D, Q, E and M</label>
-        <details id="legend" class="legend">
-          <summary>Legend and sources</summary>
-          <ul id="legend-list"></ul>
-          <p class="small">Buildings are drawn from MassGIS outlines. Most were traced from an aerial picture of 2011, and MassGIS adds newer buildings from later pictures, the last in April 2025. Most heights and roof shapes were measured by laser from the air in 2021. Other heights come from Overture Maps, and many of those are estimated by a computer from pictures. Some buildings have no height on record. A card says "estimated" beside a height that is one. Tree heights were measured in the same laser survey. The width of a crown is rougher, and a tree planted or cut down since 2021 is wrong. A street or path that is not drawn is not mapped, which says nothing about the ground.</p>
-          <p class="small">An independent project made with the open-source method of <a href="https://openmedford.org/medford/how-it-was-made/" target="_blank" rel="noopener">Open Medford</a> and Open Cambridge (MIT licence). Not a Town of Belmont or MassGIS site, and not endorsed by either. Parcel lines are for planning, not legal or surveyed boundaries.</p>
-          <p id="sources" class="small"></p>
-        </details>
-        <p id="status" class="small"></p>
-      </div>
-    </details>
-  </div>
-</header>
-<div id="placeBar" class="card" role="group" aria-label="Where you are, and the next place" hidden><div id="vicinity"><button id="hereButton" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="hereMenu"><span id="hereName"></span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l4 4 4-4"/></svg></button></div><button id="nextPlace" type="button"></button><div id="hereMenu" class="card" role="menu" aria-labelledby="hereButton" hidden></div></div>
+</section>
 <dialog id="report" aria-labelledby="reportTitle">
   <h2 id="reportTitle">Spotted a mistake?</h2>
   <p>This opens a new issue on GitHub. <b>GitHub issues are public</b>, and you need a GitHub account.</p>
@@ -89,60 +100,28 @@
   <p>Leave faces, car plates and private spaces out of photos.</p>
   <div><a id="reportGo" class="pine" target="_blank" rel="noopener noreferrer">Open GitHub <span aria-hidden="true">↗</span></a><button id="reportNo" type="button">Cancel</button></div>
 </dialog>
-<div id="notice" hidden></div>
-<p id="announce" class="sr" role="status"></p>
-<section id="info" class="card" hidden tabindex="-1"></section>
-<section id="years" class="card" aria-label="Buildings by year" hidden>
+<section id="info" class="card" tabindex="-1" hidden></section>
+<section id="years" class="card" data-in="low" role="dialog" aria-label="Go back in time" hidden>
   <div class="yearTop">
     <button id="yearPlay" type="button" class="pine" aria-label="Play the years"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button>
     <b id="yearNow">Today</b>
     <p id="yearCount">Loading the years…</p>
-    <button id="yearsClose" type="button" aria-label="Close the years and go back to today">×</button>
+    <button id="yearsClose" type="button" aria-label="Close, and go back to today">×</button>
   </div>
   <input id="yearRange" type="range" step="1" aria-label="Year">
   <div class="yearTicks" aria-hidden="true"><span style="--at:0">1800</span><span style="--at:.2212">1850</span><span style="--at:.4425">1900</span><span style="--at:.6637">1950</span><span style="--at:.885">2000</span></div>
   <div class="yearRow">
     <label><input id="yearAges" type="checkbox"> Color by age</label>
-    <button id="yearGone" type="button" title="1922, with buildings that are gone today">Go to 1922</button>
-    <button id="yearOld" type="button">1922 map</button>
+    <button id="yearGone" type="button" title="1922, with buildings that are gone today">See 1922 with lost buildings</button>
     <button id="yearLink" type="button">Copy link</button>
   </div>
   <ul id="ageKey" hidden></ul>
-  <p class="small"><span id="yearLost"></span> The streets and trees are today’s. <span id="yearUnknown"></span> Many old years look like round guesses, such as 1920.</p>
+  <div class="yearOld" role="group" aria-labelledby="yearOldTitle"><b id="yearOldTitle">Old town maps</b><div id="yearMaps"></div></div>
+  <p class="small"><span id="yearLost"></span> <span class="more">The streets and trees are today’s. <span id="yearUnknown"></span> Many old years look like round guesses, such as 1920.</span></p>
 </section>
-<button id="map" type="button" aria-haspopup="dialog" title="Open the town map (M)">
-  <canvas id="overview" aria-hidden="true"></canvas>
-  <span>Town map</span>
-</button>
-<div id="nav">
-  <div class="card">
-    <button id="reverse" type="button" title="Turn round" aria-label="Turn round">↶</button><button id="prev" type="button" title="Step back" aria-label="Step back">−</button>
-    <button id="walk" type="button" aria-pressed="false" title="Follow the street (Space)"><span aria-hidden="true">▶&nbsp; </span>Walk</button><button id="bike" type="button" aria-pressed="false" title="Ride the street by bike at 12 mph (Faster rides faster)"><svg aria-hidden="true" width="19" height="15" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="4.2"/><circle cx="19" cy="12" r="4.2"/><path d="M5 12l4-7h7l3 7M9 5l3.5 7H5m10.5-10H13"/></svg>Bike</button><button id="next" type="button" title="Step ahead" aria-label="Step ahead">+</button><button id="center" type="button" title="Look along the street" aria-label="Look along the street">◎</button>
-    <button id="faster" type="button" title="Walk faster · 2×">Faster · 1×</button>
-  </div>
-</div>
-<div id="junction">
-  <div id="turns" class="card" role="group" aria-label="Choose a street" hidden></div>
-  <div id="turnPlan" class="card" hidden>
-    <span id="direction"></span>
-    <button id="goNow" type="button" class="pine" title="Skip ahead to this junction">Go now</button><button id="cancelTurn" type="button">Cancel</button>
-  </div>
-  <div class="card"><button id="nextTurn" type="button" aria-expanded="false" aria-controls="turns"><span aria-hidden="true">↱</span> Turn</button></div>
-</div>
-<div id="geoKey" class="card" hidden aria-label="Geometry key"></div>
 <footer class="foot">
   <p id="credits"></p>
 </footer>
-<dialog id="whatIsReal" aria-labelledby="realTitle">
-  <div class="realTop">
-    <h2 id="realTitle">What is real?</h2>
-    <button id="realClose" type="button" aria-label="Close">×</button>
-  </div>
-  <button id="realMode" type="button" class="pine" autofocus></button>
-  <p class="small">Geometry keeps what is recorded or estimated, and draws no windows, people or other made-up things.</p>
-  {{REAL}}
-  <p class="small">{{REAL_CREDIT}}</p>
-</dialog>
 <dialog id="cityMap" aria-labelledby="cityTitle">
   <div class="cityTop">
     <h2 id="cityTitle">Town map</h2>
