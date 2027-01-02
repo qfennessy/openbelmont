@@ -1,6 +1,6 @@
 # Open Belmont
 
-Created: 2026-12-29. Last edited: 2027-01-01.
+Created: 2026-12-29. Last edited: 2027-01-02.
 
 A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search a street, shop or address, lay records over the town map, see the next train or bus by the schedule, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
 
@@ -114,7 +114,7 @@ venv/bin/python build/map_layers.py raw data   # the layers of the town map, fro
 venv/bin/python build/driveways.py raw data   # the driveways read from the State's aerial pictures, and where each meets the curb: 1 minute after roof_colors.py has the pictures. Run after town_streets.py, level_streets.py and town_trees.py
 node build/front_paths.mjs                    # a path from each front door to the sidewalk, drawn by rule: 2 seconds. Run after driveways.py and everything that changes the ground, the sidewalks or the houses
 venv/bin/python build/shores.py data          # the shore of Clay Pit Pond, drawn in to the Town's trees on its bank: 2 seconds. Run after town_trees.py
-node build/trunks.mjs                         # trees known only from the laser survey: the trunk goes beside a driveway or on the bank of a pond, and the crown stays: 1 second. Run after front_paths.mjs and shores.py
+node build/trunks.mjs                         # trees known only from the laser survey: the trunk goes beside a driveway or on the bank of a pond, and the crown stays. Where that would bend a narrow tree too much, the mouth of the driveway ends beside it: 1 second. Run after front_paths.mjs and shores.py
 venv/bin/python build/views.py                # where each place's visitor stands
 ```
 

@@ -4,6 +4,7 @@
 // of brick or stone must not have tall blank wall under its lowest windows.
 // The lowest step at every outside door must stand no more than one step over the ground.
 // No wall may end over the ground.
+// No garage door may cover a window or end over the ground in front of it.
 // Then the two bridges over Route 2: each end against the ground over its whole width, the room below, and the ground beside Route 2.
 // Then how many points on the Town's sidewalks lean from side to side. --sidewalks lists the worst of them.
 import {readFileSync, readdirSync} from "node:fs";
@@ -14,12 +15,12 @@ import {drawnFaces, porch, roofFaces, roofTable, spikes} from "../belmont/walk/s
 import {MENDED} from "../belmont/walk/src/mended.mjs";
 import {faults} from "./mended.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
-import {pavingTest} from "../belmont/walk/src/green-plan.mjs";
+import {pavingTest, polygonTest} from "../belmont/walk/src/green-plan.mjs";
 import {setSteps} from "../belmont/walk/src/steps.mjs";
 import {reliefSteps} from "../belmont/walk/src/relief.mjs";
 import * as THREE from "../viewer/node_modules/three/build/three.module.js";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
-import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, listedStyles, plan, porchLevels, porchRoof, porchSpan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
+import {atticSpot, bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, garageDoorAt, garageDoors, groundAlong, listedStyles, plan, porchLevels, porchRoof, porchSpan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json")), ground = land.surface;
@@ -29,9 +30,11 @@ const roofs = new Map(readdirSync(new URL("../data/walk/roofs", import.meta.url)
 const raw = {};
 for (const r of manifest.osm.layers) if (r.key !== "boundary") raw["osm:" + r.key] = read(r.path).features;
 for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).features;
-const streets = streetSection(raw, []), index = streetIndex(streets.paths), onPaving = pavingTest(streets);
+for (const [, g, mouth] of read("data/walk/driveways.json").rows) (raw["state:driveways"] ??= []).push({g}, ...(mouth.length ? [{g: mouth, mouth: true}] : []));
+const streets = streetSection(raw, []), onDrive = polygonTest(streets.drives), index = streetIndex(streets.paths), onPaving = pavingTest(streets);
 const fronts = frontsTable(read("data/walk/fronts.json"), listedStyles(read("data/walk/card-facts.json")));
 
+const turns = new Map(read("data/walk/front-paths.json").turns); // the steps that go the other way, off another house
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 const AIR = 1; // feet that the foot of a wall may stand over the ground
@@ -39,6 +42,37 @@ const OVER = 1; // feet that the lowest outside step may stand over the ground
 let porches = 0, high = 0; // porches, and those whose roof stands over the edge of the roof of the house
 let flights = 0, turned = 0, hanging = 0;
 const over = [];
+let doors = 0, noDoor = 0, airy = 0, blinded = 0; // garage doors, those left out under a roof too low, and those over the ground or a window
+/** The garage doors of a small building, against the ground half a foot in front of them and the windows of the walls beside. */
+function garage(b, p) {
+  if (!garageDoors(p, onDrive)) return;
+  for (const w of p.walls) for (const t of w.layout?.[0] || []) if (t.kind === "G") {
+    const zBody = Math.min(p.floor + p.ground + ((w.levels ?? p.levels) - 1) * p.storey, w.low ?? Infinity), d = garageDoorAt(p, w, t, zBody), ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
+    if (!d) {
+      noDoor++;
+      continue;
+    }
+    doors++;
+    let air = 0;
+    for (let k = 0; k <= 20; k++) {
+      const u = d.u0 + (d.u1 - d.u0) * k / 20;
+      air = Math.max(air, d.foot - ground(w.x0 + ex * u + w.nx / 2, w.y0 + ey * u + w.ny / 2));
+    }
+    if (air > 0.25) airy++, sunk(b, "a garage door ends", air);
+    // Windows on the walls in the same plane, each at its place along this one.
+    const over = p.walls.some(v => {
+      const off = (v.x0 - w.x0) * w.nx + (v.y0 - w.y0) * w.ny, from = (v.x0 - w.x0) * ex + (v.y0 - w.y0) * ey;
+      if (v === w || v.layout || !v.body || v.nx * w.nx + v.ny * w.ny < 0.98 || off > 0.6 || off < -1.5) return false;
+      const {n, slot, inset} = bays(v), covered = coveredBays(p, v, p.floor), half = Math.min(p.look.group === "one" ? 3.2 : 6.5, slot - 0.22) / 2;
+      return covered.some((c, i) => {
+        const u = from + inset + slot * (i + 0.5) - (v.run ? v.run[0] : 0);
+        return !c && Math.min(u + half, from + v.len, d.u1 + 0.5) - Math.max(u - half, from, d.u0 - 0.5) > 0.05;
+      });
+    });
+    const attic = w.tops && p.look.kind === "wood" && atticSpot(w, zBody);
+    if (over || attic && Math.min(attic.mid + attic.half, d.u1) > Math.max(attic.mid - attic.half, d.u0) && d.top + d.trim > zBody + 1.5) blinded++, sunk(b, "a garage door covers a window,", 0.1);
+  }
+}
 let buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = {};
 // Roofs drawn on to the edge of the house. To try more houses: --also 4088,3269 (rows in the data).
@@ -49,7 +83,16 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
       const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, roofs.get(b[0]));
-      if (!p || p.shed) continue;
+      if (!p) continue;
+      if (p.cls === "outbuilding") {
+        // A plan of its own: a wall with a door is drawn by other rules than the ones below look at.
+        const own = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, roofs.get(b[0]));
+        own.front = frontWall(own, index);
+        centerFront(own);
+        own.shopWalls = shopWallsOf(own, index);
+        garage(b, own);
+      }
+      if (p.shed) continue;
       const roof = roofs.get(b[0]);
       if (roof?.raw && !b.whole && drawnFaces(roof).thin) {
         const was = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, {...roof, drawn: {...roofFaces(roof), thin: 0}});
@@ -60,6 +103,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       buildings++;
       p.front = frontWall(p, index);
       centerFront(p);
+      p.stepsTurn = turns.get(b[0]);
       const shopWalls = p.shopWalls = shopWallsOf(p, index), steps = [], known = setSteps(p, ground, onPaving);
       for (const _ of reliefSteps(THREE, [p], {eye: [b[5][0][0][0] / 10, b[5][0][0][1] / 10], fine: 400, ground, flights: steps}));
       if (steps.length !== known.length) hanging++, sunk(b, `${steps.length} flights drawn of ${known.length},`, 9);
@@ -118,6 +162,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
 console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, no wall ends over it, and none stands high over blank wall on a street");
+console.log(`${airy || blinded ? "FAIL" : "ok  "} of ${doors} garage doors ${airy || "none"} ends over the ground and ${blinded || "none"} covers a window; ${noDoor} more under a roof too low for one`);
 console.log(`${hanging ? "FAIL" : "ok  "} ${flights} flights of outside steps reach the ground; ${turned} turn along the wall${hanging ? `; ${hanging} stop over it` : ""}`);
 console.log(`${high ? "FAIL" : "ok  "} ${high || "none"} of ${porches} porches has a roof above the edge of the roof of its house`);
 console.log(`     ${over.length} flights cover more than 2 square feet of a sidewalk or street`);

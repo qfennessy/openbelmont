@@ -7,7 +7,7 @@ import {drawLibrary} from "./library.mjs";
 import {drawTownHall, FRONT} from "./townhall.mjs";
 import {drawTurret} from "./turrets.mjs";
 import {drawOldStation} from "./stations.mjs";
-import {atticSpot, wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, groundAlong, SEG_INSET, RECESS_FT, COMMERCIAL} from "./fronts.mjs";
+import {atticSpot, wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, garageDoorAt, SEG_INSET, RECESS_FT, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -237,14 +237,15 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         wallQuad(get("mask:" + look.finish + ":" + (t.count === 3 ? "triple" : t.count === 2 ? "paired" : t.shut ? "shuttered" : "single")), out, Math.max(0, t.u - half), Math.min(w.len, t.u + half), z0, z0, z1, z1, (u, z) => [(u - t.u) / wide + 0.5, (z - z0) / (z1 - z0)]);
       }
       for (const t of w.layout[l] || []) if (t.kind === "G") {
-        const half = (t.wide || 8.8) / 2, g = groundAlong(p.surface, w, t.u - half, t.u + half) + 0.1, tall = Math.min(7.3, zBody - g - 0.9);
-        if (tall < 5) continue;
+        const door = garageDoorAt(p, w, t, zBody);
+        if (!door) continue;
+        const {u0, u1, foot, top, trim} = door;
         cur.col = cur.frame;
-        prism(get("trim"), w, t.u - half - 0.5, t.u + half + 0.5, g, g + tall + 0.6, 0.25, "ftse");
+        prism(get("trim"), w, u0 - 0.5, u1 + 0.5, foot, top + trim, 0.25, "ftse");
         cur.col = new THREE.Color("#dcdbd5");
-        prism(get("trim"), w, t.u - half, t.u + half, g, g + tall, 0.3, "ftse");
+        prism(get("trim"), w, u0, u1, foot, top, 0.3, "ftse");
         cur.col = new THREE.Color("#b9b8b1"); // the joints between its panels
-        for (const k of [1, 2, 3]) prism(get("trim"), w, t.u - half, t.u + half, g + tall * k / 4 - 0.05, g + tall * k / 4 + 0.05, 0.32, "f");
+        for (const k of [1, 2, 3]) prism(get("trim"), w, u0, u1, foot + (top - foot) * k / 4 - 0.05, foot + (top - foot) * k / 4 + 0.05, 0.32, "f");
         cur.col = was;
       }
     }
@@ -490,7 +491,9 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur.col = q.setRGB(...L.roofTint);
     if (R.form === "measured") measuredRoof(p, L, trimCol);
     else if (R.form === "gable" || R.form === "hip") {
-      const rect = box.fill > 0.86;
+      // An outline with a corner set in gets the roof of its own shape: a plain rectangle would hang over the corner, open from below.
+      const inside = ([x, y]) => Math.min(hl - Math.abs((x - cx) * ax + (y - cy) * ay), hw - Math.abs(-(x - cx) * ay + (y - cy) * ax));
+      const rect = box.fill > 0.86 && !p.rings.find(r => r.main).pts.some(pt => inside(pt) > 1);
       const rb = get("roof");
       if (rect || R.form === "hip") {
         // A rectangle with eaves: the roof planes run past the walls and drop below the eave line.
