@@ -15,24 +15,16 @@ import {packed, unpack} from "./pack.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {standClear, streetSection} from "./streets.mjs";
+import {again} from "./again.mjs";
 import {cutLayer, deckIndex} from "./deck.mjs";
 
 const ROOT = "";
 
-// A phone with a weak signal can lose a file on the way, and the walk cannot open without some of them: ask again after these waits.
-const AGAIN = [500, 1500, 4000]; // ms
-async function getJSON(path) {
-  for (let n = 0; ; n++) {
-    try {
-      const res = await fetch(ROOT + path);
-      if (!res.ok) throw Object.assign(new Error(path + " " + res.status), {gone: res.status < 500 && res.status !== 429});
-      return await res.json();
-    } catch (e) {
-      if (e.gone || n >= AGAIN.length) throw e;
-      await new Promise(done => setTimeout(done, AGAIN[n]));
-    }
-  }
-}
+const getJSON = path => again(async () => {
+  const res = await fetch(ROOT + path);
+  if (!res.ok) throw Object.assign(new Error(path + " " + res.status), {gone: res.status < 500 && res.status !== 429});
+  return res.json();
+});
 
 // The smaller copy of a data file (pack.mjs), with its numbers put back.
 const getPacked = (kind, path) => getJSON(packed(path)).then(d => unpack(kind, d));
