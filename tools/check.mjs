@@ -1073,7 +1073,7 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
     if (!link) problems.push('the "What is real?" link is out of view or covered');
     // No part of a car or a truck parked anywhere in town stands on a crosswalk. Looked at every foot of its length, with an inch or two to spare.
     const over = await page.evaluate(() => {
-      const {ctx, modules} = belmontWalk, parked = modules.life?.plan?.parked, all = ctx.data.streets?.crossings;
+      const {ctx, modules} = belmontWalk, parked = modules.life?.planned(), all = ctx.data.streets?.crossings;
       if (ctx.style().name !== "illustrated") return [];
       if (!(parked?.length > 1000) || !(all?.length > 100)) return [["no cars or no crosswalks to look at"]];
       const on = (c, half) => all.some(r => {
