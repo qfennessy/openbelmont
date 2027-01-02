@@ -2,6 +2,7 @@
 // Checks the landing page: it must not load the walk's code or data, scroll sideways or break old walk links.
 // Checks that nothing scrolls sideways or lies off the screen at 320 wide.
 // Checks the place pages and the files for search engines and agents.
+// Checks that the walk asks again for a lost file, and says so when it stays lost.
 // Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
 // fails on a page error, a missing file, or a request to another site.
 // The place `walks` checks the three guided walks, stop by stop, and `walks:waverley-square` only that one.
@@ -282,6 +283,34 @@ async function report(name, page, problems) {
   await plain.close();
   failed += problems.length;
   console.log(problems.length ? "FAIL" : "ok  ", "pages and files for search engines", [...new Set(problems)].join("; "));
+}
+
+{
+  // A file lost on the way is asked for again. When it stays lost, the first screen says so and has a button to try again.
+  const {page, problems} = await open(), asked = {cars: 0, pavement: 0};
+  page.on("request", r => r.url().includes("/cars/") && asked.cars++);
+  await page.route("**/pack/city/pavement.json", r => (asked.pavement++, r.abort("connectionreset")));
+  await page.goto(origin + "/walk/", {waitUntil: "commit"});
+  await page.locator("#loading button").waitFor({timeout: 40000 * SLOW}).catch(() => problems.push("no button to try again after a file was lost"));
+  if (asked.pavement < 3) problems.push("a lost file was asked for only " + asked.pavement + " times");
+  if (await page.locator("#cover").isHidden()) problems.push("the walk opened without its streets");
+  if (asked.cars) problems.push("the car models loaded before the first view");
+  await report("a lost file", page, problems);
+}
+
+{
+  // The network goes away after the first view and comes back 10 seconds later: the detailed cars still come.
+  const {page, problems} = await open();
+  let down = true, lost = 0;
+  await page.route("**/cars/*.glb", r => down ? (lost++, r.abort("connectionreset")) : r.continue());
+  await page.goto(origin + "/walk/", {waitUntil: "commit"});
+  await page.waitForFunction(() => window.belmontWalk?.covered === 0, null, {timeout: 40000 * SLOW}).catch(() => problems.push("the walk did not open"));
+  await page.waitForTimeout(10000);
+  const early = await page.evaluate(() => belmontWalk.modules.life.carState());
+  down = false;
+  if (!lost || early.loaded) problems.push("the car models were not held back, so this check shows nothing");
+  await page.waitForFunction(() => belmontWalk.modules.life.carState().loaded, null, {timeout: 20000 * SLOW}).catch(() => problems.push("the detailed cars never came after the network did"));
+  await report("cars after a lost network", page, problems);
 }
 
 // Where the walker stands and faces, and the same spot as latitude and longitude. The figures are not the walk's own
