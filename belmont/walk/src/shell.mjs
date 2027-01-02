@@ -497,7 +497,9 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     cur.col = q.setRGB(...L.roofTint);
     if (R.form === "measured") measuredRoof(p, L, trimCol);
     else if (R.form === "gable" || R.form === "hip") {
-      const rect = box.fill > 0.86;
+      // An outline with a corner set in gets the roof of its own shape: a plain rectangle would hang over the corner, open from below.
+      const inside = ([x, y]) => Math.min(hl - Math.abs((x - cx) * ax + (y - cy) * ay), hw - Math.abs(-(x - cx) * ay + (y - cy) * ax));
+      const rect = box.fill > 0.86 && !p.rings.find(r => r.main).pts.some(pt => inside(pt) > 1);
       const rb = get("roof");
       if (rect || R.form === "hip") {
         // A rectangle with eaves: the roof planes run past the walls and drop below the eave line.
