@@ -281,7 +281,7 @@ export function createLife(ctx) {
     let busLaneCleared = 0;
     const parked = [];
     const cells = new Map();
-    // No part of a parked car stands on a crosswalk, and no delivery truck does.
+    // No part of a parked car stands on a crosswalk.
     const onCrossing = (p, half) => {
       const u = Math.sin(p.h), v = Math.cos(p.h);
       for (let d = -half; d <= half; d += half / 6) for (const w of [-3.3, 0, 3.3]) if (inCrossing(p.x + u * d + v * w, p.y + v * d - u * w)) return true;
@@ -289,7 +289,6 @@ export function createLife(ctx) {
     };
     for (const p of [...stalls, ...f.parked.filter(p => !stallAt(p.x, p.y))]) {
       if (onCrossing(p, 8.5)) continue;
-      if (onCrossing(p, 13)) p.truck = false;
       if (inLane(p.x, p.y, BUS_LANE_CAR_FT)) {
         busLaneCleared++;
         continue;
@@ -384,7 +383,7 @@ export function createLife(ctx) {
       g, signals, signalOf, stops, walks, drives: paved, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
-      parked, parkedCells: cells, trucks: [], busLines, railLines,
+      parked, parkedCells: cells, busLines, railLines,
       // The two tracks as OpenStreetMap has them (build/trains.py), where the trains run; else the MBTA shapes.
       tracks: data.trains ? data.trains.tracks.map(t => measure(Float64Array.from(t.flat()))) : tracks,
       counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, names: f.names.length, kerbside: 0},
@@ -633,7 +632,7 @@ export function createLife(ctx) {
     if (found) return found;
     const cap = (far ? DETAIL.far : DETAIL).parked[ctx.phone() ? 1 : 0], made = fleet.parked(type, cap, far);
     if (!made) return void wantNear(type);
-    parkedMeshes.push(show({...made, far, truck: type === fleet.truckType, fine: true, cap}));
+    parkedMeshes.push(show({...made, far, fine: true, cap}));
     return parkedMeshes[parkedMeshes.length - 1];
   }
   const askedNear = new Set();
@@ -645,7 +644,7 @@ export function createLife(ctx) {
   function buildParked(x, y) {
     const r = ctx.phone() ? 330 : 560, phone = ctx.phone() ? 1 : 0;
     if (!parkedMeshes) {
-      parkedMeshes = SHAPES.map(shape => ({...plain().parked(shape, 220), cap: 220, truck: shape === "truck"}));
+      parkedMeshes = SHAPES.filter(s => s !== "truck").map(shape => ({...plain().parked(shape, 220), cap: 220}));
       for (const s of parkedMeshes) show(s);
     }
     const simple = new Map(parkedMeshes.filter(s => s.shape).map(s => [s.shape, s]));
@@ -667,56 +666,29 @@ export function createLife(ctx) {
           // (a cyclist waiting at a light in the kerb lane would end up inside the parked body).
           if (occupied(c)) continue;
           if (wait && d < farReach) continue;
-          // A delivery truck stands only in front of a shop or an office: one in twelve there, which makes about one in
-          // fifty in Belmont Center. It is longer than a car: both its ends must be on the carriageway, off the sidewalk.
-          let truck = c.seed % 12 === 11 && c.truck !== false && atShop(c);
-          if (truck) {
-            if (c.truck === undefined) {
-              const ends = [-13, 13].map(d => [c.x + Math.sin(c.h) * d, c.y + Math.cos(c.h) * d]);
-              c.truck = ends.every(([ex, ey]) => onRoad(plan.g, ex, ey, 0) && !(plan.walks && plan.walks.hit(ex, ey, 0)))
-                && !plan.trucks.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 300); // never two in a row
-              if (c.truck) plan.trucks.push(c);
-            }
-            truck = c.truck;
-          }
-          let set = simple.get(truck ? "truck" : plainShape(c.seed));
+          // No delivery truck is parked: the open data has no loading zone on a street in Belmont. They only drive by.
+          let set = simple.get(plainShape(c.seed));
           // Near the walker a car is one of the detailed models, while there is room in its set, and a lighter one farther off.
           if (fineOn() && d < farReach) {
-            const type = truck ? fleet.truckType : pick(c.seed).type, room = s => s && (counts.get(s) || 0) < s.cap;
+            const {type} = pick(c.seed), room = s => s && (counts.get(s) || 0) < s.cap;
             const f = d < reach && fineSet(type, false), g = room(f) ? f : fineSet(type, true);
             if (room(g)) set = g;
           }
           const n = counts.get(set) || 0;
           if (n >= set.cap) continue;
           if (d < 90) parkedClose.push(c);
-          parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: truck ? TRUCK.lengthFt / 2 : set.fine ? lengthFt(c.seed) / 2 : 8, angled: !!c.angled});
-          onSlope(q, c.x, c.y, c.h, truck ? 7 : 5);
+          parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: set.fine ? lengthFt(c.seed) / 2 : 8, angled: !!c.angled});
+          onSlope(q, c.x, c.y, c.h, 5);
           const lift = set.fine ? fleet.liftFt : 0; // fine sets exist only while fineOn()
           counts.set(set, n + 1);
-          set.set(n, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift, -c.y), q, one), truck ? cab(c.seed) : pick(c.seed).paint);
+          set.set(n, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift, -c.y), q, one), pick(c.seed).paint);
         }
     for (const set of parkedMeshes) set.count(counts.get(set) || 0);
     parkedAt = [x, y];
     parkedTime = clock;
   }
   let parkedTime = 0;
-  // Is the building beside this stall a shop or an office? A delivery truck in front of a home reads as a mistake.
-  // Only a hit is kept: the records there may not have come yet.
-  function atShop(c) {
-    if (c.shop) return true;
-    let best = 45, shop = false;
-    for (const r of ctx.get("buildings")?.near?.(c.x, c.y, best) || []) {
-      if (r.front?.main === false) continue;
-      for (const [ring] of r.rings)
-        for (let i = 0, n = ring.length; i < n; i += 2) {
-          const ax = ring[i] / 10 - c.x, ay = ring[i + 1] / 10 - c.y, dx = ring[(i + 2) % n] / 10 - c.x - ax, dy = ring[(i + 3) % n] / 10 - c.y - ay;
-          const k = clamp(-(ax * dx + ay * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(ax + dx * k, ay + dy * k);
-          if (d < best) [best, shop] = [d, r.front?.cls === "shop" || r.front?.cls === "office"];
-        }
-    }
-    return (c.shop = shop);
-  }
-  // Is a moving vehicle in a stall, or about to reach it? (Sized for a box truck, the longest parked body.)
+  // Is a moving vehicle in a stall, or about to reach it?
   function occupied(q) {
     for (const v of cars) {
       if (!v.at || Math.abs(v.at.x - q.x) > 40 || Math.abs(v.at.y - q.y) > 40) continue;
@@ -1027,7 +999,7 @@ export function createLife(ctx) {
     const e = at.e;
     if (e.oneway) dir = e.oneway;
     const id = Math.floor(Math.random() * 1e6);
-    const kind = bike ? "bike" : Math.random() < 0.04 && e.rank >= 2 ? "truck" : "car";
+    const kind = bike ? "bike" : Math.random() < 0.05 && e.rank >= 2 ? "truck" : "car";
     // A cyclist is a rigged street person on a bicycle (viewer/street-people.mjs).
     const npc = bike ? createNPC("bike", id) : null;
     const actor = dress(npc ? npc.object : plain().moving(kind === "truck" ? kind : plainShape(id), kind === "truck" ? cab(id) : pick(id).paint), kind, kind === "truck" ? TRUCK.lengthFt : 15.5);

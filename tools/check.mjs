@@ -1507,7 +1507,7 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
     const wanted = (bar.near ? "Near " : "") + (width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street);
     if (bar.street && bar.text !== wanted) problems.push(`the name under the round map says "${bar.text}", not "${wanted}"`);
     if (bar.cut || bar.out) problems.push("the name under the round map is cut off: " + bar.text);
-    // No part of a car or a truck parked anywhere in town stands on a crosswalk. Looked at every foot of its length, with an inch or two to spare.
+    // No part of a car parked anywhere in town stands on a crosswalk. Looked at every foot of its length, with an inch or two to spare.
     const over = await page.evaluate(() => {
       const {ctx, modules} = belmontWalk, parked = modules.life?.planned(), all = ctx.data.streets?.crossings;
       if (ctx.style().name !== "illustrated") return [];
@@ -1521,10 +1521,10 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
         }
         return false;
       });
-      return parked.filter(c => on(c, c.seed % 12 === 11 && c.truck !== false ? 12.5 : 8)).map(c => [Math.round(c.x), Math.round(c.y)]);
+      return parked.filter(c => on(c, 8)).map(c => [Math.round(c.x), Math.round(c.y)]);
     });
     if (over.length) problems.push(`${over.length} parked cars stand on a crosswalk: ${over.slice(0, 5).join(" ")}`);
-    // The good cars stand near the walker, and none of the simple ones, which are for far off. A delivery truck stands at a shop, and never beside another.
+    // The good cars stand near the walker, and none of the simple ones, which are for far off. No delivery truck is parked.
     const carsHere = await page.evaluate(async () => {
       const {ctx, modules} = belmontWalk, out = [];
       if (ctx.style().name !== "illustrated") return out;
@@ -1537,8 +1537,7 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
         if (o.isInstancedMesh && o.name === "parked cars" && o.userData.paint) for (let i = 0; i < o.count; i++) if (o.getMatrixAt(i, m), near(m.elements[12], m.elements[14])) simple++;
       });
       if (simple) out.push(`${simple} simple cars stand near the walker (${JSON.stringify(modules.life.carState())})`);
-      const trucks = modules.life.planned().filter(c => c.truck && c.shop);
-      for (const [i, a] of trucks.entries()) if (trucks.slice(i + 1).some(b => Math.hypot(a.x - b.x, a.y - b.y) < 300)) out.push(`two delivery trucks stand together at ${Math.round(a.x)}, ${Math.round(a.y)}`);
+      ctx.scene.traverseVisible(o => { if (o.isInstancedMesh && o.count && /^parked delivery truck/.test(o.name)) out.push("a delivery truck is parked"); });
       return out;
     });
     problems.push(...carsHere);

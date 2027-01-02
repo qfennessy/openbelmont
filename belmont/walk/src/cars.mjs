@@ -99,7 +99,7 @@ export async function loadCars(THREE) {
   const loader = new GLTFLoader(), env = probe(THREE), shade = roadLight(THREE, false);
   const std = o => new THREE.MeshStandardMaterial(o);
   const M = {
-    paint: new THREE.MeshPhysicalMaterial({roughness: 0.18, metalness: 0.54, clearcoat: 0.9, clearcoatRoughness: 0.077, envMap: env, envMapIntensity: PAINT_REFLECTION}),
+    paint: new THREE.MeshPhysicalMaterial({roughness: 0.2, metalness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.077, envMap: env, envMapIntensity: PAINT_REFLECTION}),
     glass: std({color: 0x15232c, envMap: env, envMapIntensity: 1.55, metalness: 0.26, roughness: 0.085, opacity: 0.59, transparent: true, depthWrite: false}),
     headlamp: new THREE.MeshBasicMaterial({color: new THREE.Color(2.3, 2.66, 3.3)}),
     tail: std({color: 0x810504, emissive: 0xff1605, emissiveIntensity: 0.91, roughness: 0.18}),
