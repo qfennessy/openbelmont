@@ -220,7 +220,8 @@ export function createGreen(ctx) {
       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
       return !road(px, py) && !onWalk(px, py) && !driveAt(px, py);
     };
-    const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front, stepsTest(flights))]
+    const onSteps = stepsTest(flights);
+    const shrubs = [...chooseShrubs(lawns, x, y, b, boxes).filter(s => !onSteps(s[1], -s[2], s[3] / 2)), ...foundationShrubs(rings, x, y, b, front, onSteps)]
       // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
       .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2))
       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);

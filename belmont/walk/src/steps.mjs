@@ -7,8 +7,9 @@
 import {bays, doorBay, groundAlong, porchDepth, porchLevels, wallRows} from "./fronts.mjs";
 
 const STRAIGHT = 10, RISER = 0.7, STEEP = 0.85; // steps: a flight with more than this turns along the wall. Feet: the most that one step rises on a bank, and where nothing else fits
+const HIT = 12; // what it costs, in steps, to run into another wall of the house
 const COVER = 2; // square feet of a sidewalk or a street that steps may cover
-const PORTICO = 3.65, DOOR = 2.65; // feet: half of the landing under a roof on posts, and of any other
+const PORTICO = 4.15, DOOR = 2.65; // feet: half of the landing under a roof on posts, and of any other
 
 /** The wall and bay of a side entry on some wood houses: the longest body wall square to the front, on the bay nearest it. */
 export function sideDoor(p) {
@@ -87,17 +88,20 @@ function flight(p, w, d, ground, paved) {
     if (cover <= COVER) return best;
   }
   const depths = d.posts || d.deep < 3 ? [d.deep] : d.porch ? [d.deep, 4.5, 3.8] : [d.deep, 2.4];
-  for (const rise of [RISER, STEEP]) for (const deep of depths) {
-    if (best && best.cover <= COVER) break;
+  // Steps leave a porch at the end with the door. The far end is tried only where no way at the door's end keeps clear.
+  const door = d.porch ? Math.sign(d.stepsAt) : 0, good = () => best && best.cover <= COVER && !(door && best.hit);
+  for (const turns of door ? [[0, door], [-door]] : [[0, -1, 1]]) for (const rise of [RISER, STEEP]) for (const deep of depths) {
+    if (good()) break;
     const under = landing(deep);
-    for (const turn of [0, -1, 1]) {
+    for (const turn of turns) {
       if (turn && best?.turn === 0 && best.cover <= COVER && best.steps <= Math.max(STRAIGHT, first)) break;
       for (let k = turn ? 2 : first; k <= 48; k++) {
         const {out, side} = shape(k, turn, deep), down = Math.max(0, fall(out, side));
         if (down > k * Math.max(rise, k === first && !turn ? drop / first : 0)) continue;
         const cover = covered(shape(k, turn, deep).rect) + under;
-        const cost = k + (turn ? past(p, w, d.cu, turn * d.half, side, out) : k > Math.max(STRAIGHT, first) ? 6 : 0) + (cover > COVER ? 20 + cover : 0) + 2 * (d.deep - deep);
-        if (!best || cost < best.cost - 1e-6) best = made(k, down, turn, deep, cover, cost);
+        const way = turn ? past(p, w, d.cu, turn * d.half, side, out) : k > Math.max(STRAIGHT, first) ? 6 : 0;
+        const cost = k + way + (cover > COVER ? 20 + cover : 0) + 2 * (d.deep - deep);
+        if (!best || cost < best.cost - 1e-6) best = {...made(k, down, turn, deep, cover, cost), hit: way === HIT};
         break;
       }
     }
@@ -114,7 +118,7 @@ function past(p, w, cu, a, b, out) {
     const [u0, o0] = at(v.x0, v.y0), [u1, o1] = at(v.x1, v.y1), clip = o => u0 + (u1 - u0) * (o - o0) / (o1 - o0);
     return [out - 1, out + 1].some(o => o0 > o !== o1 > o && clip(o) > lo && clip(o) < hi);
   });
-  return hit ? 12 : cu + lo < -2 || cu + hi > w.len + 2 ? 4 : 0;
+  return hit ? HIT : cu + lo < -2 || cu + hi > w.len + 2 ? 4 : 0;
 }
 
 /** Note each step of a turned flight on any other wall that it runs in front of: w.passing, [ft along the wall, height]. */
@@ -123,10 +127,10 @@ function passing(p, f) {
   for (const v of p.walls) {
     if (v.flights?.includes(f) || !v.body || v.nx * nx + v.ny * ny < 0.3) continue;
     const ex = (v.x1 - v.x0) / v.len, ey = (v.y1 - v.y0) / v.len;
-    for (let j = 0; j < f.steps; j++) {
-      const side = f.turn > 0 ? Math.min(b, a + j + 0.5) : Math.max(a, b - j - 0.5), dx = f.door[0] - ny * side + nx * mid - v.x0, dy = f.door[1] + nx * side + ny * mid - v.y0;
+    for (let j = -0.5; j <= f.steps - 2; j += 0.5) { // from the landing to the last post of the rail
+      const side = f.turn > 0 ? a + j + 0.5 : b - j - 0.5, dx = f.door[0] - ny * side + nx * mid - v.x0, dy = f.door[1] + nx * side + ny * mid - v.y0;
       const u = dx * ex + dy * ey, out = dx * v.nx + dy * v.ny;
-      if (u > 0 && u < v.len && out > -1.5 && out < 5) (v.passing ??= []).push([u, f.bz - j * f.riser]);
+      if (u > 0 && u < v.len && out > -1.5 && out < 9) (v.passing ??= []).push([u, f.bz - Math.max(0, j) * f.riser]);
     }
   }
 }
@@ -152,21 +156,22 @@ export function setSteps(p, ground, paved = null) {
   return all;
 }
 
-/** A test for points and bushes: whether a disc of r ft at (x, y) touches the steps, the landing or the porch of one of these flights, or the foot of ground before the lowest step. */
+/** A test for points and bushes: whether a disc of r ft at (x, y) touches the steps, the landing or the porch of one of these flights, or the ground that a person needs at the foot of them. */
 export function stepsTest(flights) {
   return (x, y, r = 0) => flights.some(f => {
     const dx = x - f.door[0], dy = y - f.door[1];
     if (Math.abs(dx) > 60 || Math.abs(dy) > 60) return false;
     const [nx, ny] = f.way, out = dx * nx + dy * ny, u = dy * nx - dx * ny, [[a, b], [c, e]] = f.rect;
-    return out > -r && (u > -f.half - r && u < f.half + r && out < f.deep + r || u > a - r && u < b + r && out > c - r && out < e + r + (f.turn ? 0 : 1));
+    return out > -r && (u > -f.half - r && u < f.half + r && out < f.deep + r || u > a - r - (f.turn < 0 ? FOOT : 0) && u < b + r + (f.turn > 0 ? FOOT : 0) && out > c - r && out < e + r + (f.turn ? 0 : FOOT));
   });
 }
 
+const FOOT = 3; // feet kept free of bushes before the lowest step
 export const flightAt = (w, cu) => w.flights?.find(f => Math.abs(f.cu - cu) < 0.05);
 
 /** Whether steps, a landing or a porch stand in front of a window of a lower storey: the one between u0 and u1 ft along the wall, in the storey whose floor is at z. */
 export function behindSteps(w, u0, u1, z) {
-  return w.passing?.some(([u, top]) => u > u0 - 0.5 && u < u1 + 0.5 && top + RAIL_FT > z + 2.6) || (w.flights || []).some(f => {
+  return w.passing?.some(([u, top]) => u > u0 - 0.1 && u < u1 + 0.1 && top + RAIL_FT > z + 2.6) || (w.flights || []).some(f => {
     if (z > f.bz - 1) return false;
     if (f.porch) return true;
     const a = u0 - f.cu, b = u1 - f.cu;
