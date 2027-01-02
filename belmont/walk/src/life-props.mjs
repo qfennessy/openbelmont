@@ -206,13 +206,18 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
   gp.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
   gp.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   const glow = new THREE.Points(gp, nightMaterial(glowMaterial(THREE, 5.5)));
-  glow.name = "lamp glow";
+  glow.name = "lit lanterns";
   glow.frustumCulled = false;
   group.add(glow);
   const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const pools = new THREE.InstancedMesh(disc, poolMaterial(THREE), heads.length);
-  const R = 30, scale = new THREE.Vector3(2 * R, 1, 2 * R), flat = new THREE.Quaternion();
-  heads.forEach(([x, y], i) => pools.setMatrixAt(i, m.compose(p.set(x, ground(x, y) + 0.5, -y), flat, scale)));
+  const R = 30, scale = new THREE.Vector3(2 * R, 1, 2 * R), lean = new THREE.Quaternion(), D = R * 0.6;
+  heads.forEach(([x, y], i) => {
+    // The pool leans with the ground. A level one stands out of a street on a hill, and shows as a bright line across it.
+    const [e, w, n, s] = [ground(x + D, y), ground(x - D, y), ground(x, y + D), ground(x, y - D)];
+    lean.setFromUnitVectors(up, p.set((w - e) / (2 * D), 1, (n - s) / (2 * D)).normalize());
+    pools.setMatrixAt(i, m.compose(p.set(x, (e + w + n + s) / 4 + 0.5, -y), lean, scale));
+  });
   pools.name = "lamp light pools";
   pools.computeBoundingSphere();
   pools.renderOrder = 2;
@@ -471,6 +476,29 @@ export function vehicleLights(THREE, len, width, height = 2.4) {
   p.name = "vehicle lights";
   p.frustumCulled = false;
   return p;
+}
+
+let busPanes = null, busPaneMat = null;
+/** A bus after dark: its lit windows (the panes of viewer/fleet-detail.mjs busGeometry) and its head and tail lights. */
+export function busLights(THREE) {
+  if (!busPanes) {
+    const pos = [];
+    for (const side of [-1, 1])
+      for (const [z, w] of side < 0 ? [[-13.42, 4.6], [-8.72, 4.3], [-0.17, 4.25], [4.32, 4.26], [8.83, 4.25], [13.1, 3.8]] : Array.from({length: 8}, (_, i) => [-13.48 + i * 4.32, 4.09])) {
+        const x = side * 4.34, a = z - w * 0.42, b = z + w * 0.45, lo = 5, hi = 8.4;
+        pos.push(x, lo, a, x, lo, b, x, hi, b, x, lo, a, x, hi, b, x, hi, a);
+      }
+    busPanes = new THREE.BufferGeometry();
+    busPanes.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    busPaneMat = new THREE.MeshBasicMaterial({color: 0xb79a66, side: THREE.DoubleSide});
+    busPaneMat.userData.shared = true;
+  }
+  const g = new THREE.Group(), panes = new THREE.Mesh(busPanes, nightMaterial(busPaneMat)), lamps = vehicleLights(THREE, 40.4, 8.4, 2.66);
+  panes.userData.keep = lamps.userData.keep = g.userData.keep = true;
+  lamps.rotation.y = Math.PI; // the bus model faces +z
+  g.add(panes, lamps);
+  g.name = "bus lights";
+  return g;
 }
 
 /** A canvas atlas of street-name labels: {texture, uv(name) -> [u0, v0, u1, v1]}. */

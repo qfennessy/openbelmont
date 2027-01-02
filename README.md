@@ -63,6 +63,8 @@ The landing page, the walk and every building's card use four words: **Recorded*
 
 ## Street photos and mistakes
 
+**Menu → Time and weather** has a date and a time. They put the sun where it really stands over Belmont, with a night after it sets. Where the sun and the moon stand, the moon's phase, sunrise and sunset are worked out in our own code, to within half a degree of the [US Naval Observatory](https://aa.usno.navy.mil/data). The weather, the stars and the colors are drawn. So is which windows, lamps, signs and headlights are lit. A link keeps the choice: `walk/?date=2026-06-21&time=20:15`, or `walk/?light=time` for now. Moonlight casts no shadows, and a sunrise is for a flat horizon.
+
 In the walk, **Menu → Share this spot** has a link to the spot and a street photo, and **Menu → Report a mistake** has the report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here. At a bridge over Route 2, `&level=over` or `&level=under` says which level.
 
 A street photo opens Google Street View in a new tab. Looking is fine. Copying is not. Nobody may copy from Street View, trace it or measure from it for this map, whether a picture, a name or a size. [Google's guidelines](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) forbid it. The same goes for anyone helping to build the map, person or program.

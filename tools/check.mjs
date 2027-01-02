@@ -1396,6 +1396,39 @@ if (places.includes("keyboard")) {
 }
 if (places.includes("walk")) await pressWalk();
 if (places.includes("bridges")) await bridgeChecks();
+// The real sun after dark (light.mjs, night.mjs): a link with a date and a time brings night, with the street lamps lit,
+// and "Usual light" under Time and weather brings the day back.
+async function atNight(page, problems, place) {
+  await page.goto("about:blank");
+  await page.goto(`${origin}/walk/?date=2026-12-21&time=21:30#${place}`);
+  await settled(page);
+  await page.waitForTimeout(1000);
+  await page.screenshot({path: join(options.out, `night-${options.size}.jpg`), type: "jpeg", quality: 80});
+  const lit = () => page.evaluate(() => {
+    let n = 0;
+    belmontWalk.scene.traverse(o => o.name === "lit lanterns" && o.material.visible && n++);
+    return n;
+  });
+  const see = () => page.evaluate(() => ({light: belmontWalk.stats().light, link: belmontWalk.ctx.link(), said: document.querySelector("#clock").textContent.replace(/\s+/g, " ")}));
+  const night = await see(), lamps = await lit();
+  if (night.light.look !== "time" || !(night.light.altitude < -10) || night.light.shadows || !lamps) problems.push(`there is no night: ${JSON.stringify(night.light)}, ${lamps} lit lamps`);
+  if (!night.link.includes("?light=time&date=2026-12-21&time=21:30#")) problems.push("the link loses the date and time: " + night.link);
+  if (!/Sunrise 7:1\d am, sunset 4:1\d pm\./.test(night.said) || !/weather, stars and lights are drawn/.test(night.said)) problems.push("the clock says: " + night.said);
+  await menu(page, "weather");
+  await page.screenshot({path: join(options.out, `clock-${options.size}.jpg`), type: "jpeg", quality: 80});
+  const small = await page.evaluate(() => [...document.querySelectorAll("#clock input,#clock button")].filter(e => e.offsetWidth && e.getBoundingClientRect().height < 44).map(e => e.id));
+  if (small.length) problems.push("too small to tap: " + small);
+  await page.locator("#clockTime").fill("780");
+  await page.waitForTimeout(300);
+  const noon = await see();
+  if (!(noon.light.altitude > 15) || !noon.light.shadows || !/time=13:00/.test(noon.link)) problems.push("the time slider does not move the sun: " + JSON.stringify(noon.light) + " " + noon.link);
+  await page.locator("#clockUsual").click();
+  // The lamps go out on the next frame, which is slow where Chrome draws in software.
+  for (let i = 0; i < 20 * SLOW && await lit(); i++) await page.waitForTimeout(250);
+  const day = await see();
+  if (day.light.look !== "springAfterRain" || /light=|date=/.test(day.link) || await lit()) problems.push("Usual light does not bring back the day: " + JSON.stringify(day.light));
+}
+
 for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !isScreens(p) && !/^walks(:|$)/.test(p))) {
   const {page, problems} = await open();
   try {
@@ -1669,6 +1702,7 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
     }
     await named(page, problems, "the walk");
     await narrow(page, problems, "the walk");
+    if (place === "cushing-square" && options.mode !== "geometry") await atNight(page, problems, place); // last: it loads the page anew
   } catch (e) {
     problems.push(said(e));
   }
