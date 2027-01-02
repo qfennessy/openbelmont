@@ -19,9 +19,20 @@ LIFT, VERGE = 0.1, 0.06  # feet
 WIDE, OWN = 8, 0.5         # feet: behind more grass than this a sidewalk has a height of its own, up or down the bank beside the street
 RIM = 7.1                 # feet: posts this close to a sidewalk are set level with it
 BANK = 1.2                # feet the ground may climb or fall for each foot behind that, so the bank is a slope and not a cliff
+HOUSE, STEEP = 5, 3       # feet: this close to a house the bank may climb STEEP feet for each foot, so that the wall stands in the ground the survey found there
 PATH = 12                 # feet: sidewalk farther than this from the middle of any is a path up to a door, and climbs with the ground
 WIDEST = 16               # feet: a wider run of sidewalk is one seen along its length, at a corner
 ALONG = 12                # feet: how far along a street one reading counts
+
+
+def houses(folder):
+    """The outline of every building, from the tiles that build_data.py wrote."""
+    for f in sorted(folder.glob("*.json")):
+        for tile in json.loads(f.read_text()).values():
+            for b in tile["b"]:
+                r = np.reshape(b[5][0][0], (-1, 2)) / 10
+                if len(r) > 2:
+                    yield make_valid(Polygon(r))
 
 
 def polygons(path, part=None):
@@ -43,6 +54,7 @@ class Walks:
         road = rasterize(polygons(folder / "pavement.json", "road"), **at)
         walk = rasterize(polygons(folder / "sidewalks.json"), **at)
         self.road, self.walk = road.astype(bool), walk.astype(bool) & ~road.astype(bool)
+        self.house = np.minimum(distance_transform_edt(~rasterize(houses(folder.parent / "walk" / "tiles"), **at).astype(bool)).astype("float32"), 60)
         offs = np.arange(0, REACH + 1)
         found = []
         for sign in (1, -1):
@@ -97,10 +109,10 @@ class Walks:
         return z, ~np.isnan(z)
 
     def bank(self, p, z):
-        """Heights z at points behind a sidewalk, no higher or lower than a slope of BANK that starts RIM feet from it."""
+        """Heights z at points behind a sidewalk, no higher or lower than a slope of BANK, or STEEP beside a house, that starts RIM feet from it."""
         far = map_coordinates(self.far, [self.north - p[:, 1] - 0.5, p[:, 0] - self.west - 0.5], order=1, mode="nearest")
         level = self.nearest(p, np.flatnonzero(far < 25))
-        room = BANK * np.maximum(far - RIM, 0)
+        room = np.where(self.look(self.house, p) <= HOUSE, STEEP, BANK) * np.maximum(far - RIM, 0)
         return np.where(np.isnan(level), z, np.clip(z, level - room, level + room))
 
     def nearest(self, p, q):
