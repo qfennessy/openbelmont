@@ -1,4 +1,4 @@
-// Front paths: from the foot of the front steps of a house straight out to the sidewalk, or to the pavement where there is none.
+// Front paths: from the foot of the front steps of a house straight out to the sidewalk, to the driveway, or to the pavement where there is no sidewalk.
 //   node build/front_paths.mjs        after everything else in build/; writes data/walk/front-paths.json
 // No map or picture was read for these. Each is drawn by rule from the front door, which is itself drawn, so "What is real?" and the
 // card call them drawn, and Geometry leaves them out.
@@ -39,6 +39,7 @@ const layer = (name, keep = () => true) => (raw[name] || []).filter(keep).map(f 
 const sidewalk = finder(layer("city:sidewalks")), street = finder(layer("city:pavement", f => f.p?.part === "road")), lots = finder(tiles.flatMap(t => t.p.flatMap(p => p[3].map(g => ({rings: g, id: p[0]})))));
 const house = finder(tiles.flatMap(t => t.b.flatMap(b => b[5].map(g => ({rings: g, row: b[0]})))));
 const other = finder(["city:parking", "osm:water", "city:ponds", "osm:parking"].flatMap(n => layer(n, f => typeof f.g[0] === "number" ? f.g.length > 6 : typeof f.g[0]?.[0] === "number")));
+const drive = finder(read("walk/driveways.json").rows.map(r => ({rings: [r[1]]})));
 const trunks = new Map();
 for (const t of treeRecords(read("city/trees.json"))) {
   const k = Math.floor(t.x / 20) * 1e5 + Math.floor(t.y / 20);
@@ -57,10 +58,11 @@ function path(row, f) {
   for (let s = 0; s <= FAR; s += 0.5) {
     const at = (o, side = 0) => [x + nx * o - ny * side, y + ny * o + nx * side], [px, py] = at(s);
     const walk = sidewalk(px, py), road = !walk && street(px, py);
-    if (walk || road) {
-      if (s < 2) return no("steps reach the sidewalk");
-      const ends = [...at(f.turn ? -1.5 : -0.2), ...at(s + (walk ? 0.6 : 0.1))];
-      return {row, to: walk ? "sidewalk" : "street", ft: s, line: [...ends, wide].map(v => Math.round(v * 10))};
+    const paved = !walk && !road && drive(px, py); // the path may end at a driveway
+    if (walk || road || paved) {
+      if (s < 2) return no(paved ? "steps reach the driveway" : "steps reach the sidewalk");
+      const ends = [...at(f.turn ? -1.5 : -0.2), ...at(s + (walk || paved ? 0.6 : 0.1))];
+      return {row, to: walk ? "sidewalk" : paved ? "driveway" : "street", ft: s, line: [...ends, wide].map(v => Math.round(v * 10))};
     }
     for (const side of [-half - CLEAR, 0, half + CLEAR]) if (s > 0.5 && house(...at(s, side))) return no("a building in the way");
     if (trunk(px, py, half + TRUNK)) return no("a tree on the Town's list");
@@ -88,5 +90,5 @@ out.sort((a, b) => a.row - b.row);
 writeFileSync(new URL("../data/walk/front-paths.json", import.meta.url), JSON.stringify({
   note: "Drawn by rule from the front steps of each house to the sidewalk. Not a record (build/front_paths.mjs)",
   fields: ["building row, then the east and north of the steps, then of the other end, and the width, in tenths of a foot"], rows: out.map(o => [o.row, ...o.line])}) + "\n");
-console.log(`${out.length} front paths at ${seen.size} buildings; ${out.filter(o => o.to === "street").length} of them to a street with no sidewalk; the middle one is ${out.map(o => o.ft).sort((a, b) => a - b)[out.length >> 1]} ft long`);
+console.log(`${out.length} front paths at ${seen.size} buildings; ${out.filter(o => o.to === "street").length} of them to a street with no sidewalk, ${out.filter(o => o.to === "driveway").length} to a driveway; the middle one is ${out.map(o => o.ft).sort((a, b) => a - b)[out.length >> 1]} ft long`);
 console.log("no path:", why);

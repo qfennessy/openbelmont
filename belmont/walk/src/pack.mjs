@@ -17,6 +17,8 @@ const KINDS = {
     if (sign < 0) for (let i = row.length - 1; i >= 1; i--) row[i] -= row[i - 1];
     else for (let i = 1; i < row.length; i++) row[i] += row[i - 1];
   }),
+  // Driveways: an outline and a mouth each.
+  drives: (d, sign) => d.rows.forEach(r => points([r[1], r[2]], sign)),
   // Front paths: column by column. The building and the start are steps from the path before, and the end is a step from the start.
   paths: (d, sign) => {
     const turned = a => a[0].map((_, i) => a.map(r => r[i]));

@@ -113,10 +113,11 @@ export function createData(ctx) {
     tasks.push(getJSON("data/walk/trains.json").then(d => (data.trains = d)));
     tasks.push(getJSON("data/walk/stations.json").then(d => (data.stationParts = d.stations))); // build/stations.py
     // Driveways, read from the State's aerial pictures (build/driveways.py), each with its mouth at the curb.
-    tasks.push(getJSON("data/walk/driveways.json").then(d => {
+    tasks.push(getPacked("drives", "data/walk/driveways.json").then(d => {
       for (const [row] of d.rows) data.driveways.add(row);
-      raw["state:mouths"] = d.rows.map(r => ({g: r[2]}));
-      bucket((raw["state:driveways"] = d.rows.flatMap(r => [{g: r[1]}, {g: r[2], mouth: true}])), items, "state:driveways");
+      const mouths = d.rows.filter(r => r[2].length).map(r => ({g: r[2], mouth: true}));
+      raw["state:mouths"] = mouths;
+      bucket((raw["state:driveways"] = [...d.rows.map(r => ({g: r[1]})), ...mouths]), items, "state:driveways");
     }));
     // The paths to front doors, drawn by rule (build/front_paths.mjs).
     tasks.push(getPacked("paths", "data/walk/front-paths.json").then(d => (raw["drawn:front-paths"] = d.rows.map(([row, ax, ay, bx, by, w]) => {

@@ -651,9 +651,9 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
           if (walks && walks.hit(x, y, walks.pave ? 1 : 3.2)) continue;
           // Both ends of the car on the Town's pavement, a hand's width from the kerb or more.
           if (walks && walks.pave && walks.pave.hit(p.x, p.y, 0) && [-7.5, 7.5].some(d => [-3.3, 3.3].some(w => !walks.pave.hit(x + p.dx * d + nx * w, y + p.dy * d + ny * w, 0)))) continue;
-          // Keep the kerb in front of a City driveway clear.
+          // Keep the kerb in front of a driveway clear, along the whole car.
           const kx = p.x + nx * (kerb + 1.5), ky = p.y + ny * (kerb + 1.5);
-          if (drives && (drives.hit(kx, ky, 6) || drives.hit(x, y, 4))) continue;
+          if (drives && (drives.hit(kx, ky, 6) || drives.hit(x, y, 4) || [-10, -5, 5, 10].some(d => drives.hit(kx + p.dx * d, ky + p.dy * d, 1)))) continue;
           // The kerb must not be another carriageway (a median of a divided street).
           const mapped = walks && walks.pave && walks.pave.hit(p.x, p.y, 0);
           if (mapped ? walks.pave.hit(kx + nx * 2, ky + ny * 2, 0) : onRoad(g, kx + nx * 2, ky + ny * 2, -0.5)) continue;

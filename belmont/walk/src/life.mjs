@@ -241,7 +241,12 @@ export function createLife(ctx) {
     const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
-    const paved = drivewayIndex([...(layers["city:driveways"] || []), ...(layers["state:driveways"] || []), ...(layers["drawn:front-paths"] || [])]); // where no pole stands
+    // Where no pole or bin stands. The mouth of a driveway is taken 9 ft further, over the sidewalk.
+    const across = ({g}) => {
+      const d = Math.hypot(g[6] - g[0], g[7] - g[1]) || 1, x = (g[6] - g[0]) / d * 90, y = (g[7] - g[1]) / d * 90;
+      return {g: [...g.slice(0, 4), g[4] + x, g[5] + y, g[6] + x, g[7] + y]};
+    };
+    const paved = drivewayIndex([...(layers["state:mouths"] || []).map(across), ...(layers["city:driveways"] || []), ...(layers["state:driveways"] || []), ...(layers["drawn:front-paths"] || [])]);
     const lamper = lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives: paved, walks, clear});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signal centres near each node, so a car can find the intersection it is approaching.

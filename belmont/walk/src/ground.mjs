@@ -442,8 +442,8 @@ export function createGround(ctx) {
     });
     // Around buildings: on paved lots a 4 ft concrete apron with a kerb (cars stop short of the walls);
     // in yards a 2 ft mulch bed along the foundation. Both illustration.
-    const lotGrid = s.parking.length ? s.lotGrid : null, driveGrid = s.driveGrid, mulch = new THREE.Color(0x8a6a50);
-    const paved = (px, py) => (lotGrid && lotGrid.within(px, py) >= 0) || (driveGrid && driveGrid.within(px, py) >= 0);
+    const lotGrid = s.parking.length ? s.lotGrid : null, mulch = new THREE.Color(0x8a6a50);
+    const paved = (px, py) => lotGrid && lotGrid.within(px, py) >= 0;
     const aprons = [];
     for (const ring of walls(x, y, Math.min(r, 320))) {
       if (ring.length < 6) continue;
@@ -452,7 +452,7 @@ export function createGround(ctx) {
       const m = quads.length;
       let run = null;
       for (let i = 0; i < m; i++) {
-        // Paved beside this wall (a lot or a driveway 6 ft out): a concrete apron and kerb; else a mulch bed.
+        // A parking lot 6 ft out from this wall: a concrete apron and kerb; else a mulch bed. A driveway covers the bed.
         const q = quads[i][0], mx = (q[4] + q[6]) / 2, my = (q[5] + q[7]) / 2, ix = (q[0] + q[2]) / 2, iy = (q[1] + q[3]) / 2;
         const onLot = paved(ix + (mx - ix) * 1.5, iy + (my - iy) * 1.5);
         walk.kind = onLot ? KIND.concrete : KIND.earth;

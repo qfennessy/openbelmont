@@ -40,7 +40,7 @@ export const ITEMS = [
   ["estimated", "{ROOF_COLORS} roof colors, read from the State’s aerial pictures of spring 2025", "roof colors"],
   ["estimated", "The width of a street with no outline and no State width: a usual one for its kind", "some street widths"],
   ["estimated", "{EYE} street islands, read by eye from aerial pictures"],
-  ["estimated", "Driveways: {DRIVEWAYS}, read by eye from the State’s aerial pictures of spring 2025", "driveways"],
+  ["estimated", "Driveways: {DRIVEWAYS}, read by computer from the State’s aerial pictures of spring 2025. About 1 in 30 may be wrong, and an edge may be a foot or two off", "driveways"],
   ["estimated", "The time of a train that does not stop in town, worked out from the stations on each side"],
   ["estimated", "The height of a sidewalk: close to level with the edge of the street. The survey blurs a bank over it", "sidewalk heights"],
   ["estimated", "The height of a station platform: level with the rails", "platform heights"],
@@ -61,7 +61,7 @@ export const ITEMS = [
   ["missing", "On the maps of 1905, 1910 and 1915: the McLean Hospital farm and gate, and the Belmont Springs Country Club. Nothing on them shows where they belong"],
   ["missing", "Trees planted or cut down since the laser survey of 2021, except on the Town’s list"],
   ["missing", "Changes to streets since the Town drew them in 2021"],
-  ["missing", "Nearly all driveways. The ones in OpenStreetMap are here"],
+  ["missing", "A driveway that the pictures do not show clearly, or that has no garage at its end"],
 ];
 
 const short = word => ITEMS.filter(i => i[0] === word && i[2]).map(i => i[2]);

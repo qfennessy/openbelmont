@@ -1173,7 +1173,9 @@ export function cutAtMouths(curbs, mouths) {
         }
         if (s >= len) break;
       }
-      for (const [from, to] of gaps.sort((a, b) => a[0] - b[0])) {
+      const joined = []; // two driveways side by side share one gap
+      for (const g of gaps.sort((a, b) => a[0] - b[0])) joined.length && g[0] <= joined.at(-1)[1] + 15 ? (joined.at(-1)[1] = Math.max(joined.at(-1)[1], g[1])) : joined.push(g);
+      for (const [from, to] of joined) {
         cut = true;
         run.push(Math.round(ax + ux * from), Math.round(ay + uy * from));
         if (run.length > 4 || Math.hypot(run[2] - run[0], run[3] - run[1]) > 1) out.push(run);

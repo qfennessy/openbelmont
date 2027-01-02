@@ -34,7 +34,7 @@ cpSync(resolve(root, "audio/sfx"), resolve(walk, "audio/sfx"), {recursive: true,
 const manifest = JSON.parse(read("data/walk/manifest.json"));
 for (const [kind, path] of [["terrain", manifest.layers.find(l => l.key === "terrain").path],
   ...[...manifest.osm.layers, ...manifest.city.layers].map(l => ["features", l.path]),
-  ...readdirSync(resolve(root, "data/walk/tiles")).map(f => ["tiles", "data/walk/tiles/" + f]), ["paths", "data/walk/front-paths.json"]]) {
+  ...readdirSync(resolve(root, "data/walk/tiles")).map(f => ["tiles", "data/walk/tiles/" + f]), ["paths", "data/walk/front-paths.json"], ["drives", "data/walk/driveways.json"]]) {
   const out = JSON.stringify(pack(kind, JSON.parse(read(path))));
   if (!isDeepStrictEqual(unpack(kind, JSON.parse(out)), JSON.parse(read(path)))) throw Error("packing changed " + path);
   mkdirSync(dirname(resolve(walk, packed(path))), {recursive: true});

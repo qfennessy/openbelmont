@@ -85,7 +85,7 @@ export function createGreen(ctx) {
   }
   let walkAt = null, driveAt = null, pathAt = null, islandAt = null;
   // Paths, courts, infields and pools: no LiDAR-only tree or shrub stands on them.
-  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.frontPaths || []), ...(st.courts || []), ...(st.sand || []), ...(st.pools || [])] : []);
+  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.frontPaths || []), ...(st.drives || []), ...(st.mouths || []).map(m => [m]), ...(st.courts || []), ...(st.sand || []), ...(st.pools || [])] : []);
   function onWalk(x, y) {
     walkAt ??= polygonTest((data.streets && data.streets.walks) || []);
     return walkAt(x, y);
