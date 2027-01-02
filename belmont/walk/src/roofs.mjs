@@ -152,7 +152,7 @@ function strip(shape, f, v, ring) {
       if (!over) continue;
       const gap = [over.z1 - f.z(...v[i]), over.z0 - f.z(...v[j])], against = tilt * (over.face.a * ex + over.face.b * ey) < -0.03;
       // Where the two meet at one end and slope the same way, the roof behind is a dormer or a wing set in from the gable. That is real, and stays.
-      if (gap[0] + gap[1] < 2 * LOW || Math.min(...gap) < (against ? -0.5 : MEET) || Math.max(d0, d1) > (against ? DEEP : THIN) || porch(shape, f, at)) continue;
+      if (gap[0] + gap[1] < 2 * LOW || Math.min(...gap) < (against ? -0.5 : MEET) || Math.max(d0, d1) > (against ? DEEP : THIN) || porch(shape, f, at, i, j)) continue;
       // Nothing else of the face may stand between it and the front.
       if (back.some(c => c !== i && c !== j && at(c)[0] < Math.min(u0, end) - 0.1 && at(c)[0] > Math.max(u1, start) + 0.1 && at(c)[1] > -0.1 && at(c)[1] < Math.max(d0, d1) + 0.1)) continue;
       const foot = u => {
@@ -187,12 +187,12 @@ function onOutline(shape, f, v, p, q) {
   });
 }
 
-/** A small roof with two slopes of its own in front of a wall, as over an entry. It is real, and stays. */
-export function porch(shape, f, at) {
+/** Whether the piece of f in front of the side from a to b ends at a ridge: a small gable of its own in front of a wall, as over an entry. It is real, and stays. */
+export function porch(shape, f, at, a, b) {
   const low = g => g.ring.every(i => at(i)[1] < THIN + 2);
   return low(f) && f.ring.some((i, k) => {
     const j = f.ring[(k + 1) % f.ring.length], s = shape.sides.get(j + "," + i);
-    return s && s.face !== f && Math.abs(s.z1 - f.z(...shape.v[i])) < 0.5 && Math.abs(s.z0 - f.z(...shape.v[j])) < 0.5 && f.a * s.face.a + f.b * s.face.b < -0.03 && low(s.face);
+    return s && s.face !== f && [i, j].some(c => Math.hypot(shape.v[c][0] - shape.v[a][0], shape.v[c][1] - shape.v[a][1]) < 1 || Math.hypot(shape.v[c][0] - shape.v[b][0], shape.v[c][1] - shape.v[b][1]) < 1) && Math.abs(s.z1 - f.z(...shape.v[i])) < 0.5 && Math.abs(s.z0 - f.z(...shape.v[j])) < 0.5 && f.a * s.face.a + f.b * s.face.b < -0.03;
   });
 }
 
