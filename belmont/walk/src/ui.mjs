@@ -329,7 +329,12 @@ export function createUI(ctx) {
     });
     ctx.on("pick", ({x, y, key}) => (key ? pickAhead() : pick(x, y)));
     // Arrows scroll an open card, and do not walk (walking would close the card being read).
-    $("#info").addEventListener("keydown", e => /^(Arrow|Page|Home|End|Space)/.test(e.code) && e.stopPropagation());
+    $("#info").addEventListener("keydown", e => {
+      if (!/^(Arrow|Page|Home|End|Space)/.test(e.code)) return;
+      e.stopPropagation();
+      const body = $("#info .cardBody"), by = {ArrowDown: 40, ArrowUp: -40, PageDown: 300, PageUp: -300, Space: e.shiftKey ? -300 : 300, Home: -1e5, End: 1e5}[e.code];
+      if (by && body && e.target === $("#info")) body.scrollBy(0, by); // the keyboard is on the card and not on its words. On a link in it, the browser scrolls
+    });
     ctx.on("moved", () => {
       if (!$("#info").hidden && ctx.W.selected && !ctx.W.selected.keep) hideInfo();
     });

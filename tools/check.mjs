@@ -206,8 +206,17 @@ async function keyboardChecks(page, problems, visit) {
   await press(view);
   await back("Enter on the view", "info");
   await named(page, problems, "a building's card");
-  await page.keyboard.press("ArrowDown");
-  if (!await page.locator("#info").isVisible()) problems.push("an arrow key in the card walked and closed it");
+  // A key counts only when a frame is drawn while it is down, and a machine without a graphics card may draw one a second.
+  const frames = n => page.evaluate(n => new Promise(done => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), n);
+  const spot = () => page.evaluate(() => JSON.stringify(belmontWalk.modules.movement.position())), stood = await spot(), down = () => page.evaluate(() => document.querySelector("#info .cardBody")?.scrollTop);
+  await page.keyboard.down("ArrowDown");
+  await frames(5);
+  await page.keyboard.up("ArrowDown");
+  await frames(2);
+  if (!await page.locator("#info").isVisible() || await spot() !== stood) problems.push("an arrow key in the card walked or closed it");
+  else if (!(await down() > 0)) problems.push("an arrow key does not scroll the card");
+  await page.keyboard.press("Home");
+  if (await down()) problems.push("Home does not go to the top of the card");
   await press("#info .close");
   await back("closing the card", scene);
   await press("#whereButton");
@@ -217,8 +226,6 @@ async function keyboardChecks(page, problems, visit) {
   await page.keyboard.press("Escape");
   await page.evaluate(() => belmontWalk.modules.movement.goPlace(-2544.4, -2738.5, 0));
   await page.waitForFunction(() => /Waverley Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000 * SLOW}).catch(() => problems.push("a move to Waverley Square is not announced"));
-  // A key counts only when a frame is drawn while it is down, and a machine without a graphics card may draw one a second.
-  const frames = n => page.evaluate(n => new Promise(done => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), n);
   // Letter keys off: M opens no map and W walks nowhere.
   await page.evaluate(() => document.querySelector("#letters").click());
   await page.locator(view).focus();
