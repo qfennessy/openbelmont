@@ -3,12 +3,12 @@
 // (relief.mjs) agree. All of it is illustration.
 //
 // Interface: setSteps(p, ground, paved) -> [flight]. It sets w.flights on every wall with a door. paved(x, y) says whether a point
-// is on a sidewalk or a street. flightAt(w, cu) finds a flight again by its door.
+// is on a sidewalk or a street. p.stepsTurn, 1 or -1, says which way the steps of a porch go, where another house stands in the other way (build/front_paths.mjs). flightAt(w, cu) finds a flight again by its door.
 import {bays, doorBay, groundAlong, porchDepth, porchLevels, porchSpan, wallRows} from "./fronts.mjs";
 
 const STRAIGHT = 10, RISER = 0.7, STEEP = 0.85; // steps: a flight with more than this turns along the wall. Feet: the most that one step rises on a bank, and where nothing else fits
 const HIT = 12; // what it costs, in steps, to run into another wall of the house
-const COVER = 2; // square feet of a sidewalk or a street that steps may cover
+const COVER = 0.5; // square feet of a sidewalk or a street that steps may cover
 const PORTICO = 4.15, DOOR = 2.65; // feet: half of the landing under a roof on posts, and of any other
 
 /** The wall and bay of a side entry on some wood houses: the longest body wall square to the front, on the bay nearest it. */
@@ -89,8 +89,8 @@ function flight(p, w, d, ground, paved) {
   }
   const depths = d.posts || d.deep < 3 ? [d.deep] : d.porch ? [d.deep, 4.5, 3.8] : [d.deep, 2.4];
   // Steps leave a porch at the end with the door. The far end is tried only where no way at the door's end keeps clear.
-  const door = d.porch ? Math.sign(d.stepsAt) : 0, good = () => best && best.cover <= COVER && !(door && best.hit);
-  for (const turns of door ? [[0, door], [-door]] : [[0, -1, 1]]) for (const rise of [RISER, STEEP]) for (const deep of depths) {
+  const door = d.porch ? p.stepsTurn || Math.sign(d.stepsAt) : 0, good = () => best && best.cover <= COVER && !(door && best.hit);
+  for (const turns of d.porch && p.stepsTurn ? [[door]] : door ? [[0, door], [-door]] : [[0, -1, 1]]) for (const rise of [RISER, STEEP]) for (const deep of depths) {
     if (good()) break;
     const under = landing(deep);
     for (const turn of turns) {

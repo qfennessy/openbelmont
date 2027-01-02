@@ -208,6 +208,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     smallWindows(w, L, at.mid - at.half, at.mid + at.half, zBody + 0.5, at.z, at.count);
     return [at.mid - at.half, at.mid + at.half, at.z];
   }
+  /** How high the wall is where a garage door stands: up to its own edge of the roof, which is over the lowest edge of the building on some sides. */
+  function doorRoom(w, u0, u1, z) {
+    if (!w.tops) return z;
+    let own = Infinity;
+    for (let k = 0; k <= 8; k++) own = Math.min(own, topAt(w.tops, Math.max(0, Math.min(w.len, u0 + (u1 - u0) * k / 8))));
+    return Number.isFinite(own) ? Math.max(z, own) : z;
+  }
   /** The storeys of a wall seen in a photograph (given.mjs): plain wall with each window where it stands, and a porch set into the house. */
   function drawLayout(p, w, L, levels, zG, zBody) {
     const ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len, was = cur.col, near = [cur.cx, cur.cy];
@@ -237,10 +244,10 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         wallQuad(get("mask:" + look.finish + ":" + (t.count === 3 ? "triple" : t.count === 2 ? "paired" : t.shut ? "shuttered" : "single")), out, Math.max(0, t.u - half), Math.min(w.len, t.u + half), z0, z0, z1, z1, (u, z) => [(u - t.u) / wide + 0.5, (z - z0) / (z1 - z0)]);
       }
       for (const t of w.layout[l] || []) if (t.kind === "G") {
-        const half = (t.wide || 8.8) / 2, g = groundAlong(p.surface, w, t.u - half, t.u + half) + 0.1, tall = Math.min(7.3, zBody - g - 0.9);
-        if (tall < 5) continue;
+        const half = (t.wide || 8.8) / 2, g = groundAlong(p.surface, w, t.u - half, t.u + half) + 0.1, over = doorRoom(w, t.u - half, t.u + half, zBody) - g, trim = over < 6.5 ? 0.3 : 0.6, tall = Math.min(7.3, over - trim - 0.3);
+        if (tall < 4) continue;
         cur.col = cur.frame;
-        prism(get("trim"), w, t.u - half - 0.5, t.u + half + 0.5, g, g + tall + 0.6, 0.25, "ftse");
+        prism(get("trim"), w, t.u - half - 0.5, t.u + half + 0.5, g, g + tall + trim, 0.25, "ftse");
         cur.col = new THREE.Color("#dcdbd5");
         prism(get("trim"), w, t.u - half, t.u + half, g, g + tall, 0.3, "ftse");
         cur.col = new THREE.Color("#b9b8b1"); // the joints between its panels

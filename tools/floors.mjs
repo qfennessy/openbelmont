@@ -32,6 +32,7 @@ for (const r of manifest.city.layers) raw["city:" + r.key] = read(r.path).featur
 const streets = streetSection(raw, []), index = streetIndex(streets.paths), onPaving = pavingTest(streets);
 const fronts = frontsTable(read("data/walk/fronts.json"), listedStyles(read("data/walk/card-facts.json")));
 
+const turns = new Map(read("data/walk/front-paths.json").turns); // the steps that go the other way, off another house
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 const AIR = 1; // feet that the foot of a wall may stand over the ground
@@ -60,6 +61,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       buildings++;
       p.front = frontWall(p, index);
       centerFront(p);
+      p.stepsTurn = turns.get(b[0]);
       const shopWalls = p.shopWalls = shopWallsOf(p, index), steps = [], known = setSteps(p, ground, onPaving);
       for (const _ of reliefSteps(THREE, [p], {eye: [b[5][0][0][0] / 10, b[5][0][0][1] / 10], fine: 400, ground, flights: steps}));
       if (steps.length !== known.length) hanging++, sunk(b, `${steps.length} flights drawn of ${known.length},`, 9);

@@ -899,10 +899,18 @@ export function garageDoors(p, onDrive) {
   }
   const best = found.sort((a, b) => b.ends - a.ends)[0];
   let doors = 0;
+  if (!best) return doors;
   // The outline of some garages has a corner in the middle of the front, so the wall beside the best one gets a door too, like a pair that swings open.
-  for (const {w, on} of found) if (w === best.w || w.nx * best.w.nx + w.ny * best.w.ny > 0.98 && Math.abs((w.x0 - best.w.x0) * w.nx + (w.y0 - best.w.y0) * w.ny) < 1) {
-    const n = w.len >= 18 && on.length >= 12 ? 2 : 1, wide = Math.min(8.8, (w.len - 1) / n - 1), pitch = wide + 1.2, half = wide / 2 + 0.5;
-    const mid = n === 2 ? w.len / 2 : Math.max(half, Math.min(w.len - half, (on[0] + on.at(-1)) / 2));
+  const flush = w => w.nx * best.w.nx + w.ny * best.w.ny > 0.98 && Math.abs((w.x0 - best.w.x0) * w.nx + (w.y0 - best.w.y0) * w.ny) < 1;
+  const meets = (w, x, y) => w !== best.w && flush(w) && Math.min(Math.hypot(w.x0 - x, w.y0 - y), Math.hypot(w.x1 - x, w.y1 - y)) < 0.1;
+  const beside = [[best.w.x0, best.w.y0], [best.w.x1, best.w.y1]].map(([x, y]) => p.walls.find(w => meets(w, x, y)));
+  // One half of such a pair, where the driveway reaches only the other half.
+  for (const w of beside) if (w && !found.some(f => f.w === w) && Math.abs(w.len - best.w.len) < 1 && w.len < 10) found.push({w, on: [w.len / 2]});
+  for (const {w, on} of found) if (w === best.w || flush(w)) {
+    // A wall too short for a door of its own lends its width to the door beside it.
+    const [less, more] = w === best.w ? beside.map(v => v && v.len < 5.5 ? v.len : 0) : [0, 0], narrow = w.len < 9.8 && less + more > 0;
+    const n = w.len >= 18 && on.length >= 12 ? 2 : 1, wide = narrow ? Math.min(8.8, w.len + less + more - 1) : Math.min(8.8, (w.len - 1) / n - 1), pitch = wide + 1.2, half = wide / 2 + 0.5;
+    const mid = narrow ? (w.len + more - less) / 2 : n === 2 ? w.len / 2 : Math.max(half, Math.min(w.len - half, (on[0] + on.at(-1)) / 2));
     w.layout = [Array.from({length: n}, (_, i) => ({kind: "G", count: 0, u: mid + (i - (n - 1) / 2) * pitch, wide})), []];
     [w.body, w.facet, w.levels] = [true, false, Math.max(1, w.levels ?? p.levels)];
     doors += n;
