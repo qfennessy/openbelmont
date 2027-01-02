@@ -49,3 +49,39 @@ class Ground:
         c, r = int(fc), int(fr)
         u, w = fc - c, fr - r
         return ((v[r][c] * (1 - u) + v[r][c + 1] * u) * (1 - w) + (v[r + 1][c] * (1 - u) + v[r + 1][c + 1] * u) * w) / 10
+
+
+def surface(T):
+    """The same as Ground, for many points at once: surface(T)(p) for an array of x and y."""
+    g, V = T["grid"], np.asarray(T["values"], float) / 10
+    step, cols, flat, squares = g["step"], V.shape[1], V.ravel(), T.get("fine", {}).get("squares", [])
+    index = np.full(V.size, -1)
+    if squares:
+        n = step // T["fine"]["step"]
+        q = np.array([r * cols + c for r, c, _ in squares])
+        Z = np.array([z for *_, z in squares], float).reshape(-1, n + 1, n + 1) / 10
+        index[q] = np.arange(len(q))
+        for line, next_to, a, b in ((np.s_[:, 0, :], -cols, 0, 1), (np.s_[:, n, :], cols, cols, cols + 1), (np.s_[:, :, 0], -1, 0, cols), (np.s_[:, :, n], 1, 1, cols + 1)):
+            z, a, b = Z[line].copy(), flat[q + a], flat[q + b]
+            alone = index[q + next_to] < 0
+            z[alone] = (a[:, None] + (b - a)[:, None] * np.arange(n + 1) / n)[alone]
+            z[:, 0], z[:, n] = a, b
+            Z[line] = z
+
+    def split(sw, se, nw, ne, u, w):
+        return np.where(u >= w, sw + u * (se - sw) + w * (ne - se), sw + w * (nw - sw) + u * (ne - nw))
+
+    def at(p):
+        u, w = (p[:, 0] - g["west"]) / step, (p[:, 1] - g["north"]) / step
+        c, s = np.floor(u).astype(int), np.floor(w).astype(int)
+        u, w, r = u - c, w - s, -s
+        z = split(V[r, c], V[r, c + 1], V[r - 1, c], V[r - 1, c + 1], u, w)
+        if squares:
+            k = index[(r - 1) * cols + c]
+            m = np.flatnonzero(k >= 0)
+            k, u, w = k[m], u[m] * n, w[m] * n
+            i, j = np.minimum(n - 1, u.astype(int)), np.minimum(n - 1, w.astype(int))
+            z[m] = split(Z[k, n - j, i], Z[k, n - j, i + 1], Z[k, n - j - 1, i], Z[k, n - j - 1, i + 1], u - i, w - j)
+        return z
+
+    return at
