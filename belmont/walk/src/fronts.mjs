@@ -13,6 +13,7 @@
 
 import {cutTop, drawnFaces, stepsIn, topAt, wallTop} from "./roofs.mjs";
 import {inRings} from "./geo.mjs";
+import {behindSteps} from "./steps.mjs";
 import {GIVEN, setWalls} from "./given.mjs";
 import {BRICK_TINTS, LANDMARKS, SLATES, STONE_TRIM, familyOf, homeLook, publicFinish} from "./styles.mjs";
 
@@ -494,11 +495,13 @@ const STEP_FT = 4;   // how far the shopfronts along one street wall may step up
 const SHOP_MAX_FT = 18; // a taller ground storey is a shopfront with windows over it
 const SHOP_FT = 8.4; // the least height of a shopfront: a door, its transom and a sign board
 
-/** For each window bay of a wall, whether the slope outside covers the glass of a storey whose floor is at `floor`. */
+/** For each window bay of a wall, whether the slope outside covers the glass of a storey whose floor is at `floor`, or steps or a porch stand in front of it. */
 export function coveredBays(p, w, floor = p.floor) {
-  const {n, slot, inset} = bays(w);
+  // Shutters may stand behind a rail. The window itself may not.
+  const {n, slot, inset} = bays(w), half = Math.min(p.look.group === "one" ? 3.2 : 6.5, slot - 0.22) / 2;
   return Array.from({length: n}, (_, i) => !w.facet && !!p.surface &&
-    groundAlong(p.surface, w, inset + slot * i, inset + slot * (i + 1)) > floor + SILL_FT + 0.5);
+    (groundAlong(p.surface, w, inset + slot * i, inset + slot * (i + 1)) > floor + SILL_FT + 0.5 ||
+      behindSteps(w, inset + slot * (i + 0.5) - half, inset + slot * (i + 0.5) + half, floor)));
 }
 
 /** The lowest drawn ground along a wall, a foot out from its face. */

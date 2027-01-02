@@ -9,6 +9,7 @@
 import {boxOf} from "./meshes.mjs";
 import {centerFront, frontWall, plan} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
+import {setSteps} from "./steps.mjs";
 
 export const SPAN = [1917, 1927];
 const FILE = "data/walk/gone-1922.json", CELL = 800, REACH = 2200; // ft
@@ -129,6 +130,7 @@ export function createGone(ctx) {
   }
   function build(list) {
     const made = list.map(([n, b]) => planned(n, b)), plans = made.flatMap(b => b.plans);
+    for (const p of plans) setSteps(p, data.terrain.surface);
     if (plans.length) {
       const shell = shellMeshes(THREE, plans, ctx.get("buildings").walls(), "1922");
       group.add(shell);
