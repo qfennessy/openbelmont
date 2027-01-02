@@ -2,7 +2,7 @@
 
 The USGS ground survey (dem.tif) has a point every 10 ft, and blurs a bank beside a sidewalk over the sidewalk itself. So the height
 of a sidewalk is read along its middle, and may leave the height of the pavement's edge by no more than LIFT feet, plus VERGE feet for
-each foot of grass between the two. The grass behind the sidewalk takes the rest of the climb.
+each foot of grass between the two. One that runs far from the street keeps the height it was surveyed at. The grass behind the sidewalk takes the rest of the climb.
 """
 import json
 
@@ -16,6 +16,7 @@ from shapely.geometry import Polygon
 
 REACH = 45                # feet from the middle of a street to look for its sidewalk
 LIFT, VERGE = 0.1, 0.06  # feet
+WIDE, OWN = 8, 0.5         # feet: behind more grass than this a sidewalk has a height of its own, up or down the bank beside the street
 RIM = 7.1                 # feet: posts this close to a sidewalk are set level with it
 BANK = 1.2                # feet the ground may climb or fall for each foot behind that, so the bank is a slope and not a cliff
 PATH = 12                 # feet: sidewalk farther than this from the middle of any is a path up to a door, and climbs with the ground
@@ -69,7 +70,7 @@ class Walks:
         by_street = distance_transform_edt(by_street) <= PATH
         self.far = np.minimum(distance_transform_edt(~(self.walk & by_street)).astype("float32"), 60)
         edge = own(k, sign * np.minimum(e, half[k] + 2))
-        room = LIFT + VERGE * (a - e)
+        room = LIFT + VERGE * (a - e) + OWN * np.maximum(a - e - WIDE, 0)
         rise = np.clip(survey(self.center) - edge, -room, room)
         # One reading stands for 12 ft to each side of it, so that the sidewalk does not ripple.
         tree = cKDTree(self.center)

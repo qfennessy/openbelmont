@@ -8,7 +8,9 @@ import {readFileSync, readdirSync} from "node:fs";
 import {terrain} from "../belmont/walk/src/geo.mjs";
 import {deckIndex} from "../belmont/walk/src/deck.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
-import {roofTable} from "../belmont/walk/src/roofs.mjs";
+import {drawnFaces, porch, roofFaces, roofTable, spikes} from "../belmont/walk/src/roofs.mjs";
+import {MENDED} from "../belmont/walk/src/mended.mjs";
+import {faults} from "./mended.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
 import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
@@ -27,12 +29,20 @@ const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopf
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 let buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = {};
+// Roofs drawn on to the edge of the house. To try more houses: --also 4088,3269 (rows in the data).
+for (const row of (process.argv[process.argv.indexOf("--also") + 1] || "").split(",")) if (process.argv.includes("--also")) MENDED[row] ??= fronts.get(+row)?.address;
+const worse = []; // what such a roof makes worse
 const sunk = (b, what, ft) => ft > (bad.get(b[1])?.ft || 0) && bad.set(b[1], {what, ft, at: b[5][0][0].slice(0, 2).map(v => Math.round(v / 10))});
 for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
   for (const tile of Object.values(read("data/walk/tiles/" + file)))
     for (const b of tile.b.flatMap(b => roofParts(b, levels))) {
       const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, roofs.get(b[0]));
       if (!p || p.shed) continue;
+      const roof = roofs.get(b[0]);
+      if (roof?.raw && !b.whole && drawnFaces(roof).thin) {
+        const was = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, {...roof, drawn: {...roofFaces(roof), thin: 0}});
+        for (const f of was ? faults(was, p, roofFaces(roof), drawnFaces(roof), index) : []) worse.push(`${p.info?.address || b[0]} (${b[0]}): ${f}`);
+      }
       // Every wall seen in a photograph must still be found on its building.
       if (p.look.given && p.info.main) for (const k of ["walls", "shops"]) found[p.info.address + " " + k] = Math.max(found[p.info.address + " " + k] || 0, p.walls.filter(w => k === "walls" ? w.layout : w.shops).length);
       buildings++;
@@ -164,6 +174,32 @@ tipped.sort((a, b) => b.lean - a.lean);
 const tips = leans > paved * MOST || tipped.length > STEEPEST;
 console.log(`${tips ? "FAIL" : "ok  "} ${leans} of ${paved} points on sidewalks (${(leans / paved * 100).toFixed(2)}%) lean more than 1 ft in 12 from side to side, and ${tipped.length} more than 1 in 3`);
 if (process.argv.includes("--sidewalks")) for (const t of tipped.slice(0, 40)) console.log(`     ${t.lean.toFixed(2)} ft in 1, ${t.name}, ${spot(t.at)}`);
+// A thin low strip of roof that slopes along a taller wall right behind it: its edge would cross that wall at a slant.
+function strips({v, faces, sides}) {
+  let n = 0;
+  for (const f of faces) for (const [e, p] of f.ring.entries()) {
+    const q = f.ring[(e + 1) % f.ring.length], len = Math.hypot(v[q][0] - v[p][0], v[q][1] - v[p][1]), ex = (v[q][0] - v[p][0]) / len, ey = (v[q][1] - v[p][1]) / len;
+    if (sides.has(q + "," + p) || len < 2 || Math.abs(f.a * ex + f.b * ey) < 0.2) continue;
+    const at = i => [(v[i][0] - v[p][0]) * ex + (v[i][1] - v[p][1]) * ey, -(v[i][0] - v[p][0]) * ey + (v[i][1] - v[p][1]) * ex];
+    for (const [k, i] of f.ring.entries()) {
+      const j = f.ring[(k + 1) % f.ring.length], s = sides.get(j + "," + i), [u0, d0] = at(i), [u1, d1] = at(j);
+      if (!s || Math.min(u0, len) - Math.max(u1, 0) < 1.5 || Math.min(d0, d1) < 0 || Math.max(d0, d1) > 6.5) continue;
+      const gap = [s.z1 - f.z(...v[i]), s.z0 - f.z(...v[j])];
+      if (Math.min(...gap) >= 3 && !porch({v, sides}, f, at, i, j)) n++;
+    }
+  }
+  return n;
+}
+const shapes = [...roofs.values()].filter(r => r.raw), crossed = shapes.filter(r => strips(roofFaces(r))).length, still = shapes.filter(r => strips(drawnFaces(r))).length;
+const changed = [...roofs].filter(([, r]) => r.raw && drawnFaces(r).thin).map(([row]) => row);
+for (const [row, address] of Object.entries(MENDED)) {
+  if (fronts.get(+row)?.address !== address) worse.push(`${address}: row ${row} is now ${fronts.get(+row)?.address || "another building"}, so mended.mjs needs new numbers`);
+  else if (!changed.includes(+row)) worse.push(`${address} (${row}): on the list in mended.mjs, but its roof does not change`);
+}
+for (const r of roofs.values()) if (r.raw && drawnFaces(r).thin) for (const s of spikes(drawnFaces(r), roofFaces(r))) worse.push(`${MENDED[r.raw[0]]} (${r.raw[0]}): a ${s.kind}`);
+console.log(`     a low strip of roof crosses a taller wall on ${still} houses, of ${crossed} in the survey; those stay as measured`);
 for (const w of wrong.slice(0, 20)) console.log("FAIL " + w);
 console.log(wrong.length ? `FAIL ${wrong.length} places on or beside Route 2` : `ok   both bridges over Route 2 meet the ground within ${joint.toFixed(1)} ft, with ${room.toFixed(1)} ft of room below; Route 2 tilts at most ${bend.toFixed(2)} ft in 1 at ${flat} places; no step in the ground beside it`);
-process.exit(bad.size || lost.length || wrong.length || tips ? 1 : 0);
+for (const w of worse.slice(0, 20)) console.log("FAIL " + w);
+console.log(worse.length ? `FAIL ${worse.length} faults on roofs drawn on to their edge` : `ok   ${changed.length} roofs are drawn on to their edge, with no new tower, loose flap, lost or crossed window, or moved door, porch or shopfront`);
+process.exit(bad.size || worse.length || lost.length || wrong.length || tips ? 1 : 0);
