@@ -16,10 +16,11 @@
 //
 // Interface: createLife(ctx) -> {tile(t), frame(dt, now), mode()}; public: stats(), setCarDetail(mode), carState(),
 // parkedAround(x, y, r), setLive(on), liveUpdate(vehicles), liveHold(), livePose(id), liveDrawn(), audible(x, y, range)
-import {createActor, poseActor} from "../../../viewer/vehicles.js";
 import {createNPC, npcSpeed} from "../../../viewer/street-people.mjs";
 import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
-import {lengthFt, loadCars, pick} from "./cars.mjs";
+import {cab, CARS, lengthFt, loadCars, pick} from "./cars.mjs";
+import {createPlainCars, SHAPES} from "./plain-cars.mjs";
+import {TRUCK} from "./truck.mjs";
 import {EYE_FT, inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
@@ -86,8 +87,10 @@ const NEAR_TRAFFIC = {within: 220, min: 140, spawn: 320, cars: [6, 4]};
 // cars are the lighter models (4,000 to 8,000); farther ones stay simple. [desktop, phone].
 const DETAIL = {ft: [170, 100], moving: [8, 3], parked: [16, 6], far: {ft: [420, 200], parked: [60, 20]}};
 // Car detail "auto": while detailed cars are drawn, frames are timed in windows of `windowMs`; after
-// `strikes` windows in a row whose median frame is over `ms` (under about 35 fps), the detailed cars are
-// switched off for the rest of the visit. A gap over `ignore` ms (a hidden tab, a stall) is not counted.
+// `strikes` windows in a row whose median frame is over `ms` (under about 35 fps), only the lighter models are
+// drawn for the rest of the visit, a fifth of the work. The simple cars would save hardly more (on a phone slowed 24 times,
+// 67 ms a frame detailed, 51 lighter, 49 simple), so they come only when the visitor chooses them. A gap over `ignore` ms
+// (a hidden tab, a stall) is not counted.
 // Switching them back on would only make the frames fast again and flip back and forth.
 export const SLOW_FRAMES = {ms: 28, windowMs: 4000, strikes: 3, ignore: 1000};
 /** Median of a list of numbers (pure, for tests). */
@@ -124,9 +127,10 @@ export function createLife(ctx) {
   // does not stand the car on its side.
   const onSlope = (q, x, y, h, half = 5, side = 2.6) => {
     const s = Math.sin(h), c = Math.cos(h), ground = (px, py) => tread(px, py, h);
-    const tip = v => Math.max(-0.125, Math.min(0.125, v));
-    const rise = tip((ground(x + s * half, y + c * half) - ground(x - s * half, y - c * half)) / (2 * half)) * 2 * half;
-    const lean = tip((ground(x + c * side, y - s * side) - ground(x - c * side, y + s * side)) / (2 * side)) * 2 * side;
+    // The side tips no steeper than 1 in 8, so a kerb under one wheel does not stand the car on its side. The nose goes with the street.
+    const tip = (v, most) => Math.max(-most, Math.min(most, v));
+    const rise = tip((ground(x + s * half, y + c * half) - ground(x - s * half, y - c * half)) / (2 * half), 0.25) * 2 * half;
+    const lean = tip((ground(x + c * side, y - s * side) - ground(x - c * side, y + s * side)) / (2 * side), 0.125) * 2 * side;
     slopeF.set(s, rise / (2 * half), -c).normalize();
     slopeR.set(c, lean / (2 * side), s);
     slopeU.crossVectors(slopeR, slopeF).normalize();
@@ -145,10 +149,13 @@ export function createLife(ctx) {
   // carDetail: "auto" (detailed until frames run slow), "detailed" or "simple" (setCarDetail).
   // The models are large, so they wait until the first view is on the screen (the "shown" event).
   // Nothing is fetched until the page calls setCarDetail, so tests and Geometry-only use load no models.
-  let fleet = null, loading = false, carDetail = "auto", autoOff = false, slowStrikes = 0, started = false;
+  let fleet = null, loading = false, carDetail = "auto", lighter = false, slowStrikes = 0, started = false, failed = false;
   const timed = [];
   let timedMs = 0, lastNow = 0;
-  const fineOn = () => !!fleet && (carDetail === "detailed" || (carDetail === "auto" && !autoOff));
+  const fineOn = () => !!fleet && carDetail !== "simple";
+  const closeFt = () => lighter ? 0 : DETAIL.ft[ctx.phone() ? 1 : 0]; // within this a car is one of the detailed models
+  // While the good cars are on their way, no simple car stands near the walker: it would turn into another one in full view.
+  const coming = () => started && !fleet && !failed && ctx.W?.covered === 0 && carDetail !== "simple";
   function resetParked() {
     if (parkedMeshes) for (const s of parkedMeshes) for (const m of s.meshes) near.remove(m);
     parkedMeshes = null;
@@ -156,16 +163,20 @@ export function createLife(ctx) {
   }
   function wantCars() {
     // Only in a browser page, and only when they will be drawn: the models are fetched beside the page.
-    if (fleet || loading || ctx.W?.covered !== 0 || typeof document === "undefined" || carDetail === "simple" || (carDetail === "auto" && autoOff)) return;
+    if (fleet || loading || ctx.W?.covered !== 0 || typeof document === "undefined" || carDetail === "simple") return;
     loading = true;
     loadCars(THREE).then(f => {
       fleet = f;
       resetParked();
-    }, e => console.warn("Detailed cars did not load; using the simple ones.", e));
+    }, e => {
+      console.warn("Detailed cars did not load; using the simple ones.", e);
+      failed = true;
+      parkedAt = null;
+    });
   }
   ctx.on?.("shown", () => started && wantCars());
   function applyCarDetail() {
-    if (!fineOn()) for (const c of cars) unDetail(c);
+    for (const c of cars) if (!fineOn() || (lighter && !c.model?.far)) unDetail(c);
     resetParked();
     wantCars();
   }
@@ -173,7 +184,7 @@ export function createLife(ctx) {
     if (!["auto", "detailed", "simple"].includes(mode) || (started && mode === carDetail)) return carState();
     started = true;
     carDetail = mode;
-    autoOff = false;
+    lighter = false;
     slowStrikes = 0;
     timed.length = 0;
     timedMs = 0;
@@ -181,14 +192,14 @@ export function createLife(ctx) {
     return carState();
   }
   function carState() {
-    return {mode: carDetail, drawing: fineOn() ? "detailed" : "simple", autoOff, loaded: !!fleet};
+    return {mode: carDetail, drawing: !fineOn() ? "simple" : lighter ? "lighter" : "detailed", loaded: !!fleet};
   }
   // Auto: time frames only while detailed cars are on screen.
   // `now` is the frame's own timestamp: the shell caps dt at 0.1 s, which would hide a slow machine.
   function timeFrame(now) {
     const ms = now - lastNow;
     lastNow = now;
-    if (carDetail !== "auto" || autoOff || !fineOn() || !(ms > 0) || ms > SLOW_FRAMES.ignore) return;
+    if (carDetail !== "auto" || lighter || !fineOn() || !(ms > 0) || ms > SLOW_FRAMES.ignore || ctx.W.loading) return; // while streets load, frames are slow for other reasons
     timed.push(ms);
     timedMs += ms;
     if (timedMs < SLOW_FRAMES.windowMs) return;
@@ -197,7 +208,7 @@ export function createLife(ctx) {
     timedMs = 0;
     slowStrikes = verdict.strikes;
     if (!verdict.slow) return;
-    autoOff = true;
+    lighter = true;
     applyCarDetail();
     ctx.emit("cars", carState());
   }
@@ -270,7 +281,7 @@ export function createLife(ctx) {
     let busLaneCleared = 0;
     const parked = [];
     const cells = new Map();
-    // No part of a parked car stands on a crosswalk, and no box truck does.
+    // No part of a parked car stands on a crosswalk, and no delivery truck does.
     const onCrossing = (p, half) => {
       const u = Math.sin(p.h), v = Math.cos(p.h);
       for (let d = -half; d <= half; d += half / 6) for (const w of [-3.3, 0, 3.3]) if (inCrossing(p.x + u * d + v * w, p.y + v * d - u * w)) return true;
@@ -373,7 +384,7 @@ export function createLife(ctx) {
       g, signals, signalOf, stops, walks, drives: paved, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
-      parked, parkedCells: cells, busLines, railLines,
+      parked, parkedCells: cells, trucks: [], busLines, railLines,
       // The two tracks as OpenStreetMap has them (build/trains.py), where the trains run; else the MBTA shapes.
       tracks: data.trains ? data.trains.tracks.map(t => measure(Float64Array.from(t.flat()))) : tracks,
       counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, names: f.names.length, kerbside: 0},
@@ -603,35 +614,11 @@ export function createLife(ctx) {
 
   // ---------- parked cars near the camera ----------
 
-  // The vehicle models are built with panels seen from both sides (as viewer/vehicles.js draws them).
-  let parkedMat = null;
-  function parkedMaterial() {
-    if (!parkedMat) parkedMat = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide});
-    return parkedMat;
-  }
-  const carShapes = [];
-  function carShape(k) {
-    if (!carShapes[k]) {
-      const kind = k % 7 === 6 ? "truck" : "car";
-      const a = createActor(kind, 4000 + k);
-      carShapes[k] = {geometry: a.children[0].geometry, kind};
-    }
-    return carShapes[k];
-  }
-
-  // A parked set: {truck, cap, meshes, set(i, matrix, paint), count(n)}. With the detailed models, one set per
-  // kind of car, near and far, plus the simple ones; otherwise one per simple vehicles.js variant.
-  function simpleSet(k, cap) {
-    const mesh = new THREE.InstancedMesh(carShape(k).geometry, parkedMaterial(), cap);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    mesh.raycast = () => {};
-    return {truck: carShape(k).kind === "truck", cap, meshes: [mesh], set: (i, matrix) => mesh.setMatrixAt(i, matrix),
-      count(n) {
-        mesh.count = n;
-        mesh.instanceMatrix.needsUpdate = true;
-      }};
-  }
+  // A parked set: {shape or type, cap, meshes, set(i, matrix, paint), count(n)}. With the detailed models, one set per
+  // kind of car, near and far; and one for each shape of the simple cars (plain-cars.mjs).
+  let plainCars = null;
+  const plain = () => plainCars ||= createPlainCars(THREE);
+  const plainShape = id => CARS[pick(id).type].plain;
   function show(set) {
     for (const mesh of set.meshes) {
       mesh.name ||= "parked cars";
@@ -646,7 +633,7 @@ export function createLife(ctx) {
     if (found) return found;
     const cap = (far ? DETAIL.far : DETAIL).parked[ctx.phone() ? 1 : 0], made = fleet.parked(type, cap, far);
     if (!made) return void wantNear(type);
-    parkedMeshes.push(show({...made, far, truck: false, fine: true, cap}));
+    parkedMeshes.push(show({...made, far, truck: type === fleet.truckType, fine: true, cap}));
     return parkedMeshes[parkedMeshes.length - 1];
   }
   const askedNear = new Set();
@@ -656,13 +643,13 @@ export function createLife(ctx) {
     fleet.load(type).then(ok => ok && (parkedAt = null)); // the parked cars are set out again with it
   }
   function buildParked(x, y) {
-    const r = ctx.phone() ? 330 : 560, variants = ctx.phone() ? 6 : 12;
+    const r = ctx.phone() ? 330 : 560, phone = ctx.phone() ? 1 : 0;
     if (!parkedMeshes) {
-      parkedMeshes = Array.from({length: variants}, (_, k) => simpleSet(k, 160));
+      parkedMeshes = SHAPES.map(shape => ({...plain().parked(shape, 220), cap: 220, truck: shape === "truck"}));
       for (const s of parkedMeshes) show(s);
     }
-    const trucks = parkedMeshes.filter(s => s.truck), autos = parkedMeshes.filter(s => !s.truck && !s.fine);
-    const reach = DETAIL.ft[ctx.phone() ? 1 : 0], farReach = DETAIL.far.ft[ctx.phone() ? 1 : 0];
+    const simple = new Map(parkedMeshes.filter(s => s.shape).map(s => [s.shape, s]));
+    const reach = closeFt(), farReach = DETAIL.far.ft[phone], wait = coming();
     const counts = new Map();
     parkedClose.length = 0;
     parkedDrawn.length = 0;
@@ -679,36 +666,56 @@ export function createLife(ctx) {
           // The set is rebuilt every 2 s: never fill a stall round a rider or car that is in it now
           // (a cyclist waiting at a light in the kerb lane would end up inside the parked body).
           if (occupied(c)) continue;
-          // One in seven is a box truck. A box truck is longer than a car: both its ends must be on the
-          // carriageway, off the sidewalk.
-          let set = c.seed % 7 === 6 && trucks.length ? trucks[0] : autos[c.seed % autos.length];
-          if (set.truck) {
+          if (wait && d < farReach) continue;
+          // A delivery truck stands only in front of a shop or an office: one in twelve there, which makes about one in
+          // fifty in Belmont Center. It is longer than a car: both its ends must be on the carriageway, off the sidewalk.
+          let truck = c.seed % 12 === 11 && c.truck !== false && atShop(c);
+          if (truck) {
             if (c.truck === undefined) {
               const ends = [-13, 13].map(d => [c.x + Math.sin(c.h) * d, c.y + Math.cos(c.h) * d]);
-              c.truck = ends.every(([ex, ey]) => onRoad(plan.g, ex, ey, 0) && !(plan.walks && plan.walks.hit(ex, ey, 0)));
+              c.truck = ends.every(([ex, ey]) => onRoad(plan.g, ex, ey, 0) && !(plan.walks && plan.walks.hit(ex, ey, 0)))
+                && !plan.trucks.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 300); // never two in a row
+              if (c.truck) plan.trucks.push(c);
             }
-            if (!c.truck) set = autos[c.seed % autos.length];
+            truck = c.truck;
           }
+          let set = simple.get(truck ? "truck" : plainShape(c.seed));
           // Near the walker a car is one of the detailed models, while there is room in its set, and a lighter one farther off.
-          if (!set.truck && fineOn() && d < farReach) {
-            const {type} = pick(c.seed), room = s => s && (counts.get(s) || 0) < s.cap;
+          if (fineOn() && d < farReach) {
+            const type = truck ? fleet.truckType : pick(c.seed).type, room = s => s && (counts.get(s) || 0) < s.cap;
             const f = d < reach && fineSet(type, false), g = room(f) ? f : fineSet(type, true);
             if (room(g)) set = g;
           }
           const n = counts.get(set) || 0;
           if (n >= set.cap) continue;
           if (d < 90) parkedClose.push(c);
-          parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: set.truck ? 13 : set.fine ? lengthFt(c.seed) / 2 : 8, angled: !!c.angled});
-          onSlope(q, c.x, c.y, c.h);
+          parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: truck ? TRUCK.lengthFt / 2 : set.fine ? lengthFt(c.seed) / 2 : 8, angled: !!c.angled});
+          onSlope(q, c.x, c.y, c.h, truck ? 7 : 5);
           const lift = set.fine ? fleet.liftFt : 0; // fine sets exist only while fineOn()
           counts.set(set, n + 1);
-          set.set(n, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift, -c.y), q, one), pick(c.seed).paint);
+          set.set(n, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift, -c.y), q, one), truck ? cab(c.seed) : pick(c.seed).paint);
         }
     for (const set of parkedMeshes) set.count(counts.get(set) || 0);
     parkedAt = [x, y];
     parkedTime = clock;
   }
   let parkedTime = 0;
+  // Is the building beside this stall a shop or an office? A delivery truck in front of a home reads as a mistake.
+  // Only a hit is kept: the records there may not have come yet.
+  function atShop(c) {
+    if (c.shop) return true;
+    let best = 45, shop = false;
+    for (const r of ctx.get("buildings")?.near?.(c.x, c.y, best) || []) {
+      if (r.front?.main === false) continue;
+      for (const [ring] of r.rings)
+        for (let i = 0, n = ring.length; i < n; i += 2) {
+          const ax = ring[i] / 10 - c.x, ay = ring[i + 1] / 10 - c.y, dx = ring[(i + 2) % n] / 10 - c.x - ax, dy = ring[(i + 3) % n] / 10 - c.y - ay;
+          const k = clamp(-(ax * dx + ay * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(ax + dx * k, ay + dy * k);
+          if (d < best) [best, shop] = [d, r.front?.cls === "shop" || r.front?.cls === "office"];
+        }
+    }
+    return (c.shop = shop);
+  }
   // Is a moving vehicle in a stall, or about to reach it? (Sized for a box truck, the longest parked body.)
   function occupied(q) {
     for (const v of cars) {
@@ -1020,18 +1027,18 @@ export function createLife(ctx) {
     const e = at.e;
     if (e.oneway) dir = e.oneway;
     const id = Math.floor(Math.random() * 1e6);
-    const kind = bike ? "bike" : Math.random() < 0.08 ? "truck" : "car";
+    const kind = bike ? "bike" : Math.random() < 0.04 && e.rank >= 2 ? "truck" : "car";
     // A cyclist is a rigged street person on a bicycle (viewer/street-people.mjs).
     const npc = bike ? createNPC("bike", id) : null;
-    const actor = dress(npc ? npc.object : createActor(kind, id), kind);
+    const actor = dress(npc ? npc.object : plain().moving(kind === "truck" ? kind : plainShape(id), kind === "truck" ? cab(id) : pick(id).paint), kind, kind === "truck" ? TRUCK.lengthFt : 15.5);
     const vmax = bike ? 14 + Math.random() * 5 : (e.rank >= 3 ? 34 : e.rank >= 2 ? 30 : 24) * (0.85 + Math.random() * 0.3);
     const lane = bike ? bikeLane : laneFor;
     cars.push({actor, npc, e, dir, s: dir > 0 ? at.s : e.len - at.s, off: lane(e), lane, v: vmax * 0.7, vmax, kind, blend: null,
       uid: ++carUid,
-      len: kind === "truck" ? 25 : bike ? 6 : lengthFt(id), bike, id, model: null, travelled: 0});
+      len: kind === "truck" ? TRUCK.lengthFt : bike ? 6 : lengthFt(id), bike, id, model: null, travelled: 0});
   }
   function dress(actor, kind, length = 15.5) {
-    if (kind !== "bike") actor.add(vehicleLights(THREE, kind === "truck" ? 25 : length, kind === "truck" ? 8 : 6.4, kind === "truck" ? 3 : 2.4));
+    if (kind !== "bike") actor.add(vehicleLights(THREE, length, kind === "truck" ? 8 : 6.4, kind === "truck" ? 3 : 2.4));
     actor.traverse(o => {
       o.castShadow = false;
       o.userData.illustration = LIFE_ILLUSTRATIONS.vehicles;
@@ -1043,16 +1050,16 @@ export function createLife(ctx) {
   // A car near the walker swaps its simple body for a lighter model, then a detailed one, and back as it drives off.
   let detailed = 0;
   function detail(c, d) {
-    if (c.kind !== "car" || !fineOn()) return;
-    const k = ctx.phone() ? 1 : 0, reach = DETAIL.ft[k], fine = c.model && !c.model.far, {type} = pick(c.id);
+    if (c.bike || !fineOn()) return;
+    const k = ctx.phone() ? 1 : 0, reach = closeFt(), fine = c.model && !c.model.far, {type} = pick(c.id), truck = c.kind === "truck";
     if (d > DETAIL.far.ft[k] + 40) return unDetail(c);
     let next = null;
-    if (!fine && d < reach && detailed < DETAIL.moving[k]) next = fleet.moving(c.id) || void wantNear(type);
-    if (!next && (fine ? d > reach + 40 : !c.model && d < DETAIL.far.ft[k])) next = fleet.moving(c.id, true);
+    if (!fine && d < reach && detailed < DETAIL.moving[k]) next = truck ? fleet.movingTruck(c.id) : fleet.moving(c.id) || void wantNear(type);
+    if (!next && (fine ? d > reach + 40 : !c.model && d < DETAIL.far.ft[k])) next = truck ? fleet.movingTruck(c.id, true) : fleet.moving(c.id, true);
     if (!next) return;
     unDetail(c);
     c.model = next;
-    dress(next.object, "car", c.len);
+    dress(next.object, c.kind, c.len);
     if (!next.far) detailed++;
   }
   function unDetail(c) {
@@ -1378,14 +1385,17 @@ export function createLife(ctx) {
       const dc = Math.hypot(p.x - x, p.y - y);
       detail(c, dc);
       c.travelled += c.v * dt;
-      if (c.model) c.model.pose(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown));
+      if (c.model) c.model.pose(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown, c.kind === "truck" ? 7 : 5));
       // viewer/vehicles.js turns a bicycle's wheels, cranks and the rider's legs backwards as its phase
       // grows (the foot at the bottom of the stroke moves toward the front wheel), so a bike counts down.
       else if (c.npc) {
         const steer = wrap(p.heading - c.shown); // easing round a corner: the bars turn into it, the rider leans
         c.npc.place(p.x, p.y, c.shown, tread(p.x, p.y, c.shown) + ROAD_Z)
           .update(dt, {speed: c.v, steer: clamp(-steer * 2, -0.4, 0.4), lean: clamp(steer * 0.8, -0.25, 0.25), look: ctx.camera.position});
-      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: tread(p.x, p.y, c.shown) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
+      } else {
+        c.actor.position.set(p.x, tread(p.x, p.y, c.shown) + ROAD_Z + 0.014, -p.y);
+        onSlope(c.actor.quaternion, p.x, p.y, c.shown, c.len * 0.3); // from axle to axle: level, its uphill wheels would be in the road
+      }
       // A car the walker is about to stand inside (the walker walks the street line) is not drawn through
       // the camera: hidden within BODY_CLEAR ft of its body, shown again a foot further off. Beside it, or
       // in front of or behind it in a queue, it stays in view.
@@ -1394,6 +1404,7 @@ export function createLife(ctx) {
       c.shownNear = decks().apart(level(p, c.shown), me) || (c.shownNear ? reach > BODY_CLEAR : reach > BODY_CLEAR + 1);
       body.visible = c.shownNear;
       if (c.model) c.actor.visible = false;
+      else if (!c.bike && dc < DETAIL.far.ft[ctx.phone() ? 1 : 0] && coming()) body.visible = false;
       // A live bus follows the MBTA's report and cannot wait: an illustrated car it would drive
       // through (one that pulled out beside it, or that it came up behind) is not drawn meanwhile.
       if (body.visible && liveBoxes.some(b => overlapsBus(b, p.x, p.y, c.len))) body.visible = false;

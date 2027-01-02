@@ -1521,9 +1521,27 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
         }
         return false;
       });
-      return parked.filter(c => on(c, c.seed % 7 === 6 && c.truck !== false ? 12.5 : 8)).map(c => [Math.round(c.x), Math.round(c.y)]);
+      return parked.filter(c => on(c, c.seed % 12 === 11 && c.truck !== false ? 12.5 : 8)).map(c => [Math.round(c.x), Math.round(c.y)]);
     });
     if (over.length) problems.push(`${over.length} parked cars stand on a crosswalk: ${over.slice(0, 5).join(" ")}`);
+    // The good cars stand near the walker, and none of the simple ones, which are for far off. A delivery truck stands at a shop, and never beside another.
+    const carsHere = await page.evaluate(async () => {
+      const {ctx, modules} = belmontWalk, out = [];
+      if (ctx.style().name !== "illustrated") return out;
+      for (let n = 0; n < 200 && !modules.life.carState().loaded; n++) await new Promise(r => setTimeout(r, 100));
+      await new Promise(r => setTimeout(r, 2500)); // the parked cars are set out again every 2 s
+      const V = ctx.camera.position, m = new ctx.THREE.Matrix4(), near = (x, z) => Math.hypot(x - V.x, z - V.z) < 190;
+      let simple = 0;
+      ctx.scene.traverseVisible(o => {
+        if (/^simple /.test(o.name) && near(o.position.x, o.position.z)) simple++;
+        if (o.isInstancedMesh && o.name === "parked cars" && o.userData.paint) for (let i = 0; i < o.count; i++) if (o.getMatrixAt(i, m), near(m.elements[12], m.elements[14])) simple++;
+      });
+      if (simple) out.push(`${simple} simple cars stand near the walker (${JSON.stringify(modules.life.carState())})`);
+      const trucks = modules.life.planned().filter(c => c.truck && c.shop);
+      for (const [i, a] of trucks.entries()) if (trucks.slice(i + 1).some(b => Math.hypot(a.x - b.x, a.y - b.y) < 300)) out.push(`two delivery trucks stand together at ${Math.round(a.x)}, ${Math.round(a.y)}`);
+      return out;
+    });
+    problems.push(...carsHere);
     const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
     await share(page, problems);
     await page.keyboard.press("Escape");
