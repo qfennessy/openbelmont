@@ -20,6 +20,7 @@
 //   tile(t)        a Group for the tile, with userData.records for picking and collisions
 //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
 import {drawnFaces} from "./roofs.mjs";
+import {json} from "./again.mjs";
 import {eraMaterial} from "./time.mjs";
 import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes, roofParts} from "./meshes.mjs";
@@ -87,16 +88,12 @@ export function createBuildings(ctx) {
     return onDrive || (() => false);
   };
   let signs = [], roofColors = null;
-  const gunzip = async res => {
-    if (!res.ok) throw new Error(res.url + " " + res.status);
-    return res.json();
-  };
   const frontsReady = Promise.all([
-    Promise.all([fetch(FRONTS).then(gunzip), fetch(LISTED).then(gunzip)]).then(([doc, listed]) => (fronts = frontsTable(doc, listed)))
+    Promise.all([json(FRONTS), json(LISTED)]).then(([doc, listed]) => (fronts = frontsTable(doc, listed)))
       .catch(err => console.warn("Fronts not loaded; drawing plain structures.", err)),
-    fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
+    json(SIGNS).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
-    fetch(ROOF_COLORS).then(gunzip).then(doc => (roofColors = roofPaint(doc)))
+    json(ROOF_COLORS).then(doc => (roofColors = roofPaint(doc)))
       .catch(err => console.warn("Roof colors not loaded; roofs take a made-up one.", err)),
   ]);
 

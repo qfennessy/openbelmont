@@ -15,12 +15,12 @@ import {packed, unpack} from "./pack.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {standClear, streetSection} from "./streets.mjs";
-import {again, body} from "./again.mjs";
+import {json} from "./again.mjs";
 import {cutLayer, deckIndex} from "./deck.mjs";
 
 const ROOT = "";
 
-const getJSON = path => again(async () => JSON.parse(await body(ROOT + path)));
+const getJSON = path => json(ROOT + path);
 
 // The smaller copy of a data file (pack.mjs), with its numbers put back.
 const getPacked = (kind, path) => getJSON(packed(path)).then(d => unpack(kind, d));

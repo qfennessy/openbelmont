@@ -24,6 +24,7 @@
 //
 // Interface: createGreen(ctx) -> {frame(), mode(), streets(), settled(), stats(), record(i), inspect(hit)}
 import {groundTint} from "./night.mjs";
+import {json} from "./again.mjs";
 import {clearing, generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {tilesNear} from "./geo.mjs";
 import {cutAt} from "./bridge.mjs";
@@ -685,9 +686,8 @@ export function createGreen(ctx) {
   // The lidar crowns load once; until they arrive (or if the file is missing) only City trees are drawn.
   let canopyDoc = null, canopyDone = typeof fetch === "undefined";
   if (!canopyDone)
-    fetch(CANOPY).then(async res => {
-      if (!res.ok) throw new Error(CANOPY + " " + res.status);
-      canopyDoc = await res.json();
+    json(CANOPY).then(doc => {
+      canopyDoc = doc;
       canopy = canopyRows(canopyDoc);
       drop();
       dropMarks();

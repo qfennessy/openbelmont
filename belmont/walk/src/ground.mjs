@@ -11,6 +11,7 @@
 //
 // Interface: createGround(ctx) -> {tile(t), frame(dt), mode(), streets(), stats()}
 import {Batch, curb} from "../../../viewer/ground.js";
+import {json} from "./again.mjs";
 import {drapeGroundSteps} from "../../../viewer/terrain.js";
 import {createSurfaces, KIND} from "./surfaces.mjs";
 import {drapeTile} from "./drape.mjs";
@@ -207,7 +208,7 @@ export function createGround(ctx) {
   // assessed use is commercial or industrial (data/medford/walk/ground/parcel-ground.json), paved as lots.
   const footprints = new Map(), parcels = new Map();
   let pavedLots = new Set();
-  fetch("data/walk/parcel-ground.json").then(r => (r.ok ? r.json() : {paved: []}))
+  json("data/walk/parcel-ground.json")
     .then(d => (pavedLots = new Set(d.paved))).catch(() => {}).finally(() => (lotsLoaded = true));
   function walls(x, y, r) {
     const out = [];

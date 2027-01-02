@@ -400,6 +400,16 @@ async function report(name, page, problems) {
   await report("a square that hangs", page, problems);
 }
 
+{
+  // The tree crowns and the shop fronts hang the first time they are asked for, while the walk opens. They come all the same.
+  const {page, problems} = await open(), hung = {canopy: 0, fronts: 0};
+  for (const name in hung) await page.route(`**/${name}.json`, r => hung[name]++ ? r.continue() : null);
+  await page.goto(origin + "/walk/", {waitUntil: "commit"});
+  await page.waitForFunction(() => window.belmontWalk?.modules?.green?.stats().canopyLoaded && belmontWalk.stats().settled, null, {timeout: 60000 * SLOW}).catch(() => problems.push("tree crowns or shop fronts that hang never come"));
+  for (const name in hung) if (hung[name] < 2) problems.push(`${name}.json was asked for ${hung[name]} times, so this check shows nothing`);
+  await report("tree crowns and shop fronts that hang", page, problems);
+}
+
 // Where the walker stands and faces, and the same spot as latitude and longitude. The figures are not the walk's own
 // formula: they are a straight-line fit to three points that pyproj converted from EPSG:2249, good to a few feet here.
 const lonLat = ([x, y]) => [-71.17854376 + 3.701959e-6 * x + 1.3949e-8 * y, 42.39463863 - 1.00437e-8 * x + 2.744017e-6 * y];

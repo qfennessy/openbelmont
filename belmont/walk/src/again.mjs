@@ -43,3 +43,5 @@ export async function body(path, get = fetch, second = 1000) {
     if (!open.size) clearInterval(clock);
   }
 }
+/** A JSON file, asked for again when it is lost or hangs on the way. */
+export const json = path => again(async () => JSON.parse(await body(path)));
