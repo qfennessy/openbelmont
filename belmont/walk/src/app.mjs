@@ -138,13 +138,14 @@ async function buildTile(want) {
   ctx.emit("tile", want.key);
 }
 
-let building = false;
+let building = false, planned = [NaN, NaN]; // planned: the place whose squares were last counted
 const NEAR_FT = 600; // the first view shows when the squares this near are built; the rest follow
 async function pump() {
   if (building || !W.ready) return;
   const x = camera.position.x, y = -camera.position.z;
   const {wanted, drop} = data.plan(x, y, ctx.state.mode, W.tiles.keys());
   for (const key of drop) dropTile(key);
+  planned = [x, y];
   const next = wanted.find(w => !W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500));
   // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
   for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
@@ -245,8 +246,10 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.q
 
 // ---------- test hooks and the frame time report ----------
 
-// The street section, the trees and the buildings close by are there.
-const nearReady = () => W.ready && W.loadingNear === 0 && modules.ground.settled() && (!modules.green.settled || modules.green.settled());
+// The street section, the trees and the buildings close by are there. Right after a jump the squares of the new place are not
+// counted yet, and "none to come" is still said of the old one: on a slow machine for a second or more.
+const counted = () => Math.hypot(camera.position.x - planned[0], -camera.position.z - planned[1]) < 1;
+const nearReady = () => W.ready && counted() && W.loadingNear === 0 && modules.ground.settled() && (!modules.green.settled || modules.green.settled());
 W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.size, loading: W.loading,
   structures: modules.buildings.count(), settled: W.loading === 0 && nearReady(), near: nearReady(),
   green: modules.green.stats ? modules.green.stats() : null,

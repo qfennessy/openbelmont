@@ -42,7 +42,7 @@ body.flying{--stick:min(132px,34vw);--up:calc(var(--padsUp) + var(--stick) + 20p
 @media (max-width:899px) and (min-height:521px) and (max-height:700px){.flight{padding:6px 8px;gap:6px;bottom:calc(var(--padsUp) + var(--stick) + 8px)}.flight button{min-height:44px;font-size:15px}.flight .how{width:44px}}
 /* On a small phone the words about the pads take the place of the buttons, so the card stays as low as it is without them. */
 @media (max-width:899px) and (max-height:720px),(max-height:520px){.flight:has(.help:not([hidden])) .acts{display:none}.flight .help{display:flex;align-items:center;min-height:44px;font-size:14px;line-height:1.25}.flight .more{display:none}}
-@media (pointer:fine){.flight .acts{display:grid!important}}
+@media (pointer:fine){.flight .acts{display:grid!important}.flight .help{display:none!important}}
 @media (max-width:372px){.flight .more{display:none}.flight output{gap:8px;font-size:14px}.flight output b{font-size:17px}.flight button{font-size:15px}.flight .how{width:44px}.flight .stop{padding:0 9px}}
 @media (max-height:520px){
 body.flying{--stick:min(120px,35vh)}

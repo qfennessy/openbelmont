@@ -1358,7 +1358,10 @@ async function bridgeChecks() {
 /** What the drone and the jet pack have in common (cockpit.mjs): the card with its buttons, the keys while a panel is open, and random flights. */
 function cockpitChecks(page, problems, size, kind, id) {
   const touch = size.width < 600;
-  const wait = (what, test, arg) => page.waitForFunction(test, arg, {timeout: 60000 * SLOW, polling: 200}).catch(async () => problems.push(what + ": " + await page.evaluate(kind => JSON.stringify(belmontWalk.modules.flight[kind]()?.state() || null), kind)));
+  const wait = (what, test, arg) => page.waitForFunction(test, arg, {timeout: 60000 * SLOW, polling: 200}).catch(async () => problems.push(`${what} (${await busy(page)}): ` + await page.evaluate(kind => {
+    const d = belmontWalk.modules.flight[kind](), s = d?.state();
+    return s ? `at ${Math.round(s.x)}, ${Math.round(s.y)}, ${Math.round(s.z)} ft up; the town below is ${d.air.covers(s.x, s.y) ? "" : "not "}there, the picture of the roofs is ${d.air.fresh() ? "" : "not "}up to date` : "it is not flying";
+  }, kind)));
   // Whatever words the buttons show, none leaves the card or the screen, is cut, or lies under a pad or anything else, at all sizes.
   const bare = () => page.evaluate(([parts, id]) => {
     const all = [...document.querySelectorAll(parts + `,#${id} :is(button,p,output),#${id}Pads :is(div,button),#notice`)].filter(e => e.checkVisibility() && e.offsetWidth), R = e => e.getBoundingClientRect(), name = e => e.id || e.dataset.stick || e.dataset.lift || e.className || e.tagName, bad = [], card = R(document.querySelector("#" + id));
@@ -1380,7 +1383,7 @@ function cockpitChecks(page, problems, size, kind, id) {
     await drawn();
   };
   const fits = async words => {
-    const sizes = touch ? [[390, 844], [844, 390], [667, 375], [375, 667], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
+    const sizes = touch ? [[390, 844], [844, 390], [667, 375], [375, 667], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800], [1280, 500]];
     for (const [w, h] of sizes) {
       await page.setViewportSize({width: w, height: h});
       await settle(w);
@@ -1393,6 +1396,7 @@ function cockpitChecks(page, problems, size, kind, id) {
         }, [id, land, eye]);
         const bad = await bare();
         if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} (${told ? "with the words about the pads" : land}): ${bad.join(", ")}`);
+        if (!touch && await page.evaluate(id => document.getElementById(id + "Help").checkVisibility(), id)) problems.push(`the words about the pads show with a mouse at ${w}x${h}, where there are no pads`);
         const card = await page.evaluate(id => { const e = document.getElementById(id); return [e.offsetHeight, e.querySelector(".acts").checkVisibility()]; }, id);
         if (told === card[1] && (w < 390 || h < 390)) problems.push(`the words of the ${kind} at ${w}x${h} do not take the place of the buttons`);
         if ((w < 390 || h < 390) && card[0] > 125) problems.push(`the card of the ${kind} at ${w}x${h} is ${card[0]} px high`);
