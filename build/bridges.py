@@ -222,6 +222,8 @@ tpath = DATA / "layers/terrain.json"
 T = json.loads(tpath.read_text())
 for r, k, v in reversed(T.pop("was", [])):  # a second run starts from the survey's own grid again
     T["values"][r][k] = v
+if "was_fine" in T:
+    T["fine"]["squares"] += T.pop("was_fine")
 G, out, was = T["grid"], [], []
 for b in BRIDGES:
     p, c = points(b)
@@ -253,6 +255,14 @@ for spec in CUTS:
     cuts.append(d)
     was += w
 T["was"] = was
+# A square with finer posts of its own (level_streets.py) would stand over or under the posts set here.
+moved, squares = {(r, k) for r, k, _ in was}, T.get("fine", {}).get("squares", [])
+touched = lambda r, c: not moved.isdisjoint({(r, c), (r, c + 1), (r + 1, c), (r + 1, c + 1)})  # noqa: E731
+T["was_fine"] = [s for s in squares if touched(*s[:2])]
+if squares:
+    assert not any(touched(*s[:2]) for s in squares[:T["fine"]["beside"]]), "a square beside Route 2 is at the railway"
+    T["fine"]["squares"] = [s for s in squares if not touched(*s[:2])]
+print("finer squares left out at the railway:", len(T["was_fine"]))
 T["bridges"] = "Posts at a bridge in walk/bridges.json hold the height of the street there, from USGS lidar of 2021. was: row, column and value before"
 tpath.write_text(json.dumps(T, separators=(",", ":"), ensure_ascii=False))
 (DATA / "walk/bridges.json").write_text(json.dumps(dict(

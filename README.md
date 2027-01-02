@@ -79,7 +79,7 @@ venv/bin/python build/build_data.py raw data  # about 2.5 minutes
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
 venv/bin/python build/islands.py data        # islands down the middle of a street
 venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks and crosswalks. Run islands.py again before a second run
-venv/bin/python build/level_streets.py raw data # a finer ground that keeps streets level from side to side, finer still beside Route 2: 10 seconds. Run the next three after it, and all four before roof_levels.py
+venv/bin/python build/level_streets.py raw data # a finer ground that keeps streets and sidewalks level from side to side, finer still beside Route 2 and under a bank: 40 seconds. Run the next three after it, and all four before roof_levels.py
 venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
 venv/bin/python build/rail_bed.py raw data    # the railway's own bed and banks between those places. Run after bridges.py
 venv/bin/python build/road_bridges.py raw data # the two bridges over Route 2, from the laser survey: seconds, and a download the first time

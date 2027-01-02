@@ -41,6 +41,7 @@ export const ITEMS = [
   ["estimated", "The width of a street with no outline and no State width: a usual one for its kind", "some street widths"],
   ["estimated", "{EYE} street islands, read by eye from aerial pictures"],
   ["estimated", "The time of a train that does not stop in town, worked out from the stations on each side"],
+  ["estimated", "The height of a sidewalk: close to level with the edge of the street. The survey blurs a bank over it", "sidewalk heights"],
   ["estimated", "The height of a station platform: level with the rails", "platform heights"],
   ["drawn", "Windows, doors, porches, shutters and paint. House styles follow records, but the details are ours", "windows, doors, porches and paint"],
   ["drawn", "A roof where the laser survey shows no clear shape", "some roofs"],

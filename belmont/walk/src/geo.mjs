@@ -8,7 +8,7 @@ export const EYE_FT = 5.5;
 export const SLAB_FT = 1.5;
 
 /**
- * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. Beside Route 2 some squares have finer posts of
+ * A terrain sampler over data/layers/terrain.json. Heights in feet NAVD88. Beside Route 2, and where a sidewalk runs below a bank, some squares have finer posts of
  * their own (`fine`, build/level_streets.py). fine(c, r) says into how many parts each side of a square is cut: 1, or 5.
  */
 export function terrain(json) {
@@ -56,10 +56,10 @@ export function terrain(json) {
     const za = at(c, r), zb = at(c + 1, r), zc = at(c, r - 1), zd = at(c + 1, r - 1);
     return u >= w ? za + u * (zb - za) + w * (zd - zb) : za + w * (zc - za) + u * (zd - zc);
   }
-  /** The triangles of the finer ground that rise more than `most` ft in 1, as flat rings in tenths of a foot: a wall or a bank, never a street. */
+  /** The triangles of the finer ground beside Route 2 that rise more than `most` ft in 1, as flat rings in tenths of a foot: a wall or a bank, never a street. */
   function steep(most) {
     const out = [], d = g.step / parts, n = parts + 1;
-    for (const [key, z] of finer) {
+    for (const [key, z] of [...finer].slice(0, json.fine?.beside)) { // level_streets.py writes those first
       const x = g.west + (key % cols) * g.step, y = g.north - Math.floor(key / cols) * g.step;
       for (let j = 0; j < parts; j++) for (let i = 0; i < parts; i++) {
         const k = j * n + i, nw = z[k], ne = z[k + 1], sw = z[k + n], se = z[k + n + 1], x0 = (x + i * d) * 10, x1 = x0 + d * 10, y1 = (y - j * d) * 10, y0 = y1 - d * 10;
