@@ -57,6 +57,7 @@ export const ITEMS = [
   ["drawn", "Commuter trains, how fast they run between stations, and the lights and arms at Brighton Street", "trains"],
   ["drawn", "Station edges, treads, railings and benches, and the walls of the old Belmont Center station", "station details"],
   ["drawn", "The railings, sides, columns and end walls of the two bridges over Route 2, and how thick they are", "bridge railings and columns"],
+  ["drawn", "The drone and the jet pack that you can fly with, and the blinds in every window while you do"],
   ["drawn", "The sky, the weather, the stars, the light and the sounds, and which windows, lamps and signs are lit at night", "the sky"],
   ["missing", "{NOHEIGHT} buildings with no height on record"],
   ["missing", "Buildings finished after April 2025"],

@@ -92,6 +92,8 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **A record does not give way to a drawing.** New paving took away about 160 trees that the laser survey had seen, and nobody would have missed them. Now a path is left out where a tree stands, and a trunk moves beside a driveway while its crown stays. `tools/data.mjs` counts it.
 - **Look for driveways from the garage, not along the curb.** An earlier try asked of every foot of curb whether a driveway crosses there. It was right 84 times in 100 and found 39 in 100. `build/driveways.py` starts from each small building that shares a lot with a house, and looks for the easiest paved way to its street. It was right 92 times in 96 on squares of town kept apart, and 36 times in 40 when somebody else looked at others, and it found one for half of the 2,273 garages. It needs no training and runs in a minute.
 - **Ask the house next door before drawing long steps.** Steps that go along the wall can take 19 ft, and then they run into the neighbor's porch. `build/front_paths.mjs` turns those the other way and writes down which, so the page does not depend on which houses have loaded.
+- **A file can hang: no answer and no error.** In a tunnel that lasts for minutes, and building the nearest square first then stops the whole town. Build whatever has come, and ask again once the line is quiet (`again.mjs`). A check should hold a file back as well as lose one.
+- **After a jump, "everything is there" is still said of the old place.** On a slow machine for a second. Let the map say for which place it counted.
 - **Measure a garage door against its own wall.** One height for the whole building left 76 garage doors out, because the other side of the roof was lower. A front with a corner in it is still one front.
 - **A lowered curb needs the grass cut away first.** The strip beside the curb is laid higher than the low end of the slope, so it shows through.
 - **A divided street needs its islands.** OpenStreetMap has one line for each direction, down the middle of a lane. We drew two narrow roads with a wide lawn between them. The State's aerial pictures (15 cm, no restrictions) show the islands, the openings and the kerbs: list them in `build/islands.py`.
@@ -115,6 +117,8 @@ For the town's own layers, search arcgis.com for the town's name, find the accou
 - **Read old typed lists with two programs, and keep only what both say.** The Mac's own reader and tesseract agreed on most of Belmont's 5,600 lines of 1931. Give them whole table rows, because single columns of numbers get read upside down. Then test the result on the ground: a house number must stand on the plan its list belongs to.
 - **Light on the ground must lean with the ground.** The pool of light under a street lamp was a level disc. In flat Medford nobody saw it. On Belmont's hills its edge stood out of the street as a bright line.
 - **The browser check passed on a hidden card.** A check should ask whether the thing can be seen, not only whether its words are there.
+- What flies must know every bridge, bank and cutting that is drawn, or it goes through them. Only `belmont/walk/src/spans.mjs` is the town's own. The random flights in `tools/flights.mjs` find what it forgets: mark each drawn bridge with `userData.span`.
+- Water comes in three kinds: ponds, pools and brooks. A brook is a line on the map, so give it a width, or people stand on it.
 
 ## An order that works
 

@@ -35,6 +35,7 @@ import {createMapLayers} from "./maplayers.mjs";
 import {createAccess} from "../../../screen/access.mjs";
 import {WORDS} from "./menu.mjs";
 import {createWalks} from "./walks.mjs";
+import {createFlight} from "./flight.mjs";
 
 const $ = s => document.querySelector(s);
 const phone = () => Math.min(innerWidth, innerHeight) < 640 || matchMedia("(pointer: coarse)").matches;
@@ -137,18 +138,21 @@ async function buildTile(want) {
   ctx.emit("tile", want.key);
 }
 
-let building = false;
+let building = false, planned = [NaN, NaN]; // planned: the place whose squares were last counted
 const NEAR_FT = 600; // the first view shows when the squares this near are built; the rest follow
 async function pump() {
   if (building || !W.ready) return;
   const x = camera.position.x, y = -camera.position.z;
   const {wanted, drop} = data.plan(x, y, ctx.state.mode, W.tiles.keys());
   for (const key of drop) dropTile(key);
-  const next = wanted.find(w => !W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500));
-  // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
-  for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
-  W.loading = wanted.filter(w => !W.tiles.has(w.key)).length;
-  W.loadingNear = wanted.filter(w => w.d < NEAR_FT && !W.tiles.has(w.key)).length;
+  planned = [x, y];
+  // Ask for the next few squares at once, so their fetches overlap the builds. Build the nearest whose file has come: one that is stuck on
+  // the way must not hold up the others.
+  const missing = wanted.filter(w => !W.tiles.has(w.key));
+  for (const w of missing.slice(0, 8)) data.walkTile(w.key);
+  const next = wanted.find(w => data.here.has(w.key) && (!W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500)));
+  W.loading = missing.length;
+  W.loadingNear = missing.filter(w => w.d < NEAR_FT).length;
   if (!next) return;
   building = true;
   try {
@@ -204,6 +208,13 @@ function compileSafe() {
     check();
   });
 }
+// three.js throws a compiled shader away with the last material that used it, and after a jump every square of the old place
+// goes at once. Each kind of wall and window was then compiled again, which holds the picture still: for a moment on a good
+// computer, for over a minute on one without a graphics card. So each stays until the page is closed; there are about 130.
+const kept = new WeakSet();
+function keepPrograms() {
+  for (const p of renderer.info.programs || []) if (!kept.has(p)) kept.add(p), p.usedTimes++;
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (W.ready) W.frameTimes.push(now - last);
@@ -227,6 +238,7 @@ function frame(now) {
       }, () => (compiling = false));
     }
   } else modules.light.render();
+  keepPrograms();
   if (W.ready) W.workTimes.push(performance.now() - now);
   if (W.workTimes.length > 2000) W.workTimes.splice(0, 1000);
   requestAnimationFrame(frame);
@@ -244,8 +256,10 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.q
 
 // ---------- test hooks and the frame time report ----------
 
-// The street section, the trees and the buildings close by are there.
-const nearReady = () => W.ready && W.loadingNear === 0 && modules.ground.settled() && (!modules.green.settled || modules.green.settled());
+// The street section, the trees and the buildings close by are there. Right after a jump the squares of the new place are not
+// counted yet, and "none to come" is still said of the old one: on a slow machine for a second or more.
+const counted = () => Math.hypot(camera.position.x - planned[0], -camera.position.z - planned[1]) < 1;
+const nearReady = () => W.ready && counted() && W.loadingNear === 0 && modules.ground.settled() && (!modules.green.settled || modules.green.settled());
 W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.size, loading: W.loading,
   structures: modules.buildings.count(), settled: W.loading === 0 && nearReady(), near: nearReady(),
   green: modules.green.stats ? modules.green.stats() : null,
@@ -269,6 +283,7 @@ async function start() {
   if (!m.city) ctx.state.city = false;
   // Order matters only for frame(): movement first, the light last before render.
   modules.movement = createMovement(ctx);
+  modules.flight = createFlight(ctx);
   // --- light builder: pace runs before the builders that ask it for a slice ---
   modules.pace = createPace(ctx);
   // --- end light builder ---

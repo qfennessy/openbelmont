@@ -15,16 +15,12 @@ import {packed, unpack} from "./pack.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {standClear, streetSection} from "./streets.mjs";
-import {again} from "./again.mjs";
+import {again, body} from "./again.mjs";
 import {cutLayer, deckIndex} from "./deck.mjs";
 
 const ROOT = "";
 
-const getJSON = path => again(async () => {
-  const res = await fetch(ROOT + path);
-  if (!res.ok) throw Object.assign(new Error(path + " " + res.status), {gone: res.status < 500 && res.status !== 429});
-  return res.json();
-});
+const getJSON = path => again(async () => JSON.parse(await body(ROOT + path)));
 
 // The smaller copy of a data file (pack.mjs), with its numbers put back.
 const getPacked = (kind, path) => getJSON(packed(path)).then(d => unpack(kind, d));
@@ -59,8 +55,10 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], decks: null, cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(), stepTurns: new Map(), driveways: new Set(),
+    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(), stepTurns: new Map(), driveways: new Set(), whole: false, here: new Set(), // here: the squares whose files have come
   };
+  let tell = null;
+  data.wholeReady = new Promise(r => (tell = r)); // what flies waits for the streets and the water (flight.mjs)
 
   data.load = async () => {
     data.manifest = await getJSON("data/walk/manifest.json");
@@ -152,6 +150,8 @@ export function createData(ctx) {
     data.treesMoved = standClear(raw, trees); // after bucket(), so Geometry mode marks the recorded places
     data.streets = streetSection({...raw, ...drawn}, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
+    data.whole = true;
+    tell();
     return data;
   };
 
@@ -166,7 +166,7 @@ export function createData(ctx) {
     const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, load(entry.file))).get(entry.file).then(pack => pack[key]) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
     // A square lost to a weak signal is asked for again the next time it is wanted.
-    p.catch(e => e.gone || (data.tiles.delete(key), packs.delete(entry.file)));
+    p.then(() => data.here.add(key), e => e.gone || (data.tiles.delete(key), packs.delete(entry.file)));
     return p;
   };
 

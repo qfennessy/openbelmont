@@ -13,3 +13,33 @@ export async function again(get, keep = false) {
     }
   }
 }
+
+// In a tunnel a phone gets neither the file nor an error, and a browser waits for minutes. So body(path) gives up once no byte of any file has come
+// for QUIET seconds, and again() then asks anew. A file that only waits its turn on a slow line is left alone, for the others still come.
+// Ticks are counted and not the time: while the computer is too busy to read what has come, none passes either.
+const QUIET = 20, open = new Set();
+let quiet = 0, clock = null;
+function tick() {
+  if (++quiet < QUIET) return;
+  quiet = 0;
+  for (const stop of open) stop.abort(new Error("the line has gone quiet"));
+}
+export async function body(path, get = fetch, second = 1000) {
+  const stop = new AbortController();
+  if (!open.size) quiet = 0, clock = setInterval(tick, second);
+  open.add(stop);
+  try {
+    const res = await get(path, {signal: stop.signal}), parts = [];
+    quiet = 0;
+    if (!res.ok) throw Object.assign(new Error(path + " " + res.status), {gone: res.status < 500 && res.status !== 429});
+    for (const from = res.body.getReader(); ;) {
+      const {done, value} = await from.read();
+      quiet = 0;
+      if (done) return new Blob(parts).text();
+      parts.push(value);
+    }
+  } finally {
+    open.delete(stop);
+    if (!open.size) clearInterval(clock);
+  }
+}

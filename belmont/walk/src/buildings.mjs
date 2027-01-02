@@ -365,6 +365,8 @@ export function createBuildings(ctx) {
   }
 
   return {
+    /** The porches, steps and window frames drawn near the camera, for what flies (air.mjs). */
+    near3d: () => relief.group,
     tile, frame, mode,
     streets() {
       index = null;
