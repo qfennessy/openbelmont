@@ -4,7 +4,7 @@
 //
 // Interface: setSteps(p, ground, paved) -> [flight]. It sets w.flights on every wall with a door. paved(x, y) says whether a point
 // is on a sidewalk or a street. flightAt(w, cu) finds a flight again by its door.
-import {bays, doorBay, groundAlong, porchDepth, porchLevels, wallRows} from "./fronts.mjs";
+import {bays, doorBay, groundAlong, porchDepth, porchLevels, porchSpan, wallRows} from "./fronts.mjs";
 
 const STRAIGHT = 10, RISER = 0.7, STEEP = 0.85; // steps: a flight with more than this turns along the wall. Feet: the most that one step rises on a bank, and where nothing else fits
 const HIT = 12; // what it costs, in steps, to run into another wall of the house
@@ -53,8 +53,8 @@ function doors(p, w, wi, sides, ground) {
   }
   const door = doorOn(p, wi, sides), front = p.front === wi, porch = front ? porchLevels(p) : 0, {slot, inset} = bays(w), {rows} = wallRows(p, w);
   if (porch) {
-    const db = doorBay(p, w), other = db === 0 ? 1 : db - 1, pw = Math.min(2 * slot - 0.4, 17);
-    return [{porch: true, cu: inset + slot * ((db + other) / 2 + 0.5), bz: p.floor, half: pw / 2, deep: porchDepth(p), most: 8, stepsAt: (db < other ? -1 : 1) * pw / 4}];
+    const {cu, wide, side} = porchSpan(p, w);
+    return [{porch: true, cu, bz: p.floor, half: wide / 2, deep: porchDepth(p), most: 8, stepsAt: side * wide / 4}];
   }
   if (door < 0 || slot - 0.22 < 3.2) return [];
   return [{cu: inset + slot * (door + 0.5), bz: doorLevel(p, w, door, rows, ground).sill, half: DOOR, deep: 3.2, most: 8}];

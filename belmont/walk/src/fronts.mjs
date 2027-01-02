@@ -830,6 +830,10 @@ export function segBays(sg) {
  * street (the wall is at least 30 ft from the centreline).
  */
 export function porchLevels(p) {
+  const k = porchAsked(p);
+  return k > 1 && roomAt(p) < k * p.storey + PORCH_ROOF - PORCH_CUT ? k - 1 : k; // one storey less, where the roof of the house comes down too low
+}
+function porchAsked(p) {
   if (p.front < 0 || p.look.kind !== "wood" || (p.cls !== "house" && p.cls !== "threedecker")) return 0;
   const w = p.walls[p.front];
   if (!w || w.len < 15 || !(w.streetD >= 25) || bays(w).n < 2) return 0;
@@ -852,6 +856,28 @@ export function centerFront(p) {
   if (n < 2 || n % 2) return;
   if (usable / (n + 1) >= 5.3) w.bayCount = n + 1;
   else if (n > 3) w.bayCount = n - 1;
+}
+
+// Feet: how far the roof of a porch stands over its top storey, how much of that can be given up, and the least and the usual fall of it.
+const PORCH_ROOF = 0.9, PORCH_CUT = 1.2, FALL = [0.35, 1.2];
+/** The porch on the two bays at the front door: its middle along the wall and its width. */
+export function porchSpan(p, w) {
+  const db = doorBay(p, w), other = db === 0 ? 1 : db - 1, {slot, inset} = bays(w);
+  return {cu: inset + slot * ((db + other) / 2 + 0.5), wide: Math.min(2 * slot - 0.4, 17), side: db < other ? -1 : 1};
+}
+/** From the floor to the lowest edge of the house's roof over the porch. */
+function roomAt(p) {
+  const w = p.walls[p.front], {cu, wide} = porchSpan(p, w), a = Math.max(0, cu - wide / 2 - 0.4), b = Math.min(w.len, cu + wide / 2 + 0.4), tops = w.tops || [[0, w.z0], [w.len, w.z1]];
+  const at = u => {
+    for (let i = 1; i < tops.length; i++) if (u <= tops[i][0] && tops[i][0] > tops[i - 1][0]) return tops[i - 1][1] + (tops[i][1] - tops[i - 1][1]) * (u - tops[i - 1][0]) / (tops[i][0] - tops[i - 1][0]);
+    return tops.at(-1)[1];
+  };
+  return Math.min(at(a), at(b), ...tops.filter(t => t[0] > a && t[0] < b).map(t => t[1])) - p.floor;
+}
+/** The roof of a porch: how far over the floor it meets the wall, how far it falls, and how far over the floor the edge of the house's roof is. */
+export function porchRoof(p, levels) {
+  const room = roomAt(p), full = levels * p.storey + PORCH_ROOF, top = Math.min(full, Math.max(room, 6.8));
+  return {top, fall: Math.max(FALL[0], FALL[1] - (full - top)), room};
 }
 
 /** Porch depth: up to 6.5 ft, less where the house stands close to its street. */
