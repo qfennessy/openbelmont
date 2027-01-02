@@ -7,7 +7,7 @@ import {drawLibrary} from "./library.mjs";
 import {drawTownHall, FRONT} from "./townhall.mjs";
 import {drawTurret} from "./turrets.mjs";
 import {drawOldStation} from "./stations.mjs";
-import {wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, groundAlong, SEG_INSET, RECESS_FT, COMMERCIAL} from "./fronts.mjs";
+import {atticSpot, wallRows, coveredBays, bays, doorBay, frontSegments, segBays, isMasonry, rollDoors, marqueeSegment, groundAlong, SEG_INSET, RECESS_FT, COMMERCIAL} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -203,23 +203,10 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     [cur.cx, cur.cy] = at;
   }
   function atticWindows(w, L, zBody) {
-    const H = 7, z = zBody + 0.5 + H;
-    // The widest part of the gable that is H feet over the storeys.
-    let best = null, from = null;
-    const n = Math.ceil(w.len / 0.5);
-    for (let i = 0; i <= n + 1; i++) {
-      const u = Math.min(w.len, i * w.len / n), high = i <= n && topAt(w.tops, u) >= z;
-      if (high && from === null) from = u;
-      if (!high && from !== null) {
-        const to = Math.min(w.len, (i - 1) * w.len / n);
-        if (!best || to - from > best[1] - best[0]) best = [from, to];
-        from = null;
-      }
-    }
-    if (!best || best[1] - best[0] < 3.6) return null;
-    const mid = (best[0] + best[1]) / 2, count = best[1] - best[0] >= 8.5 ? 2 : 1, half = count * 2.1;
-    smallWindows(w, L, mid - half, mid + half, zBody + 0.5, z, count);
-    return [mid - half, mid + half, z];
+    const at = atticSpot(w, zBody);
+    if (!at) return null;
+    smallWindows(w, L, at.mid - at.half, at.mid + at.half, zBody + 0.5, at.z, at.count);
+    return [at.mid - at.half, at.mid + at.half, at.z];
   }
   /** The storeys of a wall seen in a photograph (given.mjs): plain wall with each window where it stands, and a porch set into the house. */
   function drawLayout(p, w, L, levels, zG, zBody) {
