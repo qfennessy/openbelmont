@@ -37,7 +37,7 @@ jobs:
   browser:
     name: Walk (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35 # the jet pack at desktop size takes about 22
     strategy:
       fail-fast: false
       matrix:
@@ -50,8 +50,10 @@ jobs:
           - {name: "guided walk, Center", args: "walks:belmont-center keyboard"}
           - {name: "guided walk, trees", args: "walks:trees-and-water screens-844x390"}
           - {name: "guided walk, Waverley", args: "walks:waverley-square walk"}
-          - {name: "both sizes, drone", args: "drone drone-390x844"}
-          - {name: "both sizes, jet pack", args: "jetpack jetpack-390x844"}
+          - {name: "desktop, drone", args: "drone"}
+          - {name: "phone, drone", args: "drone-390x844"}
+          - {name: "desktop, jet pack", args: "jetpack"}
+          - {name: "phone, jet pack", args: "jetpack-390x844"}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:

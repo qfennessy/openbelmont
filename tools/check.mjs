@@ -1359,7 +1359,7 @@ async function bridgeChecks() {
 function cockpitChecks(page, problems, size, kind, id) {
   const touch = size.width < 600;
   const wait = (what, test, arg) => page.waitForFunction(test, arg, {timeout: 60000 * SLOW, polling: 200}).catch(async () => problems.push(what + ": " + await page.evaluate(kind => JSON.stringify(belmontWalk.modules.flight[kind]()?.state() || null), kind)));
-  // Whatever words the buttons show, none leaves the card or the screen, is cut, or lies under a pad or anything else, at four sizes.
+  // Whatever words the buttons show, none leaves the card or the screen, is cut, or lies under a pad or anything else, at all sizes.
   const bare = () => page.evaluate(([parts, id]) => {
     const all = [...document.querySelectorAll(parts + `,#${id} :is(button,p,output),#${id}Pads :is(div,button),#notice`)].filter(e => e.checkVisibility() && e.offsetWidth), R = e => e.getBoundingClientRect(), name = e => e.id || e.dataset.stick || e.dataset.lift || e.className || e.tagName, bad = [], card = R(document.querySelector("#" + id));
     all.forEach((e, k) => {
@@ -1377,20 +1377,25 @@ function cockpitChecks(page, problems, size, kind, id) {
   // The pads stand over the credits by their real height, which the page measures before it paints. On a slow machine this script can look sooner than that.
   const settle = async w => {
     await wait("the pads do not stand over the credits at a width of " + w, w => innerWidth === w && parseFloat(document.documentElement.style.getPropertyValue("--foot")) === document.querySelector(".foot").offsetHeight, w);
-    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await drawn();
   };
   const fits = async words => {
-    const sizes = touch ? [[390, 844], [844, 390], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
+    const sizes = touch ? [[390, 844], [844, 390], [667, 375], [375, 667], [568, 320], [320, 568]] : [[1280, 720], [1024, 768], [700, 800]];
     for (const [w, h] of sizes) {
       await page.setViewportSize({width: w, height: h});
       await settle(w);
-      for (const [land, eye] of words) {
+      // On a small phone the words about the pads stand in the place of the buttons, so the card is looked at with them and without.
+      for (const told of touch ? [true, false] : [false]) for (const [land, eye] of words) {
+        if (touch) await page.evaluate(([id, told]) => document.getElementById(id + "Help").hidden === told && document.getElementById(id + "How").click(), [id, told]);
         await page.waitForTimeout(100);
         await page.evaluate(([id, land, eye]) => {
           for (const [name, text] of [["Land", land], ["Eye", eye], ["High", "400"], ["Fast", "42"]]) document.getElementById(id + name).textContent = text;
         }, [id, land, eye]);
         const bad = await bare();
-        if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} (${land}): ${bad.join(", ")}`);
+        if (bad.length) problems.push(`the buttons of the ${kind} at ${w}x${h} (${told ? "with the words about the pads" : land}): ${bad.join(", ")}`);
+        const card = await page.evaluate(id => { const e = document.getElementById(id); return [e.offsetHeight, e.querySelector(".acts").checkVisibility()]; }, id);
+        if (told === card[1] && (w < 390 || h < 390)) problems.push(`the words of the ${kind} at ${w}x${h} do not take the place of the buttons`);
+        if ((w < 390 || h < 390) && card[0] > 125) problems.push(`the card of the ${kind} at ${w}x${h} is ${card[0]} px high`);
       }
       // With larger letters, as on some phones, the credits take more lines. All of it moves up, and the link in the credits still works.
       // What a notice says for a few seconds may lie on the card then.
@@ -1402,7 +1407,33 @@ function cockpitChecks(page, problems, size, kind, id) {
       await page.evaluate(() => { document.querySelector(".foot").style.fontSize = ""; });
     }
     await page.setViewportSize(size);
+    if (touch) await page.evaluate(id => document.getElementById(id + "Help").hidden && document.getElementById(id + "How").click(), id); // as at the start
   };
+  // The compass: it says and shows the way the picture looks, and a press turns to north. `key`: what the flyer calls its heading.
+  const compass = async key => {
+    const north = `#${id}Pads .north`, face = deg => page.evaluate(([kind, key, a]) => { const d = belmontWalk.modules.flight[kind](); d.put({...d.state(), [key]: a}); }, [kind, key, deg * Math.PI / 180]);
+    const says = (words, name) => wait(`the compass does not say "${words}" and "${name}"`, ([q, words, name]) => { const b = document.querySelector(q); return b.innerText.trim().endsWith(words) && b.getAttribute("aria-label").includes(name); }, [north, words, name]);
+    for (const [deg, words, name] of [[45, "Facing NE", "Facing north-east"], [180, "Facing S", "Facing south."], [262, "Facing W", "Facing west."]]) {
+      await face(deg);
+      await says(words, name);
+    }
+    // The dial is turned back by the heading, so N on it points to the north, and W stands on the horizon just right of the middle.
+    const [dial, west] = await page.evaluate(q => [document.querySelector(q + " svg g").getAttribute("transform"), [...document.querySelectorAll("#skyNames:not([hidden]) i:not([hidden])")].map(e => e.textContent).join()], north);
+    const off = ((Number(/-?[\d.]+/.exec(dial)[0]) + 262) % 360 + 360) % 360;
+    if (Math.min(off, 360 - off) > 1) problems.push(`the dial of the ${kind} is off by ${off} degrees`);
+    if (west && west !== "W") problems.push(`facing west, the ${kind} shows ${west} on the horizon`);
+    for (const reducedMotion of ["reduce", "no-preference"]) {
+      await page.emulateMedia({reducedMotion});
+      await face(120);
+      await says("Facing SE", "Facing south-east");
+      await page.locator(north).click();
+      await wait("the compass does not turn to north", ([kind, key]) => Math.abs(Math.sin(belmontWalk.modules.flight[kind]().state()[key])) < 0.03 && Math.cos(belmontWalk.modules.flight[kind]().state()[key]) > 0, [kind, key]);
+      await says("Facing N", "Facing north.");
+    }
+    await page.emulateMedia({reducedMotion: null});
+  };
+  // Two pictures: the camera stands where the walk puts it only once the next one is drawn, and on a slow machine that takes longer than any fixed time.
+  const drawn = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   const panels = async () => {
     // With the Menu or the search open the keys are theirs, and the flyer waits in the air.
     for (const button of ["#menuButton", "#whereButton"]) {
@@ -1428,13 +1459,15 @@ function cockpitChecks(page, problems, size, kind, id) {
   // Along a way, a second of flight for each frame, which is faster than anybody flies. The city below must be there all the way.
   const route = async (what, points) => {
     const way = await page.evaluate(async ([kind, points]) => {
-      const W = belmontWalk, d = W.modules.flight[kind](), ground = W.ctx.data.terrain.surface, known = new Set(W.manifest.tiles.map(t => t.tile.join("_"))), out = {frames: 0, bare: 0, reached: 0};
+      const W = belmontWalk, d = W.modules.flight[kind](), ground = W.ctx.data.terrain.surface, known = new Set(W.manifest.tiles.map(t => t.tile.join("_"))), out = {frames: 0, bare: 0, waited: 0, reached: 0};
       d.put({x: points[0][0], y: points[0][1], z: ground(...points[0]) + 200});
-      for (const [x, y] of points.slice(1)) for (let n = 0; n < 400; n++) {
+      // A frame in which the flyer waits for the town below is not one of flight: on a slow machine there are hundreds. So those have their own limit.
+      for (const [x, y] of points.slice(1)) for (let n = 0, held = 0; n < 400 && held < 2000;) {
         await new Promise(requestAnimationFrame);
         let s = d.state();
         if (Math.hypot(x - s.x, y - s.y) < 60) { out.reached++; break; }
         out.frames++;
+        d.air.covers(s.x, s.y) ? n++ : (held++, out.waited++);
         const key = Math.floor(s.x / 1000) + "_" + Math.floor(s.y / 1000);
         if (known.has(key) && !W.tiles.has(key)) out.bare++;
         for (let k = 0; k < 30 && d.air.covers(s.x, s.y); k++) {
@@ -1446,6 +1479,7 @@ function cockpitChecks(page, problems, size, kind, id) {
       }
       return out;
     }, [kind, points]);
+    console.log(`  the flight from ${what}: ${way.frames} pictures, ${way.waited} of them waiting for the town below`);
     if (way.reached < points.length - 1 || way.bare) problems.push(`the flight from ${what}: ${JSON.stringify(way)}`);
   };
   // From the air every window has its blind down, upstairs too: in Leonard Street the glass of a shop and of the floor above it is pale.
@@ -1482,7 +1516,7 @@ function cockpitChecks(page, problems, size, kind, id) {
     if (down < up + 0.04) problems.push(`the blinds are not down from the air: ${down.toFixed(3)} of the picture is pale, and ${up.toFixed(3)} without blinds`);
     await page.evaluate(kind => belmontWalk.modules.flight[kind]().eye(false), kind);
   };
-  return {wait, fits, panels, tried, route, blinds};
+  return {wait, fits, panels, compass, drawn, tried, route, blinds};
 }
 
 async function droneChecks(page, problems, size) {
@@ -1535,6 +1569,7 @@ async function droneChecks(page, problems, size) {
   await page.evaluate(() => window.drawCity?.());
   await page.screenshot({path: join(options.out, `drone-${size.width}x${size.height}-${options.mode}.jpg`), type: "jpeg", quality: 80});
   await cockpit.panels();
+  await cockpit.compass("yaw");
   // The pads work with a mouse too. At the edge they are fast.
   if (!touch) {
     const pad = await page.locator("#flightPads [data-stick=left]").boundingBox(), [cx, cy] = [pad.x + pad.width / 2, pad.y + pad.height / 2], high = () => page.evaluate(() => belmontWalk.modules.flight.drone().state().z), was = await high();
@@ -1573,7 +1608,7 @@ async function droneChecks(page, problems, size) {
   await fly();
   await page.evaluate(() => { const d = belmontWalk.modules.flight.drone(), {x, y, z} = d.state(); d.put({x: x + 150, y, z: z + 150}); });
   await page.locator("#flightStop").click();
-  await page.waitForTimeout(300 * SLOW);
+  await cockpit.drawn();
   const out = await page.evaluate(() => [belmontWalk.modules.flight.flying(), belmontWalk.ctx.state.x, belmontWalk.ctx.state.y, belmontWalk.ctx.camera.position.y - belmontWalk.ctx.data.terrain.surface(belmontWalk.ctx.state.x, belmontWalk.ctx.state.y)]);
   if (out[0] || Math.hypot(out[1] - before[0] - 150, out[2] - before[1]) > 200 || out[3] > 8 || await page.locator("#flight").isVisible() || !await page.locator("#walk").isVisible()) problems.push("Stop flying does not lead back to the street: " + out);
   await settled(page);
@@ -1625,6 +1660,7 @@ async function jetChecks(page, problems, size) {
   await shot("air");
   if (touch && await page.evaluate(() => !document.querySelector("#jetHelp").hidden)) problems.push("the words about the pads stay after both were used");
   await cockpit.panels();
+  await cockpit.compass("heading");
   // Down onto four roofs: a flat one in Leonard Street, the ridge and the tower of Town Hall, and the ridge of a church.
   for (const [what, x, y] of [["flat roof", 716, 936], ["roof of Town Hall", 357, 700], ["tower of Town Hall", 333, 748], ["gable", 900, 163]]) {
     await page.evaluate(([x, y]) => belmontWalk.modules.flight.jetpack().put({x, y, z: belmontWalk.ctx.data.terrain.surface(x, y) + 140}), [x, y]);
@@ -1685,7 +1721,7 @@ async function jetChecks(page, problems, size) {
   await page.evaluate(() => { const d = belmontWalk.modules.flight.jetpack(), {x, y} = d.state(); d.put({x, y, z: belmontWalk.ctx.data.terrain.surface(x, y) + 150}); });
   const over = await state();
   await page.keyboard.press("j");
-  await page.waitForTimeout(300 * SLOW);
+  await cockpit.drawn();
   const out = await page.evaluate(() => { const {state: s, camera: c, data} = belmontWalk.ctx; return [belmontWalk.modules.flight.flying(), s.x, s.y, c.position.y - data.terrain.surface(s.x, s.y), c.near, c.far]; });
   if (out[0] || Math.hypot(out[1] - over.x, out[2] - over.y) > 250 || out[3] > 8 || out[4] !== before[2] || out[5] !== before[3] || await page.locator("#jet").isVisible() || !await page.locator("#walk").isVisible()) problems.push("J does not lead back to the street: " + out);
   await settled(page);

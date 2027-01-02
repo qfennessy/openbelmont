@@ -58,6 +58,8 @@ It flies up to 400 ft over the ground, and under the bridges. It does not land o
 
 Land on any roof and walk about, with your feet on its slope. Nobody stands on water. Step off the edge and you fall, until Space or Up catches you. **Look ahead** shows what the flyer sees. **J** or **Stop flying** brings you back to the street below. The pack goes up to 600 ft over the ground. As with the drone, every window has its blind down, and the code loads only when you choose it. The flying is from Open Brookline. The person and the pack are our own drawing.
 
+In the air a small compass turns with the view and says which way you look, such as "Facing NE". A tap on it turns you to north. N, E, S and W stand on the horizon.
+
 Both share one card (`cockpit.mjs`), and `spans.mjs` tells them where the bridges and the railway's banks and cuttings are. On a small phone the words about the pads take the place of the buttons for a few seconds, so the card stays low.
 
 ## What is real
