@@ -24,9 +24,21 @@ const result = await esbuild.build({
     ["Boston Drive (sky cloud banks in viewer/lighting.js)", "viewer/BOSTON-DRIVE-LICENSE"]]
     .map(([name, f]) => name + ": " + read(f).trim().replace(/\*\//g, "* /")).join("\n\n") + " */"},
 });
+// What flies loads when it is chosen (flight.mjs). It takes three.js from the walk, which has it already.
+const shared = {name: "three from the walk", setup(build) {
+  build.onResolve({filter: /^three$/}, () => ({path: "three", namespace: "walk"}));
+  build.onLoad({filter: /.*/, namespace: "walk"}, () => ({contents: "module.exports = window.belmontWalk.ctx.THREE;", loader: "js"}));
+}};
+const flyers = await esbuild.build({
+  absWorkingDir: root, outdir: walk, entryPoints: {drone: "belmont/walk/src/drone.mjs", jetpack: "belmont/walk/src/jetpack.mjs"}, bundle: true, write: false, minify: !process.env.PLAIN, format: "iife",
+  platform: "browser", target: "es2022", nodePaths: [resolve(viewer, "node_modules")], legalComments: "none", plugins: [shared],
+  banner: {js: "/*! What flies in Belmont Walk. The drone is from Open Cambridge: " + read("LICENSE").trim().replace(/\*\//g, "* /") +
+    "\n\nThe flying of the jet pack is from Open Brookline: " + read("viewer/OPEN-BROOKLINE-LICENSE").trim().replace(/\*\//g, "* /") + " */"},
+});
 rmSync(dist, {recursive: true, force: true});
 mkdirSync(walk, {recursive: true});
 writeFileSync(resolve(walk, "app.js"), result.outputFiles[0].text);
+for (const f of flyers.outputFiles) writeFileSync(f.path, f.text);
 // The first screen's own styles come after the town's.
 writeFileSync(resolve(walk, "walk.css"), read("belmont/walk/walk.css") + read("screen/screen.css"));
 for (const [from, to] of [["data", "data"], ["LICENSE", "LICENSE.txt"]])

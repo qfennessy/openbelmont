@@ -604,6 +604,8 @@ export function createGround(ctx) {
   return {
     tile,
     surfaces, // the paving of the street section, for the decks over Route 2 (deck.mjs)
+    /** One tile of the ground as painted from afar, for the view from the air (air.mjs). */
+    paint: (pen, res, i, j) => paintTile(pen, res, i, j, data.items.get(tileKey(i, j)), null, farStyle(ctx.style())),
     frame,
     mode: drop,
     streets: drop,

@@ -4,7 +4,7 @@ Created: 2026-12-29. Last edited: 2027-01-02.
 
 A walkable 3D Belmont, Massachusetts, built from open data. Walk or bike any street, search a street, shop or address, lay records over the town map, see the next train or bus by the schedule, cross town on the map, and tap a building to read its public record. This is an early version, at https://openbelmontma.org.
 
-It is a copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. That project grew from [Open Medford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge).
+It is a copy of [Open Charlottesville](https://github.com/qfennessy/opencharlottesville) with Belmont's data. That project grew from [Open Medford](https://github.com/natea/OpenMedford) and [Open Cambridge](https://github.com/burhanazeem/open-cambridge). The drone is from Open Cambridge too, and how the jet pack flies is from [Open Brookline](https://github.com/citizenlee/openbrookline), with its [license](viewer/OPEN-BROOKLINE-LICENSE).
 
 ## Run it
 
@@ -31,6 +31,7 @@ node tools/floors.mjs                 # every shopfront and window against the g
 node tools/check.mjs screens          # the first screen at six sizes, by touch on a phone
 node tools/check.mjs keyboard walk    # the walk without a mouse, and Walk pressed at every place and stop
 node --test tools/*.test.mjs          # the names at a corner, and saved choices
+node tools/check.mjs drone jetpack    # flies, lands, and makes random flights that may go through nothing
 node tools/check.mjs bridges          # walks over and under both bridges over Route 2
 node tools/data.mjs                   # no private details in the data, and terms for every layer
 ```
@@ -44,6 +45,22 @@ GitHub runs all of these on every pull request and after every merge (`.github/w
 Five controls are always there: **Where to?**, **Menu**, the round map, **Walk** and **Bike**. Everything else is one tap inside one of them, or shows only when it is of use, such as the streets at a corner. `screen/` holds this first screen: `screen.html`, `screen.css`, `screen.mjs`, and `access.mjs` for screen readers. The files there are the same in Open Charlottesville and Open Belmont, so make a change in both. Each town has its own lines of the Menu and its own words, here in `belmont/walk/src/menu.mjs`.
 
 A new feature gets a line in the Menu, a switch in Settings or a place on a card, not a button of its own.
+
+## Fly a drone
+
+**Menu → Fly a drone** sends up a small camera drone from where you stand. The left stick goes up, down and round, the right stick flies. On a computer these are W, S, A, D and the arrow keys, with Shift for more speed. Two round pads on the screen do the same by touch or with a mouse, fast at their edge, and a game controller works too. Let go and it holds its place. **Stop flying** brings you back to the street below at any time. **Land** brings the drone down, **Home** takes you back to where it took off, and **Picture** saves what you see.
+
+It flies up to 400 ft over the ground, and under the bridges. It does not land on water. It stays as high as a person's eyes over the ground and over roofs, and a step away from walls. While it flies, every window has its blind down. It passes through leaves, wires and lamp posts. The flying and the drone's shape are from Open Cambridge. Its code loads only when you choose it.
+
+## Put on a jet pack
+
+**Menu → Put on a jet pack**, or **J**, takes you over the roofs yourself. Hold Space or **Up** to climb and Q or **Down** to sink. W, S, A and D fly, the left and right arrows turn, and Shift is fast. Let go and you hover. On a phone one round pad flies and turns. Buildings are solid below their roofs, and you slide along a wall.
+
+Land on any roof and walk about, with your feet on its slope. Nobody stands on water. Step off the edge and you fall, until Space or Up catches you. **Look ahead** shows what the flyer sees. **J** or **Stop flying** brings you back to the street below. The pack goes up to 600 ft over the ground. As with the drone, every window has its blind down, and the code loads only when you choose it. The flying is from Open Brookline. The person and the pack are our own drawing.
+
+In the air a small compass turns with the view and says which way you look, such as "Facing NE". A tap on it turns you to north. N, E, S and W stand on the horizon.
+
+Both share one card (`cockpit.mjs`), and `spans.mjs` tells them where the bridges and the railway's banks and cuttings are. On a small phone the words about the pads take the place of the buttons for a few seconds, so the card stays low.
 
 ## What is real
 

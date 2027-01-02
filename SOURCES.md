@@ -1,6 +1,6 @@
 # Sources
 
-Created: 2026-12-29. Last edited: 2027-01-01.
+Created: 2026-12-29. Last edited: 2027-01-02.
 
 | What | Source | Terms |
 |---|---|---|
@@ -48,6 +48,8 @@ Created: 2026-12-29. Last edited: 2027-01-01.
 | The two railway tracks and the station platforms the trains use | OpenStreetMap contributors, from the same copy as the streets | ODbL 1.0 |
 | The locomotive and coaches, how they run between stations, and the lights and arms at Brighton Street | Illustration, drawn by hand. No MBTA logo or artwork is copied | Ours |
 | Sound clips | See `audio/sfx/SOURCES.md` | A non-commercial condition applies |
+| The drone: how it flies, its shape and its camera (`viewer/drone.mjs`, `drone-impacts.mjs`, `drone-model.mjs`) | [Open Cambridge](https://github.com/burhanazeem/open-cambridge), commit fca54b0, with changes that each file names. The drone is drawn, and is no record | MIT |
+| The jet pack: how it flies, walks on a roof, falls and slides along a wall (`viewer/jetpack.mjs`) | [Open Brookline](https://github.com/citizenlee/openbrookline), commit 9f5bb56, with changes that the file names. The person and the pack are drawn here, and are no record. No picture or model of theirs is used | MIT, `viewer/OPEN-BROOKLINE-LICENSE` |
 | Code | [Open Charlottesville](https://github.com/qfennessy/opencharlottesville), [Open Medford](https://github.com/natea/OpenMedford), [Open Cambridge](https://github.com/burhanazeem/open-cambridge), [Boston Drive](https://github.com/acoh64/Boston-Drive) | MIT |
 | The "Street photo" and "Spotted a mistake?" buttons | An idea from [Open DC](https://github.com/gregmiller00/open-dc), by gregmiller00. No code or words were copied | Idea only |
 | Cars | [Open Cars](https://github.com/qfennessy/open-cars), fourteen generic cars, copied into `belmont/cars/`. Built in Blender with [Blender vehicles](https://github.com/mcfletch/blender-vehicles) by Mike C. Fletcher. Which car stands where is made up | CC0 |

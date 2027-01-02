@@ -24,7 +24,7 @@
 //
 // Interface: createGreen(ctx) -> {frame(), mode(), streets(), settled(), stats(), record(i), inspect(hit)}
 import {groundTint} from "./night.mjs";
-import {generateTreeSteps, greenery} from "../../../viewer/green.js";
+import {clearing, generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {tilesNear} from "./geo.mjs";
 import {cutAt} from "./bridge.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
@@ -708,6 +708,8 @@ export function createGreen(ctx) {
     settled: () => canopyDone && (ctx.state.mode !== "illustrated" || !table.length || (!!block && !job && !compiling)),
     stats: () => ({...stats, building: !!job, records: table.length, lidarRecords: lidar, canopyLoaded: !!canopy,
       missingTiles: canopyDoc ? (canopyDoc.missing || []).length : null, markers: marks ? marks.mesh.count : 0}),
+    /** Leaves nearer to the camera than this are left out (drone.mjs, jetpack.mjs). */
+    clear: feet => (clearing.value = feet),
     record,
     inspect,
   };
