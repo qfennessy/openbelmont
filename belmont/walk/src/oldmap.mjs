@@ -2,7 +2,7 @@
 // (citymap.mjs) draws them. They are records, shown unchanged, and nothing of one loads until someone asks for it.
 // A new one needs a line in OLD_MAPS and its pictures: build/old_map.py, old_map_early.py, old_map_1931.py and old_map_1898.py show how.
 //
-// Interface: OLD_MAPS, the years with what each map says of itself; nearest(year), the year of the whole-town map closest to it;
+// Interface: OLD_MAPS, the years with what each map says of itself;
 //   createOldMap(changed) -> {year(), set(year), covers(x, y), sheets(), paint(o, {cx, cy, k, w, h, dpr})}
 //   year() is the map shown, or 0. set(0) puts it away. changed() is called then, and when more of it has loaded.
 //   sheets() lists each sheet's number and its outline in feet, once loaded.
@@ -37,9 +37,6 @@ export const OLD_MAPS = {
     credit: "1931: Town plans, Boston Public Library", href: "https://collections.leventhalmap.org/search/commonwealth:ng454d07t",
   },
 };
-// A map of parts of town (part) may have nothing where the walker stands, so the years panel never offers one.
-const YEARS = Object.keys(OLD_MAPS).map(Number).filter(y => !OLD_MAPS[y].part);
-export const nearest = year => YEARS.reduce((a, b) => (Math.abs(b - year) < Math.abs(a - year) ? b : a));
 
 /** Whether a sheet's outline [x, y, x, y, ...] holds the point. */
 function inside(ring, x, y) {

@@ -25,11 +25,11 @@ export function createWalks(ctx) {
 
   const upright = () => innerWidth < 791 && innerHeight > innerWidth;
   // Where to stand at a stop. On a phone held upright the view looks lower, so that what it is about, and the ground
-  // before it, sit in the middle of what the card and the search box leave free.
+  // before it, sit in the middle of what the card and the buttons at the top leave free.
   function view(stop) {
     let lower = 0;
     if (upright()) {
-      const top = $("#searchbox").getBoundingClientRect().bottom, end = card.hidden ? innerHeight * 0.7 : card.getBoundingClientRect().top;
+      const top = $("#whereButton").getBoundingClientRect().bottom, end = card.hidden ? innerHeight * 0.7 : card.getBoundingClientRect().top;
       const far = innerHeight / 2 / Math.tan(ctx.camera.fov * Math.PI / 360);
       lower = Math.max(0, Math.min(16, Math.atan((innerHeight / 2 - (top + end) / 2) / far) * 180 / Math.PI));
     }
@@ -74,9 +74,6 @@ export function createWalks(ctx) {
     veil(false);
   }
 
-  // The train button stands above the card on a phone (walk.css). Set as the words change too: the observer
-  // waits for a frame, and on a busy computer the button would lie on the card until then.
-  const lift = () => document.body.style.setProperty("--walk-h", card.offsetHeight + "px");
   function show() {
     const stop = on.stops[at], last = at === on.stops.length - 1;
     $("#walkName").textContent = on.title;
@@ -93,9 +90,7 @@ export function createWalks(ctx) {
     $("#walkBack").disabled = !at;
     $("#walkNext").textContent = last ? "Finish" : "Next";
     $("#walkBody").scrollTop = 0;
-    // The train button is only in the way on a phone, but for the stop about the trains.
-    document.body.classList.toggle("walkTrains", !!stop.trains);
-    lift();
+    $("#walkTrain").hidden = !stop.trains;
   }
   function step(d) {
     if (!on) return;
@@ -112,7 +107,7 @@ export function createWalks(ctx) {
     if (!w) return;
     on = w;
     at = 0;
-    for (const id of ["#views", "#display"]) $(id).open = false;
+    ctx.get("ui").closePanel();
     card.hidden = false;
     document.body.dataset.walk = key;
     show();
@@ -133,7 +128,7 @@ export function createWalks(ctx) {
     card = Object.assign(document.createElement("section"), {id: "walkCard", className: "card", hidden: true});
     card.setAttribute("aria-label", "Guided walk");
     card.innerHTML = `<div class="walkTop"><p><span id="walkName"></span> <span id="walkDot">·</span> <span id="walkCount"></span></p><button id="walkFold" type="button" aria-expanded="true" aria-controls="walkBody">Hide text</button><button id="walkClose" type="button" aria-label="End the walk">×</button></div>` +
-      `<div id="walkBody" aria-live="polite"><h2 id="walkTitle"></h2><p id="walkText"></p><button id="walkMap" type="button">See the 1922 map</button><details id="walkMore"><summary>Sources</summary><p id="walkDrawn" class="small"></p><p id="walkSource" class="small"></p></details></div>` +
+      `<div id="walkBody" aria-live="polite"><h2 id="walkTitle"></h2><p id="walkText"></p><button id="walkMap" type="button">See the 1922 map</button><button id="walkTrain" type="button" data-panel="trains" aria-haspopup="dialog">Next train</button><details id="walkMore"><summary>Sources</summary><p id="walkDrawn" class="small"></p><p id="walkSource" class="small"></p></details></div>` +
       `<div class="walkSteps"><button id="walkBack" type="button">Back</button><button id="walkNext" type="button" class="pine">Next</button></div>`;
     // Under the card and the buttons, over the picture.
     const cloth = Object.assign(document.createElement("div"), {id: "walkFade", innerHTML: `<p><b id="walkFadeTitle"></b><span id="walkFadeWay"></span></p>`});
@@ -147,9 +142,7 @@ export function createWalks(ctx) {
       const off = document.body.classList.toggle("walkFolded");
       $("#walkFold").textContent = off ? "Show text" : "Hide text";
       $("#walkFold").setAttribute("aria-expanded", String(!off));
-      lift();
     });
-    new ResizeObserver(lift).observe(card);
     $("#walkClose").addEventListener("click", close);
     $("#walkBack").addEventListener("click", () => step(-1));
     $("#walkNext").addEventListener("click", () => step(1));
@@ -159,11 +152,11 @@ export function createWalks(ctx) {
       e.stopPropagation();
       close();
     });
-    // The walks, in the Places menu above the places.
+    // The walks, in Where to? above the places.
     const list = Object.assign(document.createElement("div"), {id: "walkList"});
-    list.innerHTML = `<h2>Guided walks</h2>`;
+    list.innerHTML = `<h3>Guided walks</h3>`;
     for (const w of WALKS.walks) {
-      const b = Object.assign(document.createElement("button"), {type: "button", textContent: w.title});
+      const b = Object.assign(document.createElement("button"), {type: "button", className: "row", textContent: w.title});
       b.dataset.walk = w.key;
       b.addEventListener("click", () => start(w.key));
       list.append(b);

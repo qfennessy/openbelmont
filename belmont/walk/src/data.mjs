@@ -15,15 +15,16 @@ import {packed, unpack} from "./pack.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {standClear, streetSection} from "./streets.mjs";
+import {again} from "./again.mjs";
 import {cutLayer, deckIndex} from "./deck.mjs";
 
 const ROOT = "";
 
-async function getJSON(path) {
+const getJSON = path => again(async () => {
   const res = await fetch(ROOT + path);
-  if (!res.ok) throw new Error(path + " " + res.status);
+  if (!res.ok) throw Object.assign(new Error(path + " " + res.status), {gone: res.status < 500 && res.status !== 429});
   return res.json();
-}
+});
 
 // The smaller copy of a data file (pack.mjs), with its numbers put back.
 const getPacked = (kind, path) => getJSON(packed(path)).then(d => unpack(kind, d));
@@ -164,6 +165,8 @@ export function createData(ctx) {
     });
     const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, load(entry.file))).get(entry.file).then(pack => pack[key]) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
+    // A square lost to a weak signal is asked for again the next time it is wanted.
+    p.catch(e => e.gone || (data.tiles.delete(key), packs.delete(entry.file)));
     return p;
   };
 

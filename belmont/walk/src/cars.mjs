@@ -2,10 +2,11 @@
 // vehicle, colour or plate is a record of a real car, and how often each kind appears is a guess, not a count.
 //
 // loadCars(THREE) resolves to {moving, parked, load, lengthFt} or rejects; life.mjs keeps its simple vehicles.js cars if
-// it rejects. The far files come first. The near file of a kind is fetched when a car of that kind first comes close.
+// it rejects. A file that gets lost is asked for again until it is there (again.mjs), and until then the simple cars stay. The far files come first. The near file of a kind is fetched when a car of that kind first comes close.
 // Models face -Z in metres; everything returned here is in feet.
 import {GLTFLoader} from "../../../viewer/node_modules/three/examples/jsm/loaders/GLTFLoader.js";
 import {mergeGeometries} from "../../../viewer/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js";
+import {again} from "./again.mjs";
 import {driver, probe, tireUV, tread} from "../../../tour/traffic/details.mjs";
 import {plate as plateFaces, roadLight} from "../../../tour/traffic.mjs";
 
@@ -141,7 +142,7 @@ export async function loadCars(THREE) {
   }
 
   const fetchModel = async (type, far) => {
-    const {scene: model} = await loader.loadAsync(new URL(`cars/${CARS[type].name}${far ? ".far" : ""}.glb`, document.baseURI).href);
+    const {scene: model} = await again(() => loader.loadAsync(new URL(`cars/${CARS[type].name}${far ? ".far" : ""}.glb`, document.baseURI).href), true);
     let hub = 0.33;
     model.traverse(o => {
       if (WHEEL.test(o.name)) hub = o.position.y; // the wheels stand on the ground at 0

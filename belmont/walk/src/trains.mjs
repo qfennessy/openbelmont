@@ -316,37 +316,25 @@ export function createTrains(ctx) {
 
   // Where a visitor stands to watch: a spot on a street beside the line, and the way to face.
   const SPOTS = {belmont: {x: 872, y: 372, heading: 318}, brighton: {x: 5340, y: 405, heading: 2}};
-  let chip = null, chipText = "", note = "";
-  function makeChip() {
-    chip = document.createElement("div");
-    chip.id = "trains";
-    chip.hidden = true;
-    chip.innerHTML = `<div class="card" id="trainPanel" hidden><p id="trainWhen"></p>` +
-      `<button type="button" data-go="belmont">Watch at Belmont station</button><button type="button" data-go="brighton">Watch at Brighton Street</button>` +
-      `<button type="button" id="trainBring">Bring one now</button><p class="small" id="trainNote" role="status"></p></div>` +
-      `<button type="button" class="card" id="trainNext" aria-expanded="false" aria-controls="trainPanel"></button>`;
-    document.body.append(chip);
-    const open = on => {
-      if (!on && $("#trainPanel").contains(document.activeElement)) $("#trainNext").focus({preventScroll: true});
-      $("#trainPanel").hidden = !on;
-      $("#trainNext").setAttribute("aria-expanded", String(on));
-      note = "";
-      say();
-    };
-    chip.addEventListener("keydown", e => {
-      e.stopPropagation(); // the walk listens for its keys on the window
-      if (e.key === "Escape") (open(false), $("#trainNext").focus());
-    });
-    addEventListener("pointerdown", e => !chip.contains(e.target) && !$("#trainPanel").hidden && open(false));
-    $("#trainNext").addEventListener("click", () => open($("#trainPanel").hidden));
-    for (const b of chip.querySelectorAll("[data-go]"))
+  let wired = false, said = "", note = "", soon = "";
+  // The panel "Trains" of the Menu (index.html).
+  function wire() {
+    wired = true;
+    for (const b of document.querySelectorAll("#trains [data-go]"))
       b.addEventListener("click", () => {
         const s = SPOTS[b.dataset.go];
-        open(false);
+        ctx.get("ui").closePanel();
+        ctx.get("movement").setView("street");
         ctx.get("movement").goTo(s.x, s.y, s.heading);
       });
+    for (const b of document.querySelectorAll("#trains [data-station]")) b.addEventListener("click", () => ctx.get("ui").station(b.dataset.station));
     $("#trainBring").addEventListener("click", () => {
       note = bring();
+      say();
+    });
+    ctx.on("panel", name => {
+      if (name !== "trains") return;
+      note = "";
       say();
     });
   }
@@ -364,9 +352,13 @@ export function createTrains(ctx) {
       short = `${entry(next).course.from < wall ? "Train in town:" : "Next train"} ${whenText(next.belmont, wall)}, to ${next.to}`;
       long = `${next.stops & 1 ? "Leaves" : "Passes"} Belmont station. By the MBTA’s schedule of ${dateText(table.start)} to ${dateText(table.end)}, not live.`;
     }
-    const text = short + "|" + long + "|" + note;
-    if (text === chipText) return;
-    chipText = text;
+    soon = next && !coming ? whenText(next.belmont, wall) : "";
+    const drawn = moving();
+    const text = [short, long, note, drawn].join("|");
+    if (text === said) return;
+    said = text;
+    $("#trainBring").hidden = !drawn;
+    $("#trainStill").hidden = drawn;
     $("#trainNext").textContent = short;
     $("#trainWhen").textContent = long;
     $("#trainNote").textContent = note;
@@ -377,14 +369,11 @@ export function createTrains(ctx) {
   let saidAt = -1e9;
   function frame() {
     if (!ready()) return;
-    if (!chip) makeChip();
-    const on = moving();
-    chip.hidden = !on;
-    const wall = wallNow();
-    if (on) {
-      refresh(wall);
-      if (performance.now() - saidAt > 500) (saidAt = performance.now()), say();
-    } else if (active.length) (active = []), (checked = -1e18);
+    if (!wired) wire();
+    const on = moving(), wall = wallNow();
+    if (performance.now() - saidAt > 500) (saidAt = performance.now()), say();
+    if (on) refresh(wall);
+    else if (active.length) (active = []), (checked = -1e18);
     for (const e of drawn.keys()) if (!active.includes(e)) drop(e);
     for (const e of active) pose(e, wall);
     state = crossingAt(active.map(e => e.times), wall);
@@ -397,6 +386,8 @@ export function createTrains(ctx) {
     covers,
     holds,
     bring,
+    /** When the next train leaves, for its line in the Menu: "10:11 PM", or "". */
+    soon: () => soon,
     /** Belmont's clock, for the cards of the stops (stops.mjs). */
     now: wallNow,
     /** For tools/check.mjs: hold Belmont's clock at "2026-12-30T08:40:00" (or a wall time), running `rate` times as fast; null frees it. */
