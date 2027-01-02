@@ -1071,6 +1071,23 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
       return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && ![...document.querySelectorAll("#nav .card, #junction .card, #map")].some(e => hit(e.getBoundingClientRect()));
     });
     if (!link) problems.push('the "What is real?" link is out of view or covered');
+    // No part of a car or a truck parked anywhere in town stands on a crosswalk. Looked at every foot of its length, with an inch or two to spare.
+    const over = await page.evaluate(() => {
+      const {ctx, modules} = belmontWalk, parked = modules.life?.plan?.parked, all = ctx.data.streets?.crossings;
+      if (ctx.style().name !== "illustrated") return [];
+      if (!(parked?.length > 1000) || !(all?.length > 100)) return [["no cars or no crosswalks to look at"]];
+      const on = (c, half) => all.some(r => {
+        const x = c.x * 10 - r.x, y = c.y * 10 - r.y;
+        if (Math.hypot(x, y) > r.half + 250) return false;
+        for (let d = -half; d <= half; d++) for (const w of [-3, 0, 3]) {
+          const dx = x + 10 * (Math.sin(c.h) * d + Math.cos(c.h) * w), dy = y + 10 * (Math.cos(c.h) * d - Math.sin(c.h) * w);
+          if (Math.abs(dx * r.ux + dy * r.uy) < r.half && Math.abs(dy * r.ux - dx * r.uy) < r.wide - 15) return true;
+        }
+        return false;
+      });
+      return parked.filter(c => on(c, c.seed % 7 === 6 && c.truck !== false ? 12.5 : 8)).map(c => [Math.round(c.x), Math.round(c.y)]);
+    });
+    if (over.length) problems.push(`${over.length} parked cars stand on a crosswalk: ${over.slice(0, 5).join(" ")}`);
     const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
     await menu(page, problems);
     await page.keyboard.press("Escape");

@@ -7,7 +7,7 @@ import {join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {centerFront, frontsTable, frontWall, listedStyles, plan, shopWallsOf, streetIndex} from "../belmont/walk/src/fronts.mjs";
 import {inRings, terrain, treeRecords} from "../belmont/walk/src/geo.mjs";
-import {pavingTest} from "../belmont/walk/src/green-plan.mjs";
+import {pavingTest, waterTest} from "../belmont/walk/src/green-plan.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
 import {roofTable} from "../belmont/walk/src/roofs.mjs";
 import {setSteps} from "../belmont/walk/src/steps.mjs";
@@ -144,6 +144,12 @@ if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json")
   for (const s of ["osm", "city"]) for (const r of docs.get("walk/manifest.json")[s].layers) if (r.key !== "boundary") raw[s + ":" + r.key] = docs.get(r.path.slice(5)).features;
   const tables = f => new Map(docs.get(f).rows.map(r => [r[0], f.includes("heights") ? {ft: r[1]} : {parts: r[2]}])), heights = tables("walk/heights.json"), levels = tables("walk/levels.json");
   const roofs = new Map([...docs].filter(([f]) => f.startsWith("walk/roofs/")).flatMap(([, d]) => [...roofTable(d)])), streets = streetSection(raw, []), index = streetIndex(streets.paths), paving = pavingTest(streets), fronts = frontsTable(docs.get("walk/fronts.json"), listedStyles(docs.get("walk/card-facts.json")));
+  // No trunk stands in a pond or a brook. One that only the laser survey saw is moved to the bank, or left out when it has no place of its own.
+  const ponds = waterTest(streets.water);
+  let out = 0;
+  for (const [x, y, , , listed, , tx, ty] of docs.get("walk/canopy.json").rows) if (!listed && (tx !== undefined ? ponds(tx / 10, ty / 10) : ponds(x / 10, y / 10) && ++out > 20)) fail("data/walk/canopy.json", `a trunk stands in the water at ${Math.round((tx ?? x) / 10)},${Math.round((ty ?? y) / 10)}: run trunks.mjs`);
+  for (const t of treeRecords(docs.get("city/trees.json"))) if (ponds(t.x, t.y)) fail("data/city/trees.json", `a tree on the Town's list stands in the water at ${Math.round(t.x)},${Math.round(t.y)}: run shores.py`);
+  console.log(`     no trunk stands in the water; ${out} trees far out over a pond are left out`);
   for (const r of docs.get("walk/front-paths.json").rows) lines.set(r[0], [...(lines.get(r[0]) || []), r]);
   for (const [f, d] of docs) if (f.startsWith("walk/tiles/")) for (const t of Object.values(d)) for (const b of t.b) if (lines.has(b[0])) for (const part of roofParts(b, levels)) {
     const p = plan(part, boxOf(part, heights, ground), fronts.get(part[0]), ground, index, roofs.get(part[0]));
