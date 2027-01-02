@@ -39,7 +39,7 @@ let failed = 0;
 const busy = page => Promise.race([page.evaluate(() => {
   const W = window.belmontWalk, m = W?.modules, last = W?.frameTimes?.slice(-10) || [];
   if (!W?.ready) return "the walk is not ready";
-  const waits = {"the cover": !document.querySelector("#cover").hidden, "the whole walk": !W.ctx.data.whole, tiles: W.loading > 0, ground: !m.ground.settled(), trees: !m.green.settled(), "the distance": !m.distance.settled(), "the buildings": !W.stats().settled};
+  const waits = {"the cover": !document.querySelector("#cover").hidden, "the whole walk": !W.ctx.data.whole, tiles: W.loading > 0, ground: !m.ground.settled(), trees: !m.green.settled(), "the buildings": !W.stats().settled};
   return `${W.frameTimes.length} frames so far, the last of ${Math.round(last.reduce((a, b) => a + b, 0) / (last.length || 1))} ms; still to come: ${Object.keys(waits).filter(k => waits[k]).join(", ") || "nothing"}`;
 }).catch(e => e.message.split("\n")[0]), new Promise(done => setTimeout(done, 20000, "the page does not answer"))]);
 async function open(touch = width < 600, size = {width, height}) {
