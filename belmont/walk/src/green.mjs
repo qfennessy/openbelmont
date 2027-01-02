@@ -29,6 +29,7 @@ import {cutAt} from "./bridge.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
 import {finishNow} from "../../../viewer/slices.mjs";
 import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+import {stepsTest} from "./steps.mjs";
 
 const CANOPY = "data/walk/canopy.json";
 
@@ -204,12 +205,13 @@ export function createGreen(ctx) {
     const lawns = (data.streets && data.streets.lawns) || [];
     // [round 4] Shrubs along the street side of houses, on the planted strip by the foundation, from the
     // footprints of the tiles loaded so far (a tile that arrives later rebuilds the block).
-    const tiles = new Set(), rings = [];
+    const tiles = new Set(), rings = [], flights = [];
     for (const w of tilesNear(x, y, b.shrubReach + 60)) {
       const t = ctx.W && ctx.W.tiles.get(w.key);
       if (!t || !t.data || !t.data.b) continue;
       tiles.add(w.key);
       const shops = ctx.W.modules?.buildings;
+      if (shops) flights.push(...shops.flights(w.key));
       for (const bl of t.data.b) if (!shops?.hasShopfront(bl[0])) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
     }
     driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
@@ -218,7 +220,7 @@ export function createGreen(ctx) {
       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
       return !road(px, py) && !onWalk(px, py) && !driveAt(px, py);
     };
-    const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
+    const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front, stepsTest(flights))]
       // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
       .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2))
       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);

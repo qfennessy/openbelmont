@@ -156,9 +156,9 @@ export function chooseShrubs(lawns, x, y, budget, boxes) {
  * to 2,600 sq ft), about 2 ft out from the wall, every 4.3 ft with gaps, where `front(x, y, nx, ny)` says
  * the wall faces a street and the strip in front of it is planted (not a driveway, walk or road). `rings`
  * are flat footprint rings in tenths of a foot. Returns shrub arguments as chooseShrubs does, nearest
- * first. Illustration: no record maps a shrub.
+ * first. `bare(x, y, r)` says where none stands: steps, a porch or a door (steps.mjs). Illustration: no record maps a shrub.
  */
-export function foundationShrubs(rings, x, y, budget, front) {
+export function foundationShrubs(rings, x, y, budget, front, bare = null) {
   const r = budget.shrubReach, out = [];
   for (const ring of rings) {
     if (ring.length < 6 || Math.hypot(ring[0] / 10 - x, ring[1] / 10 - y) > r + 60) continue;
@@ -182,7 +182,9 @@ export function foundationShrubs(rings, x, y, budget, front) {
         if ((px - x) ** 2 + (py - y) ** 2 > r * r) continue;
         const h = hash2(px, py);
         if (h < 0.18) continue;
-        out.push([px, py, 2.8 + 1.8 * hash2(py, px), 2.3 + 1.6 * h]);
+        const wide = 2.8 + 1.8 * hash2(py, px);
+        if (bare?.(px, py, wide / 2)) continue;
+        out.push([px, py, wide, 2.3 + 1.6 * h]);
       }
     }
   }

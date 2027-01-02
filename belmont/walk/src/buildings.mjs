@@ -32,6 +32,8 @@ import {OLD_STATION} from "./stations.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
+import {polygonTest} from "./green-plan.mjs";
+import {setSteps} from "./steps.mjs";
 import {art} from "../../../viewer/architecture.js";
 
 const FRONTS = "data/walk/fronts.json";
@@ -68,7 +70,18 @@ export function createBuildings(ctx) {
   let walls = null;
   const byTile = new Map(), plansByTile = new Map();
   const shopRows = new Set(); // buildings with a shopfront or roll-up doors: no shrubs in front of them (green.mjs)
-  let fronts = null, index = null;
+  let fronts = null, index = null, onPaving = null, pavedFor = null;
+  // Whether a point is on a sidewalk or a street, for the steps in front of a house.
+  function paved() {
+    const s = data.streets;
+    if (!s) return null;
+    if (pavedFor !== s) {
+      pavedFor = s;
+      const road = polygonTest(s.roads);
+      onPaving = (x, y) => s.onWalk(x, y) || road(x, y);
+    }
+    return onPaving;
+  }
   let signs = [], roofColors = null;
   const gunzip = async res => {
     if (!res.ok) throw new Error(res.url + " " + res.status);
@@ -259,6 +272,7 @@ export function createBuildings(ctx) {
         }
         p.shopWalls = p.library === undefined && !p.oldStation ? shopWallsOf(p, index) : [];
         if (p.shopWalls.length) shopRows.add(p.row);
+        setSteps(p, ground, paved());
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])
           for (let k = 0; k < poly[0].length; k += 2) {
@@ -383,6 +397,7 @@ export function createBuildings(ctx) {
       for (const w of tilesNear(x, y, r)) if (byTile.has(w.key)) out.push(...byTile.get(w.key));
       return out;
     },
+    flights: key => (plansByTile.get(key) || []).flatMap(p => p.walls.flatMap(w => w.flights || [])), // of outside steps (steps.mjs)
     hasShopfront: row => shopRows.has(row),
     count: () => [...byTile.values()].reduce((a, r) => a + new Set(r.map(v => v.row)).size, 0),
     stats: () => ({relief: relief.group ? {ms: relief.ms, ...relief.counts} : null,
