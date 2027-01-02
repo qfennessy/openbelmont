@@ -232,7 +232,7 @@ export function createLife(ctx) {
     const walks = layers["city:sidewalks"]?.length ? polygonIndex(layers["city:sidewalks"]) : null; // an empty layer is no layer
     if (walks && layers["city:pavement"]?.length) walks.pave = polygonIndex(layers["city:pavement"].filter(f => f.p.part === "road"));
     const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
-    const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
+    const drives = drivewayIndex([...(layers["city:driveways"] || []), ...(layers["state:driveways"] || [])]);
     const stops = features("mbta:stops").map(f => f.stop);
     const avoid = [
       ...(layers["osm:crossings"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10, 14]),

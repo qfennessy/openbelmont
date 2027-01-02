@@ -40,6 +40,7 @@ export const ITEMS = [
   ["estimated", "{ROOF_COLORS} roof colors, read from the State’s aerial pictures of spring 2025", "roof colors"],
   ["estimated", "The width of a street with no outline and no State width: a usual one for its kind", "some street widths"],
   ["estimated", "{EYE} street islands, read by eye from aerial pictures"],
+  ["estimated", "Driveways: {DRIVEWAYS}, read from the State’s aerial pictures of spring 2025", "driveways"],
   ["estimated", "The time of a train that does not stop in town, worked out from the stations on each side"],
   ["estimated", "The height of a sidewalk: close to level with the edge of the street. The survey blurs a bank over it", "sidewalk heights"],
   ["estimated", "The height of a station platform: level with the rails", "platform heights"],
@@ -60,7 +61,7 @@ export const ITEMS = [
   ["missing", "On the maps of 1905, 1910 and 1915: the McLean Hospital farm and gate, and the Belmont Springs Country Club. Nothing on them shows where they belong"],
   ["missing", "Trees planted or cut down since the laser survey of 2021, except on the Town’s list"],
   ["missing", "Changes to streets since the Town drew them in 2021"],
-  ["missing", "Driveways, except the ones in OpenStreetMap"],
+  ["missing", "Most driveways. Only the ones in OpenStreetMap and a few others are here"],
 ];
 
 const short = word => ITEMS.filter(i => i[0] === word && i[2]).map(i => i[2]);
@@ -95,6 +96,7 @@ export function cardParts(rec, illustrated) {
     missing.push("height");
     if (illustrated && rec.drawnFrom) estimated.push("a height, from stories");
   }
+  if (rec.driveway) estimated.push("driveway, from an air photo");
   // A marker for a building with no height shows no roof and no walls.
   const stands = has || illustrated && (rec.drawnFrom || rec.drawnAs);
   if (stands) {

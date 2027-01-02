@@ -17,6 +17,19 @@ const KINDS = {
     if (sign < 0) for (let i = row.length - 1; i >= 1; i--) row[i] -= row[i - 1];
     else for (let i = 1; i < row.length; i++) row[i] += row[i - 1];
   }),
+  // Front paths: column by column. The building and the start are steps from the path before, and the end is a step from the start.
+  paths: (d, sign) => {
+    const turned = a => a[0].map((_, i) => a.map(r => r[i]));
+    if (!d.rows.length) return;
+    if (sign > 0) d.rows = turned(d.rows);
+    const r = d.rows, ends = o => { o[3] += sign * o[1]; o[4] += sign * o[2]; };
+    if (sign < 0) r.forEach(ends);
+    for (let k = 0; k < 3; k++)
+      if (sign < 0) for (let i = r.length - 1; i >= 1; i--) r[i][k] -= r[i - 1][k];
+      else for (let i = 1; i < r.length; i++) r[i][k] += r[i - 1][k];
+    if (sign > 0) r.forEach(ends);
+    else d.rows = turned(r);
+  },
 };
 /** Both change the document they are given, and return it. */
 export const pack = (kind, doc) => (KINDS[kind](doc, -1), doc);

@@ -103,6 +103,7 @@ const ILLUSTRATED = {
     {layer: "state:islands", kind: "fill", color: "#a5604c", filter: f => f.kind === "brick", source: "MassGIS", illustration: "paving color"},
     {layer: "city:parking", kind: "fill", color: "#9c9890", source: "City", illustration: "paving color"},
     {layer: "city:driveways", kind: "fill", color: "#9c9890", source: "City", illustration: "paving color"},
+    {layer: "state:driveways", kind: "fill", color: "#6c6e72", source: "MassGIS", illustration: "paving color"},
     {layer: "city:walkways", kind: "fill", color: "#cfcbc2", source: "City", illustration: "paving color"},
     {layer: "city:sidewalks", kind: "fill", color: "#cfcbc2", raise: 0.5, source: "TOWN",
       illustration: "paving color and curb height"},

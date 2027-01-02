@@ -58,7 +58,7 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], decks: null, cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(),
+    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(), driveways: new Set(),
   };
 
   data.load = async () => {
@@ -112,8 +112,14 @@ export function createData(ctx) {
     // The two tracks and the train times (build/trains.py).
     tasks.push(getJSON("data/walk/trains.json").then(d => (data.trains = d)));
     tasks.push(getJSON("data/walk/stations.json").then(d => (data.stationParts = d.stations))); // build/stations.py
+    // Driveways, read from the State's aerial pictures (build/driveways.py), each with its mouth at the curb.
+    tasks.push(getJSON("data/walk/driveways.json").then(d => {
+      for (const [row] of d.rows) data.driveways.add(row);
+      raw["state:mouths"] = d.rows.map(r => ({g: r[2]}));
+      bucket((raw["state:driveways"] = d.rows.flatMap(r => [{g: r[1]}, {g: r[2], mouth: true}])), items, "state:driveways");
+    }));
     // The paths to front doors, drawn by rule (build/front_paths.mjs).
-    tasks.push(getJSON("data/walk/front-paths.json").then(d => (raw["drawn:front-paths"] = d.rows.map(([row, ax, ay, bx, by, w]) => {
+    tasks.push(getPacked("paths", "data/walk/front-paths.json").then(d => (raw["drawn:front-paths"] = d.rows.map(([row, ax, ay, bx, by, w]) => {
       data.frontPaths.add(row);
       const n = Math.hypot(bx - ax, by - ay), x = (by - ay) / n * w / 2, y = (ax - bx) / n * w / 2;
       return {g: [ax + x, ay + y, bx + x, by + y, bx - x, by - y, ax - x, ay - y]};

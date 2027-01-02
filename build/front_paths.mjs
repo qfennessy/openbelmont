@@ -51,14 +51,15 @@ const trunk = (x, y, r) => {
 
 const why = {}, out = [], seen = new Set(), no = k => (why[k] = (why[k] || 0) + 1, null);
 function path(row, f) {
-  const [x, y] = f.at, [nx, ny] = f.way, wide = f.turn ? 3 : 3.8, half = wide / 2, lot = lots(x, y)?.id;
+  // Steps along the wall end at one side: the path starts on the ground past the lowest one.
+  const [nx, ny] = f.way, wide = f.turn ? 3 : 3.8, half = wide / 2, x = f.at[0] - ny * f.turn * half, y = f.at[1] + nx * f.turn * half, lot = lots(x, y)?.id;
   let last = ground(x, y);
   for (let s = 0; s <= FAR; s += 0.5) {
     const at = (o, side = 0) => [x + nx * o - ny * side, y + ny * o + nx * side], [px, py] = at(s);
     const walk = sidewalk(px, py), road = !walk && street(px, py);
     if (walk || road) {
       if (s < 2) return no("steps reach the sidewalk");
-      const ends = [...at(-0.2), ...at(s + (walk ? 0.6 : 0.1))];
+      const ends = [...at(f.turn ? -1.5 : -0.2), ...at(s + (walk ? 0.6 : 0.1))];
       return {row, to: walk ? "sidewalk" : "street", ft: s, line: [...ends, wide].map(v => Math.round(v * 10))};
     }
     for (const side of [-half - CLEAR, 0, half + CLEAR]) if (s > 0.5 && house(...at(s, side))) return no("a building in the way");

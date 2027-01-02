@@ -234,7 +234,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       for (const t of w.layout[l] || []) {
         if (t.kind !== "window") continue;
         const wide = t.count === 3 ? 12.15 : 8.1, half = Math.min(wide / 2, t.count * 1.7 + (t.shut && t.count === 1 ? 1.7 : 0.4));
-        wallQuad(get("mask:" + look.finish + ":" + (t.count === 3 ? "triple" : t.count === 2 ? "paired" : t.shut ? "shuttered" : "single")), out, t.u - half, t.u + half, z0, z0, z1, z1, (u, z) => [(u - t.u) / wide + 0.5, (z - z0) / (z1 - z0)]);
+        wallQuad(get("mask:" + look.finish + ":" + (t.count === 3 ? "triple" : t.count === 2 ? "paired" : t.shut ? "shuttered" : "single")), out, Math.max(0, t.u - half), Math.min(w.len, t.u + half), z0, z0, z1, z1, (u, z) => [(u - t.u) / wide + 0.5, (z - z0) / (z1 - z0)]);
       }
       for (const t of w.layout[l] || []) if (t.kind === "G") {
         const g = groundAlong(p.surface, w, t.u - 4.5, t.u + 4.5) + 0.1;

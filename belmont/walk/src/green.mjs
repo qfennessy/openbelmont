@@ -214,7 +214,7 @@ export function createGreen(ctx) {
       if (shops) flights.push(...shops.flights(w.key));
       for (const bl of t.data.b) if (!shops?.hasShopfront(bl[0])) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
     }
-    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
+    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || []), ...((data.streets && data.streets.mouths) || []).map(m => [m])]);
     const front = (px, py, nx, ny) => {
       const d0 = streetDistance(streetGrid, px, py, 90);
       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
