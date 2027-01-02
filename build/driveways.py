@@ -27,8 +27,7 @@ REACH, FLARE = 26, 1.0  # feet from the lot to the curb at most, and how much wi
 STEP, SIDE = 0.5, 34  # feet between two looks, and how far to each side of the garage
 L = lambda g: np.asarray(g, float).reshape(-1, 2) / 10
 
-# Read by eye from the pictures, where someone who knows the house confirmed it. In feet on the grid of the map. The first two points
-# are the edge at the sidewalk. The pictures lean: a roof there lies up to 5 ft beside its walls.
+# Read by eye from the pictures. In feet on the grid of the map. The first two points are the edge at the sidewalk. The pictures lean: a roof there lies up to 5 ft beside its walls.
 BY_EYE = {
     "34 Palfrey Rd": [(526.3, -4592.8), (518.0, -4589.7), (515.2, -4602.0), (514.3, -4614.2), (504.3, -4640.5), (494.0, -4643.9),
                       (488.5, -4650.5), (481.4, -4655.3), (500.2, -4662.5), (502.0, -4662.3)],

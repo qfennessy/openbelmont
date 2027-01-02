@@ -349,7 +349,7 @@ export function treeCard(t) {
   if (!t) return null;
   const as = t.seen || t, sized = t.lidar != null ? {height: Math.round(as.h), crown: Math.round(as.w)} : {};
   if (t.town) return {lidar: false, town: true, id: t.id, name: t.name || "Tree (kind not recorded)", sci: t.sci, dbh: t.dbh, from: t.from, to: t.to, moved: t.at ? Math.max(1, Math.round(Math.hypot(t.x - t.at[0], t.y - t.at[1]))) : 0, x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
-  if (t.lidarOnly) return {lidar: true, name: "Tree crown (species not recorded)", x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
+  if (t.lidarOnly) return {lidar: true, name: "Tree crown (species not recorded)", x: t.x, y: t.y, habit: t.form || "broadleaf", ...(t.crown ? {beside: Math.max(1, Math.round(Math.hypot(...t.crown)))} : {}), ...sized};
   return {lidar: false, id: t.id, name: t.name || "Tree (species not recorded)", dbh: t.dbh, x: t.x, y: t.y, habit: t.form || "broadleaf", ...sized};
 }
 
@@ -445,10 +445,10 @@ export function roadPits(trees, streets) {
 
 // ---------- lidar crowns (round 2) ----------
 
-/** Rows of data/medford/walk/green/canopy.json.gz in feet: {x, y, h, w, city}. */
+/** Rows of data/walk/canopy.json in feet: {x, y, h, w, city, clear}, and at: the trunk, where it can't stand under the middle of the crown (build/trunks.mjs). */
 export function canopyRows(doc) {
   if (!doc || !Array.isArray(doc.rows)) return [];
-  return doc.rows.map(([e, n, h, w, city, clear]) => ({x: e / 10, y: n / 10, h: h / 10, w: w / 10, city, clear: clear == null ? 60 : clear / 10}));
+  return doc.rows.map(([e, n, h, w, city, clear, te, tn]) => ({x: e / 10, y: n / 10, h: h / 10, w: w / 10, city, clear: clear == null ? 60 : clear / 10, at: te == null ? null : [te / 10, tn / 10]}));
 }
 
 /**
@@ -487,7 +487,9 @@ export function joinCanopy(table, rows, cityClear = []) {
       if ((t.dbh === 0 || t.dbh >= 6) && !(t.h >= c.h)) Object.assign(t, {h: c.h, w: c.w, lidar: k, clear: Math.min(t.clear ?? 60, c.clear)});
       continue;
     }
-    table.push({x: c.x, y: c.y, dbh: lidarDbh(c), form: lidarForm(c), h: c.h, w: c.w, clear: c.clear, lidar: k, lidarOnly: true, i: table.length});
+    // The survey saw the crown, so the crown stays. Where the trunk stands is a guess, and it may be moved off a driveway.
+    const [x, y] = c.at || [c.x, c.y];
+    table.push({x, y, ...(c.at ? {crown: [c.x - x, c.y - y]} : {}), dbh: lidarDbh(c), form: lidarForm(c), h: c.h, w: c.w, clear: c.clear, lidar: k, lidarOnly: true, i: table.length});
     added++;
   }
   for (const t of table) if (t.town && (t.from || t.to)) sizeByList(t);
