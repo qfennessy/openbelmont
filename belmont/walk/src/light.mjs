@@ -23,7 +23,8 @@ import {sky} from "../../../viewer/finishes.js";
 import {art, shadeArchitecture} from "../../../viewer/architecture.js";
 import {reflectSky} from "../../../viewer/window-sky.js";
 import {streetContact} from "../../../viewer/street-contact.mjs";
-import {instant, parseDate, parseTime, wallTime} from "./sun.mjs";
+import {readdress} from "./geo.mjs";
+import {instant, parseDate, parseTime, timeText, wallTime} from "./sun.mjs";
 import {groundTint, lightNow, signGlow, skyMaterial} from "./night.mjs";
 import {clockPanel} from "./clock.mjs";
 
@@ -161,7 +162,7 @@ export function createLight(ctx) {
   };
   function tint(group) {
     lighting.tintTrees(group);
-    if (tune) for (const mesh of group.children) mesh.material.userData?.crownSun?.fromArray(tune.offset).normalize();
+    if (tune) for (const mesh of group.children) mesh.material.userData?.crownSun?.fromArray(tune.offset).normalize().multiplyScalar(tune.cast ?? 1);
   }
   function choose(name) {
     look = name;
@@ -173,12 +174,20 @@ export function createLight(ctx) {
     for (const m of leaves) inScene(m) ? g.children.push(m) : leaves.delete(m);
     tint(g);
   }
-  const menu = lightMenu(() => look, choose);
+  // The choice goes in the page's own address, as the years do (time.mjs), so that a reload opens in the same light. It waits
+  // for the slider to rest: a browser allows only so many changes of an address.
+  let waiting = 0;
+  const address = () => {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => readdress({light: look === "springAfterRain" ? "" : look, date: look === "time" && date || "", time: look === "time" && minutes !== null ? timeText(minutes) : ""}, ctx.state), 300);
+  };
+  const menu = lightMenu(() => look, name => (choose(name), address()));
   const setClock = (day, at, name = "time") => {
     date = day;
     minutes = at;
     if (menu) menu.value = name;
     choose(name);
+    address();
   };
   const panel = clockPanel({
     set: (day, at) => setClock(day, at),
@@ -234,7 +243,7 @@ export function createLight(ctx) {
         fill.intensity = tune.fill;
         fog.color.setHex(tune.haze);
         lighting.windowSky.towardSun.value.fromArray(tune.offset).normalize();
-        art.sun.value.copy(lighting.windowSky.towardSun.value);
+        art.sun.value.copy(lighting.windowSky.towardSun.value).multiplyScalar(Math.max(0.001, tune.cast ?? 1)); // shorter while the light changes sides (night.mjs)
         art.cool.value.setRGB(...tune.cool);
         art.warm.value.setRGB(...tune.warm);
         art.depth.value = tune.depth;

@@ -3,8 +3,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {instant, moonPosition, parseDate, parseTime, sunPosition, sunTimes, wallTime} from "../belmont/walk/src/sun.mjs";
+import {lightNow} from "../belmont/walk/src/night.mjs";
+import {lightPools} from "../belmont/walk/src/life-props.mjs";
+import * as THREE from "../viewer/node_modules/three/build/three.module.js";
 import {lateness, lightAt} from "../belmont/walk/src/skylook.mjs";
-import {writeState} from "../belmont/walk/src/geo.mjs";
+import {terrain, writeState} from "../belmont/walk/src/geo.mjs";
 
 const near = (got, want, within, what) => assert.ok(Math.abs(got - want) <= within, `${what}: ${got}, not ${want}`);
 const noon = date => {
@@ -67,6 +70,35 @@ test("night follows the sun, and fewer windows are lit late", () => {
   assert.equal(lateness(19 * 60), 0);
   assert.equal(lateness(2 * 60), 1);
   assert.ok(lateness(22 * 60) > 0 && lateness(22 * 60) < 1);
+});
+
+test("the light never jumps to another side", () => {
+  // The light that is cast, as an arrow as long as it is strong, 1 at most. In a minute it may change by a tenth.
+  for (const date of ["2027-01-02", "2027-03-20", "2027-06-21", "2027-06-28", "2027-09-15", "2027-12-13"]) {
+    let was = null, gone = 0;
+    for (let m = 0; m < 1440; m++) {
+      const {offset, cast} = lightNow(instant(date, m)), arrow = offset.map(v => v / 300 * cast);
+      if (was) assert.ok(Math.hypot(...arrow.map((v, i) => v - was[i])) < 0.1, `${date}, minute ${m}: ${Math.hypot(...arrow.map((v, i) => v - was[i]))}`);
+      if (cast < 0.02) gone++;
+      was = arrow;
+    }
+    assert.ok(gone > 1, date + ": one light goes before the next comes");
+  }
+  assert.equal(lightNow(instant("2027-06-21", 720)).cast, 1);
+});
+
+test("the light under a street lamp lies on the ground", () => {
+  // Posts every 25 ft, with a bank of 12 ft in one square, and a square with posts every 5 ft beside it.
+  const values = Array.from({length: 9}, (_, r) => Array.from({length: 9}, (_, c) => 10 * (3 * r + (c > 4 ? 120 : 0) / 10 + (r * c) % 5)));
+  const fine = {step: 5, squares: [[4, 3, Array.from({length: 36}, (_, k) => 200 + (k * 37) % 90)]]};
+  const {surface} = terrain({grid: {west: 0, north: 200, step: 25}, values, fine});
+  const pools = lightPools(THREE, [[101, 97, 20], [63, 88, 25, 12]], surface), at = pools.geometry.attributes.position, uv = pools.geometry.attributes.uv, ix = pools.geometry.index.array;
+  assert.ok(ix.length > 300);
+  for (let i = 0; i < ix.length; i += 3) for (const [a, b, c] of [[0.98, 0.01, 0.01], [0.49, 0.49, 0.02], [0.02, 0.49, 0.49], [0.49, 0.02, 0.49], [1 / 3, 1 / 3, 1 / 3]]) {
+    const [x, h, z] = ["getX", "getY", "getZ"].map(k => a * at[k](ix[i]) + b * at[k](ix[i + 1]) + c * at[k](ix[i + 2]));
+    near(h - surface(x, -z), 0.5, 0.01, `over the ground at ${x}, ${-z}`);
+  }
+  assert.ok(Math.max(...Array.from({length: at.count}, (_, i) => Math.hypot(uv.getX(i) - 0.5, uv.getY(i) - 0.5))) >= 0.5, "past the rim");
 });
 
 test("a link keeps the date and the time", () => {

@@ -111,7 +111,7 @@ export function shadeArchitecture(material, kind = "wall") {
       ${facade ? "vRay = ocAt.xyz-cameraPosition;" : ""}
       vWall = wallInfo;
       vec3 ocFace = inverseTransformDirection(transformedNormal,viewMatrix);
-      vTurn = vec3(1.-smoothstep(.35,.75,abs(ocFace.y)),dot(ocFace.xz,normalize(ocSun.xz)),ocFace.y);
+      vTurn = vec3(1.-smoothstep(.35,.75,abs(ocFace.y)),dot(ocFace.xz,normalize(ocSun.xz))*length(ocSun),ocFace.y);
     `);
     shader.fragmentShader = (kind === "ground" ? "#define OC_GROUND\n" : "") + shadeGLSL + (facade ? `
       uniform vec3 ocSun, ocHigh, ocLow;

@@ -209,19 +209,7 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
   glow.name = "lit lanterns";
   glow.frustumCulled = false;
   group.add(glow);
-  const disc = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const pools = new THREE.InstancedMesh(disc, poolMaterial(THREE), heads.length);
-  const R = 30, scale = new THREE.Vector3(2 * R, 1, 2 * R), lean = new THREE.Quaternion(), D = R * 0.6;
-  heads.forEach(([x, y], i) => {
-    // The pool leans with the ground. A level one stands out of a street on a hill, and shows as a bright line across it.
-    const [e, w, n, s] = [ground(x + D, y), ground(x - D, y), ground(x, y + D), ground(x, y - D)];
-    lean.setFromUnitVectors(up, p.set((w - e) / (2 * D), 1, (n - s) / (2 * D)).normalize());
-    pools.setMatrixAt(i, m.compose(p.set(x, (e + w + n + s) / 4 + 0.5, -y), lean, scale));
-  });
-  pools.name = "lamp light pools";
-  pools.computeBoundingSphere();
-  pools.renderOrder = 2;
-  group.add(pools);
+  group.add(lightPools(THREE, heads, ground));
   return label(group, LIFE_ILLUSTRATIONS.lamps);
 }
 
@@ -434,6 +422,44 @@ function nightMaterial(m) {
   if (!nightMats.includes(m)) nightMats.push(m);
   m.visible = night;
   return m;
+}
+
+/**
+ * The pools of light under the lamps, as one mesh that lies on the ground: heads are [x, y, height, radius (30 ft if none)].
+ * A flat disc would cut into a slope on one side and stand out of it on the other, with a sharp edge where it does.
+ * posts: the finest posts of the drawn ground, a corner and the feet between two of them. With its points on those posts and
+ * each square split as the ground splits it, the light lies in the same planes as the ground, on the steepest bank too.
+ */
+export function lightPools(THREE, heads, ground, {west = 0, north = 0, step = 5} = {}) {
+  const pos = [], uv = [], index = [], LIFT = 0.5; // feet over the ground, as a sidewalk stands a little over it
+  for (const [x, y, , R = 30] of heads) {
+    const at = new Map(), px = i => west + i * step, py = j => north + j * step;
+    const point = (i, j) => {
+      const k = i + "," + j;
+      if (!at.has(k)) {
+        at.set(k, pos.length / 3);
+        pos.push(px(i), ground(px(i), py(j)) + LIFT, -py(j));
+        uv.push(0.5 + (px(i) - x) / (2 * R), 0.5 + (py(j) - y) / (2 * R));
+      }
+      return at.get(k);
+    };
+    for (let i = Math.floor((x - R - west) / step); px(i) < x + R; i++) for (let j = Math.floor((y - R - north) / step); py(j) < y + R; j++) {
+      const near = Math.hypot(Math.max(px(i) - x, 0, x - px(i + 1)), Math.max(py(j) - y, 0, y - py(j + 1)));
+      if (near >= R) continue; // past the rim, where the light has gone
+      const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1), h = k => pos[3 * k + 1];
+      const middle = ground(px(i) + step / 2, py(j) + step / 2) + LIFT;
+      if (Math.abs((h(a) + h(c)) / 2 - middle) <= Math.abs((h(b) + h(d)) / 2 - middle) + 1e-6) index.push(a, b, c, a, c, d);
+      else index.push(a, b, d, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  const pools = new THREE.Mesh(g, poolMaterial(THREE));
+  pools.name = "lamp light pools";
+  pools.renderOrder = 2;
+  return pools;
 }
 
 let poolMat = null;

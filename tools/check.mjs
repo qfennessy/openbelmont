@@ -1429,7 +1429,15 @@ async function atNight(page, problems, place) {
   await page.waitForTimeout(300);
   const noon = await see();
   if (!(noon.light.altitude > 15) || !noon.light.shadows || !/time=13:00/.test(noon.link)) problems.push("the time slider does not move the sun: " + JSON.stringify(noon.light) + " " + noon.link);
+  // A reload opens in the same light, and the usual light leaves the address as it was.
+  await page.waitForFunction(() => ["time", "2026-12-21", "13:00"].join() === ["light", "date", "time"].map(k => new URLSearchParams(location.search).get(k)).join(), null, {timeout: 5000 * SLOW}).catch(() => problems.push("the address does not keep the light"));
+  await page.reload();
+  await settled(page);
+  const again = await see();
+  if (again.light.look !== "time" || Math.abs(again.light.altitude - noon.light.altitude) > 0.1) problems.push("a reload loses the light: " + JSON.stringify(again.light));
+  await menu(page, "weather");
   await page.locator("#clockUsual").click();
+  await page.waitForFunction(() => !/light=|date=|time=/.test(location.search), null, {timeout: 5000 * SLOW}).catch(() => problems.push("the usual light stays in the address"));
   // The lamps go out on the next frame, which is slow where Chrome draws in software.
   for (let i = 0; i < 20 * SLOW && await lit(); i++) await page.waitForTimeout(250);
   const day = await see();
