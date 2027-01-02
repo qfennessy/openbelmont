@@ -2,6 +2,7 @@
 //   node tools/floors.mjs
 // A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
 // of brick or stone must not have tall blank wall under its lowest windows.
+// The lowest step at every outside door must stand no more than one step over the ground.
 // Then the two bridges over Route 2: each end against the ground over its whole width, the room below, and the ground beside Route 2.
 // Then how many points on the Town's sidewalks lean from side to side. --sidewalks lists the worst of them.
 import {readFileSync, readdirSync} from "node:fs";
@@ -12,6 +13,8 @@ import {drawnFaces, porch, roofFaces, roofTable, spikes} from "../belmont/walk/s
 import {MENDED} from "../belmont/walk/src/mended.mjs";
 import {faults} from "./mended.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
+import {reliefSteps} from "../belmont/walk/src/relief.mjs";
+import * as THREE from "../viewer/node_modules/three/build/three.module.js";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
 import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
@@ -27,6 +30,8 @@ const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(re
 
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
+const OVER = 1; // feet that the lowest outside step may stand over the ground
+let flights = 0, turned = 0, hanging = 0;
 let buildings = 0, shops = 0, plain = 0, blank = 0;
 const bad = new Map(), found = {};
 // Roofs drawn on to the edge of the house. To try more houses: --also 4088,3269 (rows in the data).
@@ -48,7 +53,13 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
       buildings++;
       p.front = frontWall(p, index);
       centerFront(p);
-      const shopWalls = shopWallsOf(p, index);
+      const shopWalls = p.shopWalls = shopWallsOf(p, index), steps = [];
+      for (const _ of reliefSteps(THREE, [p], {eye: [b[5][0][0][0] / 10, b[5][0][0][1] / 10], fine: 400, ground, flights: steps}));
+      for (const f of steps) {
+        flights++;
+        if (f.turn) turned++;
+        if (f.up > Math.max(OVER, f.riser + 0.35)) hanging++, sunk(b, "lowest step", f.up);
+      }
       p.walls.forEach((w, k) => {
         if (!w.body || w.facet || w.inner) return;
         if (shopWalls.includes(k)) {
@@ -82,6 +93,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
 console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
+console.log(`${hanging ? "FAIL" : "ok  "} ${flights} flights of outside steps reach the ground; ${turned} turn along the wall${hanging ? `; ${hanging} stop over it` : ""}`);
 const lost = Object.entries(GIVEN).filter(([at, g]) => ["walls", "shops"].some(k => (g[k]?.length || 0) > (found[at + " " + k] || 0))).map(([at]) => at);
 console.log(lost.length ? `FAIL a wall in given.mjs is not on its building: ${lost.join("; ")}` : `ok   every wall of the ${Object.keys(GIVEN).length} buildings drawn from photographs is found`);
 

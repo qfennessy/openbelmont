@@ -43,6 +43,7 @@ NO_STREET = {"footway", "path", "steps", "cycleway", "pedestrian", "corridor", "
 HIGHWAY = {"motorway", "motorway_link", "trunk", "trunk_link"}
 FINE, BESIDE, MISS, NEARLY = 5, 110, (1, 5), 0.7  # feet: between fine posts, from the middle of Route 2, and off the survey on a street and elsewhere
 CLOSE = 0.08  # feet: as NEARLY, away from Route 2
+APPROACH = 200  # feet from a bridge over Route 2: there the ground is kept as Route 2's own rules made it, because its walls stand between a sidewalk and the ground below
 RIM = 3  # feet past the edge of the Town's pavement and sidewalks
 JOINT = 65  # feet: every square this close to a bridge over Route 2 is a fine one, so that the two ends of its deck meet the ground
 EDGE = 2.5  # feet
@@ -198,12 +199,13 @@ def target(p):
         on = (np.abs(out) <= reach[k[here]]) & (along < ALONG)
         here, m, out = here[on], m[on], out[on]
         z[here], paved[here] = np.clip(z[here], own(m, out) - nearly[here], own(m, out) + nearly[here]), True
+    bridge = distance(points(p), over) < APPROACH
     flat, on = walks.height(p)
-    on &= ~paved
+    on &= ~paved & ~bridge
     z[on], paved[on] = flat[on], True
     # The Town's pavement can be wider than that, and sidewalks lie beside it. Their edge, and RIM feet past it, is as high as the street it belongs to: the one whose
     # side is nearest. So a wall beside the pavement rises outside it.
-    left_over = np.flatnonzero(~paved & ((town_road.distance_to(p) < RIM) | walks.look(walks.road, p).astype(bool)))
+    left_over = np.flatnonzero(~paved & ((town_road.distance_to(p) < RIM) | walks.look(walks.road, p).astype(bool) & ~bridge))
     if len(left_over):
         q, best, level_at = p[left_over], np.full(len(left_over), 15.0), np.full(len(left_over), np.nan)
         for far, k in zip(*(v.T for v in tree.query(q, 24, distance_upper_bound=50))):
@@ -218,7 +220,7 @@ def target(p):
             best[here], level_at[here] = past[on], own(m, edge_of)
         ok = ~np.isnan(level_at)
         z[left_over[ok]], paved[left_over[ok]] = np.clip(z[left_over[ok]], level_at[ok] - nearly[left_over[ok]], level_at[ok] + nearly[left_over[ok]]), True
-    off = np.flatnonzero(~paved)
+    off = np.flatnonzero(~paved & ~bridge)
     z[off] = walks.bank(p[off], z[off])
     return z, paved
 
@@ -226,6 +228,7 @@ def target(p):
 rows, cols = np.divmod(np.arange(R * C), C)
 centers = np.c_[W + (cols + 0.5) * STEP, N - (rows + 0.5) * STEP]
 beside = np.flatnonzero((cols < C - 1) & (rows < R - 1) & ((distance(points(centers), highway) < BESIDE) | (distance(points(centers), over) < JOINT)))
+at_bridge = distance(points(centers), over) < APPROACH
 i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1))  # from the north-west post: east, and south
 
 
@@ -267,7 +270,7 @@ def cramped(V, finer):
         a, b, q = V[finer + a, None] / 10, V[finer + b, None] / 10, finer + next_to
         near.append(q[(np.abs(line - a - (b - a) * t).max(1) > EDGE) & ~mine[q]])
     near = np.unique(np.concatenate(near))
-    return near[walks.look(walks.far, centers[near]) < STEP * 1.4]
+    return near[(walks.look(walks.far, centers[near]) < STEP * 1.4) & ~at_bridge[near]]
 
 
 inner, want, paved = posts(beside)
@@ -279,7 +282,7 @@ for turn in range(8):  # a square that is fitted again without its neighbors may
     fine = finest(V, finer) if turn else []
     lean = walks.points[leaning(V, fine)]
     where, several = np.unique(square(lean), return_counts=True)
-    lean = lean[np.isin(square(lean), where[several > 2])]
+    lean = lean[np.isin(square(lean), where[several > 2]) & ~at_bridge[square(lean)]]
     # A leaning sidewalk in a fine square leans because of the larger square beside it, which is the one it is nearest to.
     d = (lean - centers[square(lean)]) / STEP
     beyond = square(lean) + np.where(np.abs(d[:, 0]) > np.abs(d[:, 1]), np.sign(d[:, 0]), -C * np.sign(d[:, 1])).astype(int)
