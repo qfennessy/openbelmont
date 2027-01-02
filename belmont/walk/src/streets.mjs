@@ -1110,7 +1110,7 @@ export function streetSection(layers, trees = []) {
     islandKinds: get("state:islands").map(f => f.kind),
     paths: streetGraph(get("osm:streets")),
     lights: [],
-    water: areas(["osm:water", "city:ponds", "city:mystic-river"]),
+    water: [...get("osm:water").filter(f => f.shore).flatMap(f => polygonsOf(lines(f.shore))), ...areas(["osm:water", "city:ponds", "city:mystic-river"], f => !f.shore)], // `shore`: drawn in to the listed trees (build/shores.py)
     pools: areas(["osm:pools"]),
     trees: trees.filter(t => t.kind === "tree").map(t => [Math.round(t.x * 10), Math.round(t.y * 10), t.dbh || 0]),
     illustration,
