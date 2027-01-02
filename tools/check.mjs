@@ -343,6 +343,21 @@ async function report(name, page, problems) {
   await report("a lost file", page, problems);
 }
 
+{
+  // The network goes away after the first view and comes back 10 seconds later: the detailed cars still come.
+  const {page, problems} = await open();
+  let down = true, lost = 0;
+  await page.route("**/cars/*.glb", r => down ? (lost++, r.abort("connectionreset")) : r.continue());
+  await page.goto(origin + "/walk/", {waitUntil: "commit"});
+  await page.waitForFunction(() => window.belmontWalk?.covered === 0, null, {timeout: 40000 * SLOW}).catch(() => problems.push("the walk did not open"));
+  await page.waitForTimeout(10000);
+  const early = await page.evaluate(() => belmontWalk.modules.life.carState());
+  down = false;
+  if (!lost || early.loaded) problems.push("the car models were not held back, so this check shows nothing");
+  await page.waitForFunction(() => belmontWalk.modules.life.carState().loaded, null, {timeout: 20000 * SLOW}).catch(() => problems.push("the detailed cars never came after the network did"));
+  await report("cars after a lost network", page, problems);
+}
+
 // Where the walker stands and faces, and the same spot as latitude and longitude. The figures are not the walk's own
 // formula: they are a straight-line fit to three points that pyproj converted from EPSG:2249, good to a few feet here.
 const lonLat = ([x, y]) => [-71.17854376 + 3.701959e-6 * x + 1.3949e-8 * y, 42.39463863 - 1.00437e-8 * x + 2.744017e-6 * y];
