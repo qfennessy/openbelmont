@@ -3,6 +3,7 @@
 // A shopfront must stand on the ground in front of it, the slope must not cover a drawn window, and a street wall
 // of brick or stone must not have tall blank wall under its lowest windows.
 // The lowest step at every outside door must stand no more than one step over the ground.
+// No wall may end over the ground.
 // Then the two bridges over Route 2: each end against the ground over its whole width, the room below, and the ground beside Route 2.
 // Then how many points on the Town's sidewalks lean from side to side. --sidewalks lists the worst of them.
 import {readFileSync, readdirSync} from "node:fs";
@@ -30,6 +31,7 @@ const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(re
 
 const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopfront, and over a floor with windows
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
+const AIR = 1; // feet that the foot of a wall may stand over the ground
 const OVER = 1; // feet that the lowest outside step may stand over the ground
 let flights = 0, turned = 0, hanging = 0;
 let buildings = 0, shops = 0, plain = 0, blank = 0;
@@ -61,6 +63,10 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
         if (f.up > Math.max(OVER, f.riser + 0.35)) hanging++, sunk(b, "lowest step", f.up);
       }
       p.walls.forEach((w, k) => {
+        for (let u = 0; !w.inner && u < w.len; u += 2) {
+          const ft = p.base - ground(w.x0 + (w.x1 - w.x0) * u / w.len, w.y0 + (w.y1 - w.y0) * u / w.len);
+          if (ft > AIR) sunk(b, "air under a wall,", ft);
+        }
         if (!w.body || w.facet || w.inner) return;
         if (shopWalls.includes(k)) {
           for (const s of frontSegments(p, w, k)) {
@@ -92,7 +98,7 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
     }
 console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of shop wall left plain on a slope`);
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
-console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, and none stands high over blank wall on a street");
+console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, no wall ends over it, and none stands high over blank wall on a street");
 console.log(`${hanging ? "FAIL" : "ok  "} ${flights} flights of outside steps reach the ground; ${turned} turn along the wall${hanging ? `; ${hanging} stop over it` : ""}`);
 const lost = Object.entries(GIVEN).filter(([at, g]) => ["walls", "shops"].some(k => (g[k]?.length || 0) > (found[at + " " + k] || 0))).map(([at]) => at);
 console.log(lost.length ? `FAIL a wall in given.mjs is not on its building: ${lost.join("; ")}` : `ok   every wall of the ${Object.keys(GIVEN).length} buildings drawn from photographs is found`);
