@@ -684,17 +684,18 @@ export function createUI(ctx) {
 
   let coverAt = 0, coverDone = false, settledAt = 0, turnAt = 0, vicinityAt = 0;
   function cover(now) {
-    if (coverDone) return;
+    if (coverDone || ctx.W.failed) return;
     const W = ctx.W;
     if (!coverAt) coverAt = W.covered = now;
     coverText(now);
-    const settled = W.ready && W.stats && W.stats().settled;
+    const settled = W.ready && W.stats && W.stats().near;
     // Lift once the view is built and a compile of its materials begun after that has finished (app.mjs),
     // so the first drawn frame does not stall on shaders.
     if (settled && !settledAt) settledAt = now;
     if (!(settled && W.compiledFrom >= settledAt) && now - coverAt < 15000) return;
     coverDone = true;
     W.covered = 0;
+    W.shown = now;
     ctx.emit("shown");
     const c = $("#cover");
     // The address list (for search and the inspector's headings) loads once the walk is showing.

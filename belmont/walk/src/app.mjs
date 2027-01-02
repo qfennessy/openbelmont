@@ -12,6 +12,7 @@ import {frameStats, readState, readTarget, tileKey, writeState} from "./geo.mjs"
 import {STYLES} from "./style.mjs";
 import {illustrationsIn} from "./meshes.mjs";
 import {createData} from "./data.mjs";
+import {tilesNear} from "./geo.mjs";
 import {createGround} from "./ground.mjs";
 import {createDecks} from "./deck.mjs";
 import {createBuildings} from "./buildings.mjs";
@@ -136,6 +137,7 @@ async function buildTile(want) {
 }
 
 let building = false;
+const NEAR_FT = 600; // the first view shows when the squares this near are built; the rest follow
 async function pump() {
   if (building || !W.ready) return;
   const x = camera.position.x, y = -camera.position.z;
@@ -145,10 +147,13 @@ async function pump() {
   // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
   for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
   W.loading = wanted.filter(w => !W.tiles.has(w.key)).length;
+  W.loadingNear = wanted.filter(w => w.d < NEAR_FT && !W.tiles.has(w.key)).length;
   if (!next) return;
   building = true;
   try {
     await buildTile(next);
+  } catch (e) {
+    console.warn("A square of the map did not load", e); // asked for again (data.walkTile)
   } finally {
     building = false;
   }
@@ -168,7 +173,7 @@ async function setCity(on) {
   ctx.state.city = on && !!data.manifest.city;
   clearTiles();
   W.ready = false;
-  W.loading = -1;
+  W.loading = W.loadingNear = -1;
   await data.loadLayers(ctx.state.city);
   ctx.emit("layers");
   for (const m of Object.values(modules)) m.streets && m.streets();
@@ -205,7 +210,8 @@ function frame(now) {
   last = now;
   // The walk behind the open city map (citymap.mjs) holds still, so the map gets the whole machine.
   if (modules.ui.cityMap()?.isOpen()) return void requestAnimationFrame(frame);
-  for (const m of Object.values(modules)) m.frame && m.frame(dt, now);
+  // Street life plans its streets for a while, so it starts once the first view is on the screen.
+  for (const m of Object.values(modules)) m.frame && (W.shown || m !== modules.life) && m.frame(dt, now);
   pump();
   // [gauntlet feel r3] Under the cover (and the held frame of a mode switch) nothing drawn is seen: compile
   // new materials in parallel (KHR_parallel_shader_compile) instead of stalling frames on them, and draw
@@ -238,10 +244,10 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.q
 
 // ---------- test hooks and the frame time report ----------
 
+// The street section, the trees and the buildings close by are there.
+const nearReady = () => W.ready && W.loadingNear === 0 && modules.ground.settled() && (!modules.green.settled || modules.green.settled());
 W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.size, loading: W.loading,
-  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.ground.settled() &&
-    // --- green.mjs (trees): settled waits for the trees; stats report them ---
-    (!modules.green.settled || modules.green.settled()),
+  structures: modules.buildings.count(), settled: W.loading === 0 && nearReady(), near: nearReady(),
   green: modules.green.stats ? modules.green.stats() : null,
   // --- end green.mjs ---
   block: modules.ground.stats().block, light: modules.light.stats(),
@@ -310,6 +316,8 @@ async function start() {
   for (const mod of Object.values(modules)) mod.mode && mod.mode();
   modules.ui.credits();
   requestAnimationFrame(frame);
+  // The buildings close by are asked for now, and come while the streets are made ready.
+  for (const w of tilesNear(ctx.state.x, ctx.state.y, NEAR_FT)) data.walkTile(w.key).catch(() => {});
   await data.loadLayers(ctx.state.city);
   ctx.emit("layers");
   layersIn = true;
@@ -342,6 +350,10 @@ async function start() {
 }
 
 start().catch(err => {
-  $("#loading").textContent = "The walk could not load: " + err.message;
+  // The cover stays, and says what to do.
+  W.failed = true;
+  const again = Object.assign(document.createElement("button"), {type: "button", className: "pine", textContent: "Try again", onclick: () => location.reload()});
+  $("#loading").replaceChildren("The walk could not load. Check your connection. ", again);
+  $("#coverPlace").hidden = true;
   console.error(err);
 });

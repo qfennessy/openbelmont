@@ -19,10 +19,19 @@ import {cutLayer, deckIndex} from "./deck.mjs";
 
 const ROOT = "";
 
+// A phone with a weak signal can lose a file on the way, and the walk cannot open without some of them: ask again after these waits.
+const AGAIN = [500, 1500, 4000]; // ms
 async function getJSON(path) {
-  const res = await fetch(ROOT + path);
-  if (!res.ok) throw new Error(path + " " + res.status);
-  return res.json();
+  for (let n = 0; ; n++) {
+    try {
+      const res = await fetch(ROOT + path);
+      if (!res.ok) throw Object.assign(new Error(path + " " + res.status), {gone: res.status < 500 && res.status !== 429});
+      return await res.json();
+    } catch (e) {
+      if (e.gone || n >= AGAIN.length) throw e;
+      await new Promise(done => setTimeout(done, AGAIN[n]));
+    }
+  }
 }
 
 // The smaller copy of a data file (pack.mjs), with its numbers put back.
@@ -151,6 +160,8 @@ export function createData(ctx) {
     });
     const p = entry ? (packs.has(entry.file) ? packs : packs.set(entry.file, load(entry.file))).get(entry.file).then(pack => pack[key]) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
     data.tiles.set(key, p);
+    // A square lost to a weak signal is asked for again the next time it is wanted.
+    p.catch(e => e.gone || (data.tiles.delete(key), packs.delete(entry.file)));
     return p;
   };
 
