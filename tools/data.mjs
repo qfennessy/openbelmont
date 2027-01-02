@@ -82,7 +82,7 @@ if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json")
 }
 
 // ---------- front paths and driveways ----------
-// None may run through a building or a tree on the Town's list. A driveway stays on one lot. Looked at every 2 ft.
+// None may run through a building or a tree, on the Town's list or seen by the laser survey. A driveway stays on one lot. Looked at every 2 ft.
 {
   const cells = new Map(), key = (x, y) => Math.floor(x / 1000) * 1e5 + Math.floor(y / 1000), lots = new Map();
   const put = (m, rings, id) => {
@@ -125,6 +125,14 @@ if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json")
     for (let x = Math.min(...xs); x < Math.max(...xs); x += 20) for (let y = Math.min(...ys); y < Math.max(...ys); y += 20) if ([[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].every(([a, b]) => inRings(x + a, y + b, [ring]))) points.push([x, y]);
     look("data/walk/driveways.json", row, points, true);
   }
+  // A tree that only the laser survey saw is not drawn on paving, so a trunk there would take the tree away (build/trunks.mjs).
+  const paved = new Map();
+  for (const [row, ring, mouth] of docs.get("walk/driveways.json").rows) for (const g of [ring, mouth]) if (g.length) put(paved, [g], row);
+  for (const [row, ax, ay, bx, by, w] of docs.get("walk/front-paths.json").rows) {
+    const d = Math.hypot(bx - ax, by - ay), u = (by - ay) / d * w / 2, v = (ax - bx) / d * w / 2;
+    put(paved, [[ax + u, ay + v, bx + u, by + v, bx - u, by - v, ax - u, ay - v]], row);
+  }
+  for (const [x, y, , , listed, , tx = x, ty = y] of docs.get("walk/canopy.json").rows) if (!listed && at(paved, tx, ty) !== undefined) fail("data/walk/canopy.json", `a tree stands on the path or driveway of building ${at(paved, tx, ty)}: run trunks.mjs`);
   console.log(`     ${n} front paths and driveways run through no building and no tree`);
 }
 

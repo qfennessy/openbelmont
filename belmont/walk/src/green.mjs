@@ -252,7 +252,7 @@ export function createGreen(ctx) {
     const base = record => {
       const t = table[record];
       return {x: t.x, z: -t.y, y: ground(t.x, t.y), s: t.lidarOnly ? 1 : youngScale(t.dbh > 0 ? t.dbh : UNRECORDED_DBH),
-        h: t.h, w: t.w, form: t.form, clear: t.clear, tone: t.tone};
+        h: t.h, w: t.w, form: t.form, clear: t.clear, tone: t.tone, lean: t.crown && [t.crown[0], -t.crown[1]]};
     };
     // Each tree is fitted to its recorded height and crown width (lidar) or kept at its generated height
     // with a lower crown; the stem below the crown is illustration.
@@ -468,7 +468,7 @@ export function createGreen(ctx) {
         const sy = (h - base) / (k.y1 - k.y0), sxz = w / k.w, gy = data.terrain.surface(t.x, t.y);
         q.setFromAxisAngle(yAxis, hash * 6.283);
         v.set(-k.cx * sxz, 0, -k.cz * sxz).applyQuaternion(q);
-        v.x += t.x; v.z -= t.y; v.y = gy + base - k.y0 * sy;
+        v.x += t.x + (t.crown?.[0] || 0); v.z -= t.y + (t.crown?.[1] || 0); v.y = gy + base - k.y0 * sy;
         mat.compose(v, q, sc.set(sxz, sy, sxz));
         leaves.setMatrixAt(n, mat);
         if (wood) {
@@ -557,7 +557,7 @@ export function createGreen(ctx) {
     const sized = t.height ? `<p>Measured by laser from the air in spring 2021 (USGS): top ${esc(t.height)} ft above the ground, ` +
       `crown about ${esc(t.crown)} ft across.</p>` : "";
     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
-      `<p>The height is measured. The width is rougher, and the trunk may stand a little to one side: a crown over a street is moved to the street edge. It may have been cut down since. Drawn: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
+      `<p>The height is measured. The width is rougher, and the trunk may stand a little to one side: a crown over a street is moved to the street edge.${t.beside ? ` Here the trunk is drawn ${esc(t.beside)} ft from the middle of the crown, beside the driveway.` : ""} It may have been cut down since. Drawn: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
     if (t.town) {
       const tall = t.from && t.to ? `${t.from} to ${t.to} ft` : t.to ? `under ${t.to} ft` : t.from ? `over ${t.from} ft` : "not recorded";
       return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` + (t.sci ? `<p><i>${esc(t.sci)}</i></p>` : "") +
@@ -585,7 +585,8 @@ export function createGreen(ctx) {
       const t = {...one, ...one.seen}; // the crown as detected, not as fitted to the Town's range
       // An ellipsoid from half the height to the top, as wide as the recorded crown: the top and the
       // width are the record, the lower half of the crown is left open.
-      v.set(t.x, data.terrain.surface(t.x, t.y) + t.h * 0.75, -t.y);
+      const [dx, dy] = t.crown || [0, 0];
+      v.set(t.x + dx, data.terrain.surface(t.x + dx, t.y + dy) + t.h * 0.75, -t.y - dy);
       mat.compose(v, q, sc.set(t.w / 2, t.h / 4, t.w / 2));
       m.setMatrixAt(k, mat);
     });

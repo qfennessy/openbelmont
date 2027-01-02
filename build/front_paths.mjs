@@ -2,14 +2,14 @@
 //   node build/front_paths.mjs        after everything else in build/; writes data/walk/front-paths.json
 // No map or picture was read for these. Each is drawn by rule from the front door, which is itself drawn, so "What is real?" and the
 // card call them drawn, and Geometry leaves them out.
-// A house gets no path where one would run into a building, a tree the Town
-// has on its list, a parking lot, another lot or water, up a bank steeper than STEEP, or for more than FAR feet.
+// A house gets no path where one would run into a building, a tree (on the Town's list, or seen by the laser survey), a parking lot, another lot or water, up a bank steeper than STEEP, or for more than FAR feet.
 import {readFileSync, readdirSync, writeFileSync} from "node:fs";
 import {inRings, terrain, treeRecords} from "../belmont/walk/src/geo.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
 import {roofTable} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
 import {centerFront, frontsTable, frontWall, plan, shopWallsOf, streetIndex} from "../belmont/walk/src/fronts.mjs";
+import {canopyRows, lidarDbh} from "../belmont/walk/src/green-plan.mjs";
 import {setSteps} from "../belmont/walk/src/steps.mjs";
 
 const FAR = 70, STEEP = 0.45, CLEAR = 1.5, TRUNK = 1.2; // feet, ft in 1, and feet to keep off a wall and a trunk
@@ -45,9 +45,15 @@ for (const t of treeRecords(read("city/trees.json"))) {
   const k = Math.floor(t.x / 20) * 1e5 + Math.floor(t.y / 20);
   trunks.has(k) ? trunks.get(k).push(t) : trunks.set(k, [t]);
 }
-const trunk = (x, y, r) => {
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of trunks.get((Math.floor(x / 20) + i) * 1e5 + Math.floor(y / 20) + j) || []) if (Math.hypot(t.x - x, t.y - y) < r) return true;
-  return false;
+// A tree known only from the laser survey is drawn under the middle of its crown. A tree is a record and a path is not, so the path gives way.
+// One in a driveway stands beside it instead (trunks.mjs).
+for (const c of canopyRows(read("walk/canopy.json"))) if (!c.city && !drive(c.x, c.y)) {
+  const k = Math.floor(c.x / 20) * 1e5 + Math.floor(c.y / 20), t = {x: c.x, y: c.y, seen: true, r: lidarDbh(c) / 24 + 0.3};
+  trunks.has(k) ? trunks.get(k).push(t) : trunks.set(k, [t]);
+}
+const trunk = (x, y, half) => {
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of trunks.get((Math.floor(x / 20) + i) * 1e5 + Math.floor(y / 20) + j) || []) if (Math.hypot(t.x - x, t.y - y) < half + (t.r ?? TRUNK)) return t;
+  return null;
 };
 
 const why = {}, out = [], seen = new Set(), no = k => (why[k] = (why[k] || 0) + 1, null);
@@ -65,7 +71,8 @@ function path(row, f) {
       return {row, to: walk ? "sidewalk" : paved ? "driveway" : "street", ft: s, line: [...ends, wide].map(v => Math.round(v * 10))};
     }
     for (const side of [-half - CLEAR, 0, half + CLEAR]) if (s > 0.5 && house(...at(s, side))) return no("a building in the way");
-    if (trunk(px, py, half + TRUNK)) return no("a tree on the Town's list");
+    const tree = trunk(px, py, half);
+    if (tree) return no(tree.seen ? "a tree seen by the laser survey" : "a tree on the Town's list");
     if (other(px, py)) return no("a parking lot or water");
     const here = lots(px, py)?.id;
     if (lot && here && here !== lot) return no("another lot");
