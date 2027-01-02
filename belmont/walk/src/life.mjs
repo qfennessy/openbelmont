@@ -143,6 +143,7 @@ export function createLife(ctx) {
   let clock = 0, blobs = null;
   // Detailed car models (cars.mjs). Until they load, or if they fail, the simple vehicles.js cars stay.
   // carDetail: "auto" (detailed until frames run slow), "detailed" or "simple" (setCarDetail).
+  // The models are large, so they wait until the first view is on the screen (the "shown" event).
   // Nothing is fetched until the page calls setCarDetail, so tests and Geometry-only use load no models.
   let fleet = null, loading = false, carDetail = "auto", autoOff = false, slowStrikes = 0, started = false;
   const timed = [];
@@ -155,13 +156,14 @@ export function createLife(ctx) {
   }
   function wantCars() {
     // Only in a browser page, and only when they will be drawn: the models are fetched beside the page.
-    if (fleet || loading || typeof document === "undefined" || carDetail === "simple" || (carDetail === "auto" && autoOff)) return;
+    if (fleet || loading || ctx.W?.covered !== 0 || typeof document === "undefined" || carDetail === "simple" || (carDetail === "auto" && autoOff)) return;
     loading = true;
     loadCars(THREE).then(f => {
       fleet = f;
       resetParked();
     }, e => console.warn("Detailed cars did not load; using the simple ones.", e));
   }
+  ctx.on?.("shown", () => started && wantCars());
   function applyCarDetail() {
     if (!fineOn()) for (const c of cars) unDetail(c);
     resetParked();

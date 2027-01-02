@@ -2,14 +2,17 @@
 // Checks the landing page: it must not load the walk's code or data, scroll sideways or break old walk links.
 // Checks that nothing scrolls sideways or lies off the screen at 320 wide.
 // Checks the place pages and the files for search engines and agents.
+// Checks that the walk asks again for a lost file, and says so when it stays lost.
 // Then opens each place in the walk, waits for the scene to settle, taps a building, saves a screenshot and
 // fails on a page error, a missing file, or a request to another site.
 // The place `walks` checks the three guided walks, stop by stop, and `walks:waverley-square` only that one.
-// The place `screens` checks a phone held sideways (844x390 and other sizes): no title, close button, street name or
-// control lies under another. It also checks two street names on an upright phone. It picks its own sizes.
+// The place `screens` checks the first screen with a mouse and by touch, at six sizes of its own, and then a phone held
+// sideways: no title, close button, street name or control lies under another. `screens-390x844` checks one size only,
+// and `screens-sideways` the last part. The place `keyboard` uses the walk without a mouse. The place `walk` presses
+// Walk at every place in the list and at every stop of the guided walks.
 // The place `bridges` walks over and under both bridges over Route 2, in both directions.
 // Needs `npm ci --prefix tools` and Google Chrome (or CHROME=/path/to/chrome). Software rendering takes
-// about 20 seconds a place; a real graphics card is far quicker.
+// about 20 seconds a place. GPU=metal uses the graphics card of a Mac, which is far quicker.
 import {mkdir, readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {chromium} from "playwright-core";
@@ -25,17 +28,43 @@ const [width, height] = options.size.split("x").map(Number);
 const FAR = [790, -5000]; // near Cushing Square, across town from Belmont Center
 const {server, origin} = await serve();
 const browser = await chromium.launch({...(process.env.CHROME ? {executablePath: process.env.CHROME} : {channel: "chrome"}),
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]});
+  args: [...(process.env.GPU ? ["--use-angle=" + process.env.GPU] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "--ignore-gpu-blocklist"]});
 await mkdir(options.out, {recursive: true});
 let failed = 0;
-async function open() {
-  const page = await browser.newPage({viewport: {width, height}, hasTouch: width < 600}), problems = [];
+async function open(touch = width < 600) {
+  const page = await browser.newPage({viewport: {width, height}, hasTouch: touch}), problems = [];
   page.setDefaultTimeout(30000 * SLOW);
   page.on("pageerror", e => problems.push("page error: " + e.message));
   page.on("response", r => r.status() > 399 && problems.push(r.status() + " " + r.url()));
   page.on("request", r => !r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && problems.push("outside request: " + r.url()));
   return {page, problems};
 }
+// For the checks of buttons, panels and cards. A machine without a graphics card needs seconds to draw the city once, and each press waits for a few
+// frames. So once the first view is there, the city itself is drawn only for a picture. All the rest of the walk runs as it always does.
+const sparing = page => page.addInitScript(() => {
+  let draw = true, asked = 0;
+  window.drawCity = () => new Promise(done => { asked = 2; requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); });
+  const frame = () => {
+    draw = asked-- > 0 || !window.belmontWalk?.ready || !document.querySelector("#cover").hidden;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  const gl = WebGL2RenderingContext.prototype;
+  for (const name of ["clear", "drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) {
+    const was = gl[name];
+    gl[name] = function (...all) { if (draw) was.apply(this, all); };
+  }
+});
+// A line of the Menu, by its id or the panel it opens.
+async function menu(page, line) {
+  await page.evaluate(() => document.querySelector(".panel:not([hidden]) [data-close]")?.click());
+  await page.locator("#menuButton").click();
+  await page.locator(`#menuList [data-panel="${line}"], #menuList #${line}`).click();
+}
+const shut = page => page.evaluate(() => document.querySelector(".panel:not([hidden]) [data-close]")?.click());
+const settled = page => page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 300});
+// What went wrong, and at which line of this file.
+const said = e => e.message.split("\n").slice(0, 3).join(" ") + (/check\.mjs:\d+/.exec(e.stack || "") ? ` (${/check\.mjs:\d+/.exec(e.stack)[0]})` : "");
 // An old map is loaded only when asked for, and its property lines lie under today's at one crossing.
 const OLD = {1898: "12,13,14,15,16,17,23", 1905: "1,2,3,4,5,6,7", 1910: "1,2,3,4,5,6,7,8,9,10", 1915: "2,3,4,5,6,7,8,9,10,11,12,13", 1922: "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25", 1931: "1 to 67"};
 const CORNER = [[4857,-5724],[4861,-5674],[4866,-5725],[4873,-5725],[4881,-5676],[4890,-5677],[4894,-5727],[4902,-5728],[4909,-5765],[4909,-5757],[4910,-5679],[4911,-5740],[4917,-5679],[4925,-5680],[4933,-5681],[4943,-5681],[4948,-5779],[4949,-5770],[4950,-5754],[4951,-5744],[4953,-5682],[4959,-5731],[4963,-5683],[4969,-5732],[4975,-5684],[4980,-5733],[4988,-5734],[4990,-5686],[4998,-5686],[5005,-5687]];
@@ -134,85 +163,102 @@ async function named(page, problems, what) {
   await cdp.detach();
 }
 
-// By keyboard: each dialog and card gives the focus back, the walk says where you are, and letter keys can be turned off.
-async function keyboardChecks(page, problems) {
-  const focused = () => page.evaluate(() => {
-    const e = document.activeElement;
-    return e.id || e.closest("summary")?.parentElement.id || e.dataset.here || e.tagName;
-  });
+// By keyboard: cards and dialogs give the focus back, the walk says where you are, and letter keys can be turned off.
+async function keyboardChecks(page, problems, visit) {
+  await visit("#belmont-center");
+  const focused = () => page.evaluate(() => document.activeElement.id || document.activeElement.tagName);
   const press = async (selector, key = "Enter") => {
     await page.locator(selector).focus();
     await page.keyboard.press(key);
+    await page.waitForTimeout(200);
   };
   const back = async (what, want) => {
-    await page.waitForTimeout(150);
     const got = await focused();
-    if (got !== want) problems.push(`after ${what}, the focus is on ${got}, not ${want}`);
+    if (got !== want) problems.push(`after ${what}, the keyboard is on ${got}, not ${want}`);
   };
-  await press("#realLink");
-  await named(page, problems, "What is real?");
-  await page.keyboard.press("Escape");
-  await back("What is real?", "realLink");
+  // The first Tab lands on the view, which shows it: a line all round, with nothing over it.
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => { const s = getComputedStyle(document.body, "::after"); return [document.activeElement.id, s.content, s.borderTopWidth, s.position].join(); });
+  if (ring !== 'scene,"",4px,fixed') problems.push("the first Tab shows no focus on the view: " + ring);
+  await page.evaluate(() => drawCity());
+  await page.screenshot({path: join(options.out, "keyboard-first.jpg"), type: "jpeg", quality: 80});
+  const scene = await page.evaluate(() => belmontWalk.ctx.renderer.domElement.id || "CANVAS"), view = scene === "CANVAS" ? "canvas:not(#overview)" : "#" + scene;
   await press("#map");
-  await named(page, problems, "the town map");
+  await named(page, problems, "the city map");
   await page.keyboard.press("Escape");
-  await back("the town map", "map");
-  await press("#views>summary");
-  await named(page, problems, "Places");
-  await press("#openMap");
-  await page.keyboard.press("Escape");
-  await back("the town map from Places", "views");
-  await press("#display>summary");
-  await named(page, problems, "Display");
-  await press("#illustration button");
-  await page.keyboard.press("Escape");
-  await back("What is real? from Display", "display");
-  await press("#hereButton");
-  await press("#hereMenu [data-here=report]");
-  await page.keyboard.press("Escape");
-  await back("the report", "hereButton");
-  await press("#nextTurn");
-  await page.keyboard.press("Escape");
-  await back("the turns", "nextTurn");
-  // Enter on the view reads the building ahead; the card takes the keyboard, and closing it gives it back.
-  await press("#scene");
+  await back("the city map", "map");
+  for (const id of ["reportOpen"]) {
+    await press("#menuButton");
+    await named(page, problems, "the Menu");
+    await press("#" + id);
+    await named(page, problems, id);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    await back(id, "menuButton");
+  }
+  for (const id of ["where", "settings", "weather", "trains", "share", "real"]) {
+    await press(id === "where" ? "#whereButton" : "#menuButton");
+    if (id !== "where") await press(`#menuList [data-panel=${id}]`);
+    await named(page, problems, id);
+    await page.keyboard.press("Escape");
+  }
+  // Enter on the view reads the building ahead. Its card takes the keyboard, and closing it gives it back.
+  await press(view);
   await back("Enter on the view", "info");
   await named(page, problems, "a building's card");
   await page.keyboard.press("ArrowDown");
   if (!await page.locator("#info").isVisible()) problems.push("an arrow key in the card walked and closed it");
   await press("#info .close");
-  await back("closing the card", "scene");
-  // The search box names what it found, and which one is chosen.
+  await back("closing the card", scene);
+  await press("#whereButton");
   await page.locator("#search").fill("Town Hall");
-  await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000 * SLOW})
-    .catch(() => problems.push("the search results are not told to a screen reader"));
+  await page.waitForFunction(() => document.querySelector("#search").getAttribute("aria-activedescendant") && /result/.test(document.querySelector("#announce").textContent), null, {timeout: 15000 * SLOW}).catch(() => problems.push("the answers are not told to a screen reader"));
   await page.keyboard.press("Escape");
-  // Said once after a move, politely. To Waverley Square, where no earlier check leaves the walker.
-  await page.evaluate(() => belmontWalk.goTo(-2544.4, -2738.5, 0));
-  await page.waitForFunction(() => /Waverley Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000 * SLOW})
-    .catch(() => problems.push("a move to Waverley Square is not announced"));
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => belmontWalk.modules.movement.goPlace(-2544.4, -2738.5, 0));
+  await page.waitForFunction(() => /Waverley Square/.test(document.querySelector("#announce").textContent), null, {timeout: 30000 * SLOW}).catch(() => problems.push("a move to Waverley Square is not announced"));
+  // A key counts only when a frame is drawn while it is down, and a machine without a graphics card may draw one a second.
+  const frames = n => page.evaluate(n => new Promise(done => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), n);
   // Letter keys off: M opens no map and W walks nowhere.
   await page.evaluate(() => document.querySelector("#letters").click());
-  await page.locator("#scene").focus();
-  const at = () => page.evaluate(() => JSON.stringify(belmontWalk.modules.movement.position()));
-  const from = await at();
+  await page.locator(view).focus();
+  const at = () => page.evaluate(() => JSON.stringify(belmontWalk.modules.movement.position())), from = await at();
   await page.keyboard.press("m");
   await page.keyboard.down("w");
-  await page.waitForTimeout(700);
+  await frames(5);
   await page.keyboard.up("w");
   if (await page.locator("#cityMap").isVisible() || await at() !== from) problems.push("letter keys still act when turned off");
   await page.evaluate(() => document.querySelector("#letters").click());
-  // Page Down and minus look more steeply down and go further off in the Rooftops view.
+  await page.keyboard.down("w");
+  await page.waitForFunction(from => JSON.stringify(belmontWalk.modules.movement.position()) !== from, from, {timeout: 15000 * SLOW}).catch(() => problems.push("W does not walk"));
+  await page.keyboard.up("w");
+  // The extra walking buttons, and the end of a street: its note goes with a jump.
+  await page.evaluate(() => document.querySelector("#extrasSwitch").click());
+  const over = await overlaps(page);
+  if (over.length || !await page.locator("#extras").isVisible()) problems.push("the extra walking buttons: " + (over.join(", ") || "not there"));
+  await page.evaluate(() => document.querySelector("#extrasSwitch").click());
+  await page.evaluate(() => { belmontWalk.ctx.emit("notice", "End of this street. Press Turn around."); });
+  await page.evaluate(() => belmontWalk.modules.movement.goPlace(590, -4878, 0));
+  await page.waitForTimeout(300);
+  if (await page.locator("#notice").isVisible() && /End of this street/.test(await page.locator("#notice").innerText())) problems.push("End of this street stays after a jump");
+  // The years close with Escape too, and give the keyboard back.
+  await press("#menuButton");
+  await press("#past");
+  await back("Go back in time", "yearRange");
+  await named(page, problems, "the years");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  await back("the years", "menuButton");
+  // Page Down and minus look more steeply down and go further off when the view is from above.
   await page.evaluate(() => belmontWalk.modules.movement.setView("roof"));
   await page.locator("#scene").focus();
-  await page.waitForTimeout(400);
+  await frames(5);
   for (const [key, what] of [["PageDown", "looks down"], ["-", "goes further off"]]) {
     const was = await page.evaluate(() => belmontWalk.camera.position.y);
     await page.keyboard.down(key);
-    await page.waitForFunction(z => belmontWalk.camera.position.y > z + 10, was, {timeout: 15000 * SLOW}).catch(() => problems.push(`from the rooftops, ${key} no longer ${what}`));
+    await page.waitForFunction(z => belmontWalk.camera.position.y > z + 10, was, {timeout: 15000 * SLOW}).catch(() => problems.push(`from above, ${key} no longer ${what}`));
     await page.keyboard.up(key);
   }
-  await page.evaluate(() => belmontWalk.modules.movement.setView("street"));
 }
 async function report(name, page, problems) {
   failed += problems.length;
@@ -284,6 +330,34 @@ async function report(name, page, problems) {
   console.log(problems.length ? "FAIL" : "ok  ", "pages and files for search engines", [...new Set(problems)].join("; "));
 }
 
+{
+  // A file lost on the way is asked for again. When it stays lost, the first screen says so and has a button to try again.
+  const {page, problems} = await open(), asked = {cars: 0, pavement: 0};
+  page.on("request", r => r.url().includes("/cars/") && asked.cars++);
+  await page.route("**/pack/city/pavement.json", r => (asked.pavement++, r.abort("connectionreset")));
+  await page.goto(origin + "/walk/", {waitUntil: "commit"});
+  await page.locator("#loading button").waitFor({timeout: 40000 * SLOW}).catch(() => problems.push("no button to try again after a file was lost"));
+  if (asked.pavement < 3) problems.push("a lost file was asked for only " + asked.pavement + " times");
+  if (await page.locator("#cover").isHidden()) problems.push("the walk opened without its streets");
+  if (asked.cars) problems.push("the car models loaded before the first view");
+  await report("a lost file", page, problems);
+}
+
+{
+  // The network goes away after the first view and comes back 10 seconds later: the detailed cars still come.
+  const {page, problems} = await open();
+  let down = true, lost = 0;
+  await page.route("**/cars/*.glb", r => down ? (lost++, r.abort("connectionreset")) : r.continue());
+  await page.goto(origin + "/walk/", {waitUntil: "commit"});
+  await page.waitForFunction(() => window.belmontWalk?.covered === 0, null, {timeout: 40000 * SLOW}).catch(() => problems.push("the walk did not open"));
+  await page.waitForTimeout(10000);
+  const early = await page.evaluate(() => belmontWalk.modules.life.carState());
+  down = false;
+  if (!lost || early.loaded) problems.push("the car models were not held back, so this check shows nothing");
+  await page.waitForFunction(() => belmontWalk.modules.life.carState().loaded, null, {timeout: 20000 * SLOW}).catch(() => problems.push("the detailed cars never came after the network did"));
+  await report("cars after a lost network", page, problems);
+}
+
 // Where the walker stands and faces, and the same spot as latitude and longitude. The figures are not the walk's own
 // formula: they are a straight-line fit to three points that pyproj converted from EPSG:2249, good to a few feet here.
 const lonLat = ([x, y]) => [-71.17854376 + 3.701959e-6 * x + 1.3949e-8 * y, 42.39463863 - 1.00437e-8 * x + 2.744017e-6 * y];
@@ -301,14 +375,14 @@ function photoProblem(href, at) {
   if (!m) return "the street photo address is wrong: " + href;
   if (feet(+m[1], +m[2], at.street) > 10 || turn(+m[3], at.heading) > 1) return `the street photo is not at this spot, facing this way: ${href} against ${JSON.stringify(at)}`;
 }
-const photo = "#hereMenu a[data-here=photo]", links = [];
-async function menu(page, problems) {
-  await page.locator("#hereButton").click();
+const photo = "#sharePhoto a[data-here=photo]", links = [];
+async function share(page, problems) {
+  await menu(page, "share");
   const href = await page.locator(photo).getAttribute("href"), wrong = photoProblem(href, await standing(page));
   if (wrong) problems.push(wrong);
-  const box = await page.locator("#hereMenu").boundingBox(), {width: w, height: h} = page.viewportSize();
-  if (box.x < 0 || box.y < 0 || box.x + box.width > w || box.y + box.height > h) problems.push("the spot menu does not fit at " + w + " wide");
-  if (!/Look only/.test(await page.locator("#hereMenu").innerText())) problems.push("the spot menu does not say to copy nothing");
+  const box = await page.locator("#share").boundingBox(), {width: w, height: h} = page.viewportSize();
+  if (box.x < 0 || box.y < 0 || box.x + box.width > w || box.y + box.height > h) problems.push("the panel Share this spot does not fit at " + w + " wide");
+  if (!/Look only/.test(await page.locator("#share").innerText())) problems.push("Share this spot does not say to copy nothing");
   return href;
 }
 // The report: what its dialog says, and the issue it would open. It is never opened.
@@ -325,49 +399,23 @@ async function reported(page, problems, open) {
   return url.searchParams;
 }
 async function spotChecks(page, problems) {
-  const button = page.locator("#hereButton"), shown = () => page.locator("#hereMenu").isVisible();
-  // By keyboard: it opens on its first entry, the arrows move in it and not the walker, and Escape goes back.
-  const from = await standing(page), focused = () => page.evaluate(() => document.activeElement.textContent || document.activeElement.id);
-  await button.focus();
-  await page.keyboard.press("Enter");
-  const first = await focused();
-  await page.keyboard.press("ArrowDown");
-  const second = await focused();
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
-  if (!/Copy link/.test(first) || !/Street photo/.test(second) || !/mistake/.test(await focused())) problems.push("the spot menu does not work by keyboard");
-  await page.keyboard.press("Escape");
-  if (await shown() || await page.evaluate(() => document.activeElement.id) !== "hereButton") problems.push("Escape does not close the spot menu");
-  if (JSON.stringify(await standing(page)) !== JSON.stringify(from)) problems.push("keys in the spot menu moved the walker");
-  await button.click();
-  await page.locator("#credits").dispatchEvent("pointerdown");
-  if (await shown()) problems.push("a tap outside does not close the spot menu");
-  await button.click();
-  await page.locator("#views>summary").focus();
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(100);
-  if (await shown()) problems.push("opening Places does not close the spot menu");
-  await button.focus(); // the open Places list lies over the street name
-  await page.keyboard.press("Enter");
-  if (!await shown() || await page.evaluate(() => document.querySelector("#views").open)) problems.push("opening the spot menu does not close Places");
-  await page.keyboard.press("Escape");
-  await page.locator("#roof").click();
-  await button.click();
+  await page.evaluate(() => belmontWalk.modules.movement.setView("roof"));
+  await menu(page, "share");
   const gray = page.locator(photo);
-  if (await gray.getAttribute("href") !== null || await gray.getAttribute("aria-disabled") !== "true" || !/street level/.test(await page.locator("#hereMenu").innerText())) problems.push("the street photo is not grayed out from the rooftops");
-  await page.keyboard.press("Escape");
-  await page.locator("#street").click();
+  if (await gray.getAttribute("href") !== null || await gray.getAttribute("aria-disabled") !== "true" || !/street level/.test(await page.locator("#share").innerText())) problems.push("the street photo is not grayed out from above");
+  await shut(page);
+  await page.evaluate(() => belmontWalk.modules.movement.setView("street"));
   // Turned a quarter, so the links are checked facing somewhere other than the opening view.
   await page.evaluate(() => (({x, y}) => belmontWalk.goTo(x, y, 110))(belmontWalk.modules.movement.position()));
   await page.waitForTimeout(500);
-  await menu(page, problems);
-  await page.screenshot({path: join(options.out, `menu-${options.size}.jpg`), type: "jpeg", quality: 80});
+  await share(page, problems);
+  await page.screenshot({path: join(options.out, `share-${options.size}.jpg`), type: "jpeg", quality: 80});
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.locator("#hereMenu [data-here=copy]").click();
+  await page.locator("#spotLink").click();
+  await page.waitForFunction(() => /copied/.test(document.querySelector("#spotSaid").textContent), null, {timeout: 10000 * SLOW}).catch(() => problems.push("nothing says that the link is copied"));
   const copied = await page.evaluate(() => navigator.clipboard.readText()), there = await standing(page);
   const fields = await reported(page, problems, async () => {
-    await button.click();
-    await page.locator("#hereMenu [data-here=report]").click();
+    await menu(page, "reportOpen");
     await page.screenshot({path: join(options.out, `report-${options.size}.jpg`), type: "jpeg", quality: 80});
   });
   if (fields.get("spot") !== copied || fields.has("building")) problems.push("the report has the wrong fields: " + fields);
@@ -378,8 +426,8 @@ async function spotChecks(page, problems) {
   if (width < 600) {
     await page.setViewportSize({width: 340, height: 640});
     await page.waitForTimeout(500);
-    await menu(page, problems);
-    await page.screenshot({path: join(options.out, "menu-340x640.jpg"), type: "jpeg", quality: 80});
+    await share(page, problems);
+    await page.screenshot({path: join(options.out, "share-340x640.jpg"), type: "jpeg", quality: 80});
     await page.keyboard.press("Escape");
     await page.setViewportSize({width, height});
     await page.waitForTimeout(500);
@@ -402,7 +450,7 @@ async function linkChecks() {
       const home = await standing(page), b = await page.evaluate(() => belmontWalk.ground.bounds);
       if (home.x < b.west || home.x > b.east || home.y < b.south || home.y > b.north) problems.push("a link from another town left the walker off the map");
     } catch (e) {
-      problems.push(e.message.split("\n")[0]);
+      problems.push(said(e));
     }
     await report("link " + link.replace(origin, ""), page, problems);
   }
@@ -440,7 +488,7 @@ async function trainChecks(page, problems) {
   await clock(run.belmont - 8);
   if (options.mode === "geometry") {
     await frames();
-    if ((await trains()).on || await page.locator("#trains").isVisible()) problems.push("Geometry mode draws a train or names the next one");
+    if ((await trains()).on) problems.push("Geometry mode draws a train");
     return;
   }
   await stand("belmont");
@@ -456,8 +504,11 @@ async function trainChecks(page, problems) {
   })))) > 2);
   if (off?.length) problems.push("cars of the train are off the track: " + JSON.stringify(off));
   await shot("train-belmont");
+  await menu(page, "trains");
+  await wait(() => /^Train in town/.test(document.querySelector("#trainNext").textContent), "the panel Trains does not say that one is in town");
   const chip = await page.locator("#trainNext").innerText();
-  if (!/^Train in town: 9|^Train in town: 1/.test(chip)) problems.push("the button does not name the train in town: " + chip);
+  await shut(page);
+  if (!/^Train in town: 9|^Train in town: 1/.test(chip)) problems.push("the panel Trains does not name the train in town: " + chip);
   // A tap on a car of the train says what it is.
   const card = await page.evaluate(() => {
     const {scene, camera, ctx, pick} = belmontWalk, cars = [];
@@ -522,20 +573,23 @@ async function trainChecks(page, problems) {
   a = await arms();
   if (now.crossing.closed || a.turns.some(t => t < 1.4) || a.lit > 0.2) problems.push("the arms are not up after the train: " + JSON.stringify([now.crossing, a]));
 
-  // "Street life" off takes the trains and the button with it.
+  // "Street life" off takes the trains with it, and the panel says why none comes.
   await clock(run.belmont - 8);
   await page.evaluate(() => document.querySelector("#life").click());
   await frames();
   now = await trains();
-  if (now.on || now.trains.length || await page.locator("#trains").isVisible()) problems.push("trains stay with Street life off");
+  await menu(page, "trains");
+  await wait(() => !document.querySelector("#trainStill").hidden && document.querySelector("#trainBring").hidden, "the panel Trains does not say that no train is drawn");
+  await shut(page);
+  if (now.on || now.trains.length) problems.push("trains stay with Street life off");
   await page.evaluate(() => document.querySelector("#life").click());
   // Brought early, and said so.
   await clock((run.belmont - run.belmont % 86400) + 10 * 3600);
   await frames();
   await wait(() => /Next train|Train in town/.test(document.querySelector("#trainNext").textContent), "the next train is not named");
-  await page.locator("#trainNext").click();
-  const menu = await page.locator("#trains").innerText();
-  if (!/schedule of December 21, 2026 to April 3, 2027, not live/.test(menu)) problems.push("the next train's panel does not say where the time is from: " + menu);
+  await menu(page, "trains");
+  const words = await page.locator("#trains").innerText();
+  if (!/schedule of December 21, 2026 to April 3, 2027, not live/.test(words)) problems.push("the panel Trains does not say where the time is from: " + words);
   await shot("train-panel");
   await page.locator("#trainBring").click();
   await wait(() => belmontWalk.modules.trains.state().trains.some(t => t.brought), "no train comes when asked");
@@ -545,7 +599,7 @@ async function trainChecks(page, problems) {
   await page.keyboard.press("Escape");
   // After the schedule's last day no train is claimed.
   await clock((run.belmont - run.belmont % 86400) + 140 * 86400);
-  await wait(() => /No train timetable|Not by the timetable/.test(document.querySelector("#trainNext").textContent), "the button does not say the timetable has ended");
+  await wait(() => /No train timetable|Not by the timetable/.test(document.querySelector("#trainNext").textContent), "the panel Trains does not say the timetable has ended");
   await frames();
   now = await trains();
   const ended = await page.locator("#trains").textContent();
@@ -632,7 +686,7 @@ async function walkChecks(only) {
         }, stop.at, {timeout: 120000 * SLOW, polling: 300});
         const seen = await page.evaluate(([x, y]) => {
           const W = belmontWalk, b = W.ground.bounds, card = document.querySelector("#walkCard"), r = card.getBoundingClientRect();
-          const covered = ["#placeBar", "#nav .card", "#trains", "#info"].filter(q => {
+          const covered = ["#whereButton", "#menuButton", "#map", "#go", "#info", ".banner", ".foot"].filter(q => {
             const e = document.querySelector(q)?.getBoundingClientRect();
             return e && e.width && r.left < e.right - 1 && r.right > e.left + 1 && r.top < e.bottom - 1 && r.bottom > e.top + 1;
           });
@@ -648,12 +702,12 @@ async function walkChecks(only) {
         if (!stop.sources?.length || stop.sources.some(s => !s.name || !/^https:\/\//.test(s.url)) || seen.links.length !== stop.sources.length) problems.push(name + " does not show a source");
         // A phone held upright keeps over half of its screen for the picture, and folding the text away frees more.
         if (width < 791 && height > width) {
-          const room = () => page.evaluate(() => (document.querySelector("#walkCard").getBoundingClientRect().top - document.querySelector("#searchbox").getBoundingClientRect().bottom) / innerHeight);
+          const room = () => page.evaluate(() => (document.querySelector("#walkCard").getBoundingClientRect().top - document.querySelector("#whereButton").getBoundingClientRect().bottom) / innerHeight);
           const free = await room();
           if (free < 0.5) problems.push(`${name}'s card leaves ${Math.round(free * 100)}% of the screen for the picture`);
           if (!k) {
             await page.locator("#walkFold").click();
-            if (await page.locator("#walkText").isVisible() || !await page.locator("#walk").isVisible()) problems.push("the walk's text does not fold away for the walk bar");
+            if (await page.locator("#walkText").isVisible() || !await page.locator("#walk").isVisible()) problems.push("the walk's text does not fold away for Walk");
             await page.locator("#walkFold").click();
           }
         }
@@ -699,17 +753,237 @@ async function walkChecks(only) {
       }
       await page.locator("#walkClose").click();
       if (await page.locator("#walkCard").isVisible()) problems.push("close does not end the walk");
-      // And it starts again from the Places menu.
-      await page.locator("#views>summary").click();
+      // And it starts again from Where to?
+      await page.locator("#whereButton").click();
       await page.locator(`#walkList [data-walk=${walk.key}]`).click();
-      if (!await page.locator("#walkCard").isVisible()) problems.push("the Places menu does not start the walk");
+      if (!await page.locator("#walkCard").isVisible()) problems.push("Where to? does not start the walk");
       await there(0);
       await page.keyboard.press("Escape");
       if (await page.locator("#walkCard").isVisible()) problems.push("Escape does not end the walk");
     } catch (e) {
-      problems.push(e.message.split("\n")[0]);
+      problems.push(said(e));
     }
     await report("walk " + walk.key, page, problems);
+  }
+}
+
+// ---------- the first screen (screen/screen.mjs), with a mouse and by touch ----------
+
+const PARTS = "#whereButton,#menuButton,.panel,#map,#go,#extras,#hint,#years,#walkCard,#info,.banner,#backTo,#corner button,.foot";
+/** Parts of the screen that lie on one another or go past its edge, and on a phone the buttons under 44 px. */
+const overlaps = (page, touch) => page.evaluate(([parts, touch]) => {
+  const drawn = e => e.checkVisibility({visibilityProperty: true}) && e.getBoundingClientRect().width > 0, name = e => e.id || e.className || e.textContent.slice(0, 20);
+  const all = [...document.querySelectorAll(parts)].filter(drawn).map(e => [name(e), e.getBoundingClientRect()]), bad = [];
+  all.forEach(([n, a], k) => {
+    if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) bad.push(n + " goes past the edge");
+    for (const [m, b] of all.slice(k + 1)) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${n} and ${m} lie on each other`);
+  });
+  if (touch) for (const e of document.querySelectorAll("button,summary,select,input:not([type=checkbox])")) {
+    const r = e.getBoundingClientRect();
+    if (drawn(e) && Math.min(r.width, r.height) < 43.5) bad.push(`${name(e)} is ${Math.round(r.width)} by ${Math.round(r.height)} px`);
+  }
+  for (const e of document.querySelectorAll(".panel,.cardBody,#years")) if (drawn(e) && e.scrollWidth > e.clientWidth + 1) bad.push(name(e) + " scrolls sideways");
+  return bad;
+}, [PARTS, touch]);
+
+const aCard = page => page.evaluate(() => {
+  const {modules, ctx} = belmontWalk, at = modules.movement.position();
+  modules.ui.card(ctx.W.selected = modules.buildings.near(at.x, at.y, 300)[0]);
+});
+
+const YARD = [-3792, 2748]; // near Lone Tree Hill, shut in by buildings on every side
+async function screenChecks(only) {
+  for (const [w, h, touch] of [[1440, 900], [1280, 800], [390, 844, true], [844, 390, true], [360, 740, true], [667, 375, true]].filter(([w, h]) => !only || only === `${w}x${h}`)) {
+    const size = `${w}x${h}`, {page, problems} = await open(touch);
+    await sparing(page);
+    const press = selector => { const e = page.locator(selector).first(); return touch ? e.tap() : e.click(); };
+    const visit = async link => {
+      await page.goto("about:blank");
+      await page.goto(`${origin}/walk/${link}`);
+      await settled(page);
+      await page.waitForTimeout(400);
+    };
+    const clear = async what => problems.push(...(await overlaps(page, touch)).map(b => `${what}: ${b}`));
+    const line = async name => { await press("#menuButton"); await press(`#menuList [data-panel="${name}"], #menuList #${name}`); await page.waitForTimeout(300); };
+    const wait = (fn, arg) => page.waitForFunction(fn, arg, {timeout: 30000 * SLOW, polling: 100});
+    const need = async (what, test) => { if (!await test.catch(() => false)) problems.push(what); };
+    const is = (fn, arg) => page.evaluate(fn, arg);
+    const shot = async name => (await is(() => drawCity()), await page.screenshot({path: join(options.out, `screen-${name}-${size}.jpg`), type: "jpeg", quality: 80}));
+    await page.setViewportSize({width: w, height: h});
+    try {
+      // At rest: five controls and the credits. The hint shows on a first visit, goes at the first touch and stays away.
+      await visit("#belmont-center");
+      const shown = await is(() => [...document.querySelectorAll("button,a,input,select,summary")].filter(e => e.checkVisibility({visibilityProperty: true}) && e.getBoundingClientRect().width).map(e => e.id || e.textContent));
+      if (shown.sort().join() !== "bike,map,menuButton,walk,whereButton,© OpenStreetMap contributors") problems.push("at rest the screen shows " + shown);
+      if (!/Drag to look around/.test(await page.locator("#hint").innerText())) problems.push("no hint on a first visit");
+      await clear("at rest, with the hint");
+      await shot("rest");
+      await (touch ? page.touchscreen.tap(w / 2, 90) : page.mouse.click(w / 2, 90));
+      await shut(page);
+      if (await page.locator("#hint").isVisible()) problems.push("the hint stays after the first touch");
+
+      // Every panel: it has a name, takes the keyboard, closes with Escape, and gives the keyboard back. Nothing lies on it.
+      for (const [opener, panel] of [["whereButton", "where"], ["menuButton", "menu"], ...["weather", "trains", "real", "share", "settings"].map(p => ["menuButton", p])]) {
+        if (panel === opener.replace("Button", "")) await press("#" + opener);
+        else await line(panel);
+        await page.waitForTimeout(200);
+        await clear("the panel " + panel);
+        const got = await is(id => { const p = document.getElementById(id); return {in: p.contains(document.activeElement), name: p.getAttribute("aria-label") || document.getElementById(p.getAttribute("aria-labelledby"))?.textContent, role: p.getAttribute("role")}; }, panel);
+        if (!got.in || !got.name || got.role !== "dialog") problems.push(`the panel ${panel} has no name or does not take the keyboard: ${JSON.stringify(got)}`);
+        await page.keyboard.press("Escape");
+        if (await page.locator("#" + panel).isVisible() || await is(() => document.activeElement.id) !== opener) problems.push(`Escape does not close ${panel} and give the keyboard back to ${opener}`);
+      }
+      await line("real");
+      await press('#real [data-panel="sources-panel"]');
+      if (!await page.locator("#sources-panel").isVisible()) problems.push("the sources are not one tap inside What is real?");
+      await shut(page);
+
+      // The eight things most visitors come to do. 1: go to a place by its name.
+      const at = () => is(() => ({...belmontWalk.ctx.state}));
+      await press("#whereButton");
+      await press('#placeList [data-key="cushing-square"]');
+      await settled(page);
+      await need("the list of places does not lead to Cushing Square", at().then(a => Math.hypot(a.x - 590, a.y + 4878) < 700));
+      // 2: find an address, with one answer and with many. The tap lands on the first answer.
+      for (const words of ["Concord", "455 Concord Ave"]) {
+        const was = await at();
+        await press("#whereButton");
+        await page.locator("#search").fill(words);
+        await wait(() => document.querySelector("#results button"));
+        await page.waitForTimeout(500);
+        if (await page.locator("#whereList").isVisible()) problems.push("the list of places stays under the answers");
+        await clear(`the answers to "${words}"`);
+        await press("#results button");
+        await need(`a tap on the first answer to "${words}" does not open it`, wait(a => Math.hypot(belmontWalk.ctx.state.x - a.x, belmontWalk.ctx.state.y - a.y) > 500, was).then(() => is(() => !document.querySelector(".panel:not([hidden])"))));
+      }
+      // 3: read about a building. The card's close button stays while the card scrolls, and the card has both ways out.
+      await visit("#belmont-center");
+      await need("a tap on a building opens no card", (async () => {
+        for (const [u, v] of [[0.85, 0.44], [0.1, 0.46], [0.2, 0.46], [0.85, 0.35], [0.8, 0.3], [0.7, 0.42], [0.1, 0.4], [0.6, 0.4], [0.5, 0.38], [0.65, 0.35], [0.75, 0.25], [0.9, 0.25], [0.55, 0.42]]) {
+          await (touch ? page.touchscreen.tap(w * u, h * v) : page.mouse.click(w * u, h * v));
+          await page.waitForTimeout(500);
+          if (await is(() => !document.querySelector("#info").hidden && belmontWalk.ctx.W.selected?.row !== undefined)) return true;
+        }
+      })());
+      await aCard(page);
+      await page.waitForTimeout(500);
+      await clear("a building's card");
+      await shot("card");
+      await is(() => { const b = document.querySelector(".cardBody"); b.scrollTop = b.scrollHeight; });
+      const foot = await is(() => ["#info .close", "#info [data-here=report]", "#info [data-here=photo]"].filter(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !e.contains(hit); }));
+      if (foot.length) problems.push("at the end of a card, out of sight: " + foot);
+      // 8 (with the card open): report a mistake. The report carries the building's record.
+      await press("#info [data-here=report]");
+      if (!/record \S/.test(await is(() => new URL(document.querySelector("#reportGo").href).searchParams.get("building")))) problems.push("a report from a card does not name the building's record");
+      await press("#reportNo");
+      await press("#info .close");
+      // 4: walk, run, stop, and turn at a corner.
+      await press("#walk");
+      await wait(() => belmontWalk.modules.movement.walking());
+      await clear("while walking");
+      await press("#paceRun");
+      if (await is(() => belmontWalk.modules.movement.pace()) !== 2) problems.push("Run does not run");
+      const from = await is(() => belmontWalk.modules.movement.position());
+      await wait(a => { const p = belmontWalk.modules.movement.position(); return Math.hypot(p.x - a.x, p.y - a.y) > 2; }, from);
+      // A frame walks a tenth of a second at most, so a computer that needs seconds for one takes minutes to the corner. Steps go most of the way.
+      await is(() => { const mv = belmontWalk.modules.movement; for (let k = 0; k < 200 && !mv.corner(70).length; k++) mv.stepBy(8); });
+      await press("#walk");
+      await wait(() => document.querySelectorAll("#corner button").length > 1);
+      await clear("at a corner");
+      await shot("corner");
+      await press("#walk");
+      await need("no Turn around at a corner", wait(() => !document.querySelector("#turnBack").hidden).then(() => true));
+      await clear("standing at a corner");
+      const side = page.locator("#corner .right button, #corner .side:first-child button").first(), name = (await side.getAttribute("aria-label")).replace(/^\w+: |, toward.*/g, "");
+      await (touch ? side.tap() : side.click());
+      await need(`a tap on ${name} at the corner does not turn into it`, wait(n => belmontWalk.modules.movement.street() === n, name).then(() => is(() => !belmontWalk.modules.movement.walking())));
+      await page.waitForTimeout(500);
+      const way = await is(() => belmontWalk.modules.movement.position().yaw);
+      if (await page.locator("#turnBack").isVisible()) {
+        await press("#turnBack");
+        await need("Turn around does not turn", wait(y => Math.cos(belmontWalk.modules.movement.position().yaw - y) < -0.9, way).then(() => true));
+      }
+      // In a closed yard Walk has to stop, and says how to go on.
+      await is(([x, y]) => belmontWalk.modules.movement.goTo(x, y, 90), YARD);
+      await settled(page);
+      await press("#walk");
+      await need("a wall stops Walk without a way on", wait(() => /in the way/.test(document.querySelector("#notice").textContent) && !document.querySelector("#turnBack").hidden).then(() => true));
+      const way2 = await page.locator("#notice").innerText();
+      if (touch && /W A S D|key/i.test(way2)) problems.push("a message on a touch screen names a key: " + way2);
+      await press("#turnBack");
+      await need("Turn around does not lead out of a closed yard", wait(([x, y]) => Math.hypot(belmontWalk.ctx.state.x - x, belmontWalk.ctx.state.y - y) > 40, YARD).then(() => true));
+      await visit("#belmont-center");
+      // 5: see it from above, and come back.
+      await line("above");
+      await need("See it from above does not show the way back", wait(() => belmontWalk.ctx.state.view === "roof" && [...document.querySelectorAll(".banner")].some(b => !b.hidden && b.textContent === "Back to the street")).then(() => true));
+      await clear("from above");
+      await press(".banner:not([hidden])");
+      if ((await at()).view !== "street") problems.push("Back to the street does not come back");
+      // 6: another year, with a card open too, and back to today.
+      await visit("#belmont-center");
+      await line("past");
+      await wait(() => document.querySelectorAll("#yearMaps button").length === 6 && /buildings/.test(document.querySelector("#yearCount").textContent));
+      await clear("Go back in time");
+      await shot("past");
+      await press("#yearGone");
+      await wait(() => belmontWalk.modules.time.year() === 1922 && belmontWalk.stats().settled);
+      await clear("Go back in time, in 1922");
+      await aCard(page);
+      await page.waitForTimeout(600);
+      await clear("a card in 1922");
+      await need("a card covers the way back to today", wait(() => { const on = e => e?.checkVisibility() && (r => e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))(e.getBoundingClientRect()); return on(document.querySelector("#yearsClose")) || [...document.querySelectorAll(".banner")].some(b => /Back to today/.test(b.textContent) && on(b)); }).then(() => true));
+      await press("#info .close");
+      // An old town map, three taps from the first screen.
+      await press('#yearMaps button:text-is("1931")');
+      await need("the map of 1931 does not open from Go back in time", wait(() => document.querySelector("#cityMap").open && document.querySelector("#cityOld").value === "1931").then(() => true));
+      await press("#cityClose");
+      await press("#yearsClose");
+      if (await page.locator("#years").isVisible() || await is(() => belmontWalk.modules.time.year() < 2000)) problems.push("closing Go back in time does not go back to today");
+      // 7: share this spot, and only what is on record.
+      await line("share");
+      if (!await page.locator("#share [data-here=photo]").isVisible()) problems.push("Share this spot has no Street photo");
+      await shut(page);
+      await line("real");
+      await press("#records");
+      if ((await at()).mode !== "geometry") problems.push("the switch in What is real? does not show only records");
+      await press("#records");
+      await shut(page);
+
+      // The next trains: the time in the Menu, and the card of a station.
+      await line("trains");
+      await press('#trains [data-station="Belmont"]');
+      await need("the panel Trains opens no station card", wait(() => /Belmont station/.test(document.querySelector("#info").innerText)).then(() => true));
+      await page.waitForTimeout(300);
+      await clear("a station's card");
+      await press("#info .close");
+      // A guided walk, from Where to?. Its card covers nothing, also with the text folded away, at a corner, and with a panel over it.
+      await press("#whereButton");
+      await press("#walkList [data-walk=trees-and-water]");
+      await wait(() => document.querySelector("#walkCard")?.checkVisibility() && !document.querySelector("#walkFade.on") && !belmontWalk.modules.walks.open()?.moving);
+      await page.waitForTimeout(700);
+      await clear("a guided walk");
+      await shot("walk");
+      if (await page.locator("#walkFold").isVisible()) await press("#walkFold"), await page.waitForTimeout(200), await clear("a guided walk, folded");
+      if (!await page.locator("#walk").isVisible()) problems.push("a guided walk hides Walk for good");
+      await is(() => belmontWalk.ctx.emit("end"));
+      await page.waitForTimeout(300);
+      await clear("a guided walk, with Turn around");
+      await line("settings");
+      await clear("a guided walk, with Settings open");
+      await shut(page);
+      await press("#walkClose");
+      // Old links open what they always did.
+      if (!process.env.CI) for (const [link, what, test] of [["?view=roof#belmont-center", "from above", () => belmontWalk.ctx.state.view === "roof"], ["?year=1922#cushing-square", "in 1922", () => belmontWalk.modules.time.year() === 1922],
+        ["?mode=geometry#belmont-center", "with records only", () => belmontWalk.ctx.state.mode === "geometry"], ["?walk=waverley-square", "on a guided walk", () => document.querySelector("#walkCard")?.checkVisibility()]]) {
+        await visit(link);
+        await wait(test).catch(() => problems.push(`the link ${link} does not open ${what}`));
+        await clear("the link " + link);
+      }
+    } catch (e) {
+      problems.push(said(e));
+      await shot("failed");
+    }
+    await report("the first screen at " + size, page, problems);
   }
 }
 
@@ -727,7 +1001,7 @@ const hidden = (page, list) => page.evaluate(list => Object.fromEntries(list.fla
   }
   return by.size ? [[q, [...by].join(" and ")]] : [];
 })), list);
-async function screenChecks() {
+async function sidewaysChecks() {
   const {page, problems} = await open();
   const visit = async (link, [w, h]) => {
     await page.goto("about:blank");
@@ -741,12 +1015,12 @@ async function screenChecks() {
     if (Object.keys(got).length) problems.push(`${what}, covered: ${JSON.stringify(got)}`);
   };
   const shot = name => page.screenshot({path: join(options.out, `sideways-${name}.jpg`), type: "jpeg", quality: 80});
-  const SIDEWAYS = [844, 390], OTHERS = [[932, 430], [740, 360], [667, 375]], BAR = ["#hereButton", "#nextPlace"];
+  const SIDEWAYS = [844, 390], OTHERS = [[932, 430], [740, 360], [667, 375]], TOP = ["#whereButton", "#menuButton"];
   const onSizes = async test => {
     for (const size of [SIDEWAYS, ...OTHERS]) {
       await page.setViewportSize({width: size[0], height: size[1]});
       await page.waitForTimeout(400);
-      await test(size.join("x"), size[0] > 790);
+      await test(size.join("x"));
     }
     await page.setViewportSize({width: SIDEWAYS[0], height: SIDEWAYS[1]});
     await page.waitForTimeout(400);
@@ -755,7 +1029,7 @@ async function screenChecks() {
     // The years, with their colors: the year, its close button and the street stay in view.
     await visit("?year=1900#1909.2,-2375.9,64", SIDEWAYS);
     await page.locator("#yearAges").check();
-    await onSizes((size, wide) => clear(`the years at ${size}`, "#yearsClose", "#yearPlay", "#yearNow", "#yearRange", "#yearLink", "#nav .card", ...(wide ? BAR : [])));
+    await onSizes(size => clear(`the years at ${size}`, "#yearsClose", "#yearPlay", "#yearNow", "#yearRange", "#go", ...TOP));
     await shot("years");
     // The town map with an old map, a layer and the age colors: every key can be reached.
     await page.evaluate(() => document.querySelector("#map").click());
@@ -780,10 +1054,18 @@ async function screenChecks() {
       const {modules, ctx} = belmontWalk, at = modules.movement.position();
       modules.ui.card(ctx.W.selected = modules.buildings.near(at.x, at.y, 300)[0]);
     });
-    await onSizes(size => clear(`a building's card at ${size}`, "#info h2", "#info .close", "#nav .card", "#map", ...BAR));
+    await onSizes(async size => {
+      await clear(`a building's card at ${size}`, "#info .close", "#go", "#whereButton");
+      const under = await page.evaluate(() => { // the words of the title, without the room kept free for the close button
+        const words = document.createRange(), x = document.querySelector("#info .close").getBoundingClientRect();
+        words.selectNodeContents(document.querySelector("#info h2"));
+        return [...words.getClientRects()].some(r => r.right > x.left && r.left < x.right && r.bottom > x.top && r.top < x.bottom);
+      });
+      if (under) problems.push(`the title of a card lies under its close button at ${size}`);
+    });
     await shot("card");
     await page.locator("#info .close").click();
-    await clear("with the card closed", "#nextTurn", "#nav .card", ...BAR);
+    await clear("with the card closed", "#go", "#map", ".banner:not([hidden])", ...TOP);
     // Between two stops of a guided walk the words lie clear of the card and the bars.
     await visit("?walk=belmont-center", SIDEWAYS);
     for (let k = 0; k < 4; k++) {
@@ -791,7 +1073,7 @@ async function screenChecks() {
       await page.locator("#walkNext").click();
       const under = await page.evaluate(() => {
         const t = document.querySelector("#walkFade p").getBoundingClientRect();
-        return ["#placeBar", "#walkCard", "#toolbar", "#nav .card", "#trains", "#map"].filter(q => {
+        return ["#walkCard", "#whereButton", "#menuButton", "#go", "#map", ".banner"].filter(q => {
           const e = document.querySelector(q), r = e.getBoundingClientRect();
           return r.width && getComputedStyle(e).visibility !== "hidden" && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
         }).concat(t.left < 0 || t.top < 0 ? ["the edge of the screen"] : []);
@@ -803,10 +1085,10 @@ async function screenChecks() {
     for (const [link, name] of [["#-8766.2,4187.6,343", "Metropolitan Pkwy North"], ["#-3396.4,-2697.8,351", "Lexington St"]]) {
       await visit(link, [390, 844]);
       const got = await page.evaluate(() => (e => ({text: e.textContent, cut: e.scrollWidth > e.clientWidth}))(document.querySelector("#vicinity b")));
-      if (got.text !== name || got.cut) problems.push(`the street bar says ${JSON.stringify(got)}, not all of ${name}`);
+      if (got.text !== name || got.cut) problems.push(`the name under the round map says ${JSON.stringify(got)}, not all of ${name}`);
     }
   } catch (e) {
-    problems.push(e.message.split("\n")[0]);
+    problems.push(said(e));
   }
   await report("a phone held sideways", page, problems);
 }
@@ -1038,39 +1320,99 @@ async function bridgeChecks() {
       if (now.on !== l.on || l.z && Math.abs(now.z - l.z) > 1 || now.name !== l.name) problems.push(`${l.at}, ${l.what}: ${l.hash} opens ${now.on} the bridge at ${now.z.toFixed(1)} ft, on ${now.name}`);
     }
   } catch (e) {
-    problems.push(e.message.split("\n")[0]);
+    problems.push(said(e));
   }
   await report("the bridges over Route 2", page, problems);
 }
 
+// Walk leads on from every place in the list, and from every stop of the guided walks: none stands where a wall stops it.
+async function pressWalk() {
+  const {page, problems} = await open(), {walks} = JSON.parse(await readFile(new URL("../data/walk/walks.json", import.meta.url), "utf8"));
+  await sparing(page);
+  try {
+    await page.goto(`${origin}/walk/`);
+    await settled(page);
+    const spots = await page.evaluate(() => belmontWalk.ctx.data.manifest.places.map(p => [p.name, p.point[0] / 10, p.point[1] / 10, 0]));
+    for (const w of walks) w.stops.forEach((s, k) => spots.push([`${w.title}, stop ${k + 1}`, ...s.at, (Math.atan2(s.look[0] - s.at[0], s.look[1] - s.at[1]) * 180 / Math.PI + 360) % 360]));
+    for (const [name, x, y, h] of spots) {
+      await page.evaluate(([x, y, h]) => belmontWalk.modules.movement.goPlace(x, y, h), [x, y, h]);
+      await page.waitForTimeout(300);
+      await settled(page);
+      const got = await page.evaluate(() => {
+        const mv = belmontWalk.modules.movement, from = mv.position(), link = belmontWalk.ctx.link();
+        let far = 0, k = 0;
+        document.querySelector("#notice").textContent = "";
+        mv.setWalking(true);
+        for (; k < 200 && mv.walking(); k++) mv.frame(0.1), (far = Math.max(far, Math.hypot(mv.position().x - from.x, mv.position().y - from.y)));
+        const stopped = !mv.walking();
+        mv.setWalking(false);
+        return {link: link.slice(link.indexOf("#")), far: Math.round(far), stopped, said: document.querySelector("#notice").textContent};
+      });
+      if (/in the way/.test(got.said) || got.far < 30) problems.push(`Walk stops at a wall at ${name}, ${got.link}, after ${got.far} ft: ${got.said}`);
+    }
+    console.log(`     Walk pressed at ${spots.length} places`);
+    // From yards and lots round Cushing Square too, where the nearest street is often behind a house.
+    await page.evaluate(() => belmontWalk.modules.movement.goPlace(590, -4878, 0));
+    await page.waitForTimeout(300);
+    await settled(page);
+    const yards = await page.evaluate(() => {
+      const mv = belmontWalk.modules.movement, out = {tried: 0, stopped: []};
+      for (let x = -210; x <= 1390; x += 80) for (let y = -5678; y <= -4078; y += 80) {
+        if (belmontWalk.inside(x, y)) continue;
+        out.tried++;
+        mv.goTo(x, y, 0);
+        document.querySelector("#notice").textContent = "";
+        mv.setWalking(true);
+        for (let k = 0; k < 150 && mv.walking(); k++) mv.frame(0.1);
+        mv.setWalking(false);
+        if (/in the way/.test(document.querySelector("#notice").textContent)) out.stopped.push(`${x},${y}`);
+      }
+      return out;
+    });
+    if (yards.tried < 200 || yards.stopped.length > 2) problems.push(`Walk stops at a wall from ${yards.stopped.length} of ${yards.tried} yards: ${yards.stopped.slice(0, 5).join(" ")}`);
+  } catch (e) {
+    problems.push(said(e));
+  }
+  await report("Walk at every place", page, problems);
+}
+
+const isScreens = p => /^screens(-|$)/.test(p);
 for (const p of places) if (/^walks(:|$)/.test(p)) await walkChecks(p.slice(6));
-if (places.includes("screens")) await screenChecks();
+for (const p of places.filter(isScreens)) {
+  const only = p.slice(8);
+  if (only !== "sideways") await screenChecks(only);
+  if (!only || only === "sideways") await sidewaysChecks();
+}
+if (places.includes("keyboard")) {
+  const {page, problems} = await open();
+  await sparing(page);
+  await page.setViewportSize({width: 1280, height: 800});
+  const visit = async link => {
+    await page.goto(`${origin}/walk/${link}`);
+    await settled(page);
+  };
+  await keyboardChecks(page, problems, visit).catch(e => problems.push(said(e)));
+  await report("the walk without a mouse", page, problems);
+}
+if (places.includes("walk")) await pressWalk();
 if (places.includes("bridges")) await bridgeChecks();
-for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walks(:|$)/.test(p))) {
+for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !isScreens(p) && !/^walks(:|$)/.test(p))) {
   const {page, problems} = await open();
   try {
     await page.goto(`${origin}/walk/${options.mode === "geometry" ? "?mode=geometry" : ""}#${place}`);
     await page.waitForFunction(() => window.belmontWalk?.ready && belmontWalk.stats().settled && document.querySelector("#cover").hidden, null, {timeout: 90000 * SLOW, polling: 500});
     await page.waitForTimeout(1000);
     await page.screenshot({path: join(options.out, `${place}-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
-    // The place bar names the street the walker is on, in full, and clear of the buttons above it.
+    // Under the round map: the street the walker is on, in full.
     const bar = await page.evaluate(() => {
-      const el = document.querySelector("#vicinity b"), box = document.querySelector("#placeBar").getBoundingClientRect(), next = document.querySelector("#nextPlace"), mv = belmontWalk.modules.movement, street = mv.street();
-      const above = Math.max(...[...document.querySelectorAll("header .card, #views>summary")].map(e => e.getBoundingClientRect()).filter(r => r.height && r.height < 60).map(r => r.bottom));
-      return {street, near: mv.away() > 60, place: document.querySelector("#vicinity small")?.textContent || "", text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth || next.scrollWidth > next.clientWidth, over: box.top < above, out: box.left < 0 || box.right > innerWidth};
+      const el = document.querySelector("#vicinity b"), box = document.querySelector("#map").getBoundingClientRect(), mv = belmontWalk.modules.movement;
+      return {street: mv.street(), near: mv.away() > 60, text: el?.textContent || "", cut: !!el && el.scrollWidth > el.clientWidth, out: !box.width || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight};
     });
     // A phone shortens the last words, such as "Street" to "St".
     const short = {Street: "St", Avenue: "Ave", Road: "Rd", Square: "Sq", Parkway: "Pkwy", Boulevard: "Blvd", Drive: "Dr", Lane: "Ln", Place: "Pl", Terrace: "Ter", Court: "Ct"};
     const wanted = (bar.near ? "Near " : "") + (width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street);
-    if (bar.street ? bar.text !== wanted : bar.place) problems.push(`the place bar says "${bar.text}", not "${wanted}"`);
-    if (bar.cut || bar.over || bar.out) problems.push("the place bar is cut off or covered: " + bar.text);
-    // "What is real?" is always in view, clear of the buttons at the bottom.
-    const link = await page.evaluate(() => {
-      const r = document.querySelector("#realLink").getBoundingClientRect();
-      const hit = e => e.width && r.left < e.right && r.right > e.left && r.top < e.bottom && r.bottom > e.top;
-      return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && ![...document.querySelectorAll("#nav .card, #junction .card, #map")].some(e => hit(e.getBoundingClientRect()));
-    });
-    if (!link) problems.push('the "What is real?" link is out of view or covered');
+    if (bar.street && bar.text !== wanted) problems.push(`the name under the round map says "${bar.text}", not "${wanted}"`);
+    if (bar.cut || bar.out) problems.push("the name under the round map is cut off: " + bar.text);
     // No part of a car or a truck parked anywhere in town stands on a crosswalk. Looked at every foot of its length, with an inch or two to spare.
     const over = await page.evaluate(() => {
       const {ctx, modules} = belmontWalk, parked = modules.life?.planned(), all = ctx.data.streets?.crossings;
@@ -1089,7 +1431,7 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
     });
     if (over.length) problems.push(`${over.length} parked cars stand on a crosswalk: ${over.slice(0, 5).join(" ")}`);
     const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
-    await menu(page, problems);
+    await share(page, problems);
     await page.keyboard.press("Escape");
     const station = {"belmont-center": "Belmont", "waverley-square": "Waverley"}[place];
     if (station) await stationChecks(page, problems, station, options.mode !== "geometry");
@@ -1099,10 +1441,11 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
       // Sound is off on a first visit, a tap on its button turns it on, and the choice is kept.
       const sound = () => page.locator("#sfx").getAttribute("aria-pressed");
       if (await sound() !== "false") problems.push("sound is on at a first visit");
-      await page.locator("#sfx").click();
+      await menu(page, "sfx");
       if (await sound() !== "true" || !await page.evaluate(() => JSON.parse(localStorage.getItem("open-cambridge.sfx.v1")).on)) problems.push("the sound button does not turn sound on");
-      await page.locator("#sfx").click();
+      await page.locator("#sfx").click(); // the Menu stays open
       if (await sound() !== "false") problems.push("the sound button does not turn sound off");
+      await shut(page);
       // A tap can land on a tree or the sky, so try a few spots: one must open a building's card with its source.
       const card = () => !document.querySelector("#info").hidden && /State and Town records[^]*Footprint/.test(document.querySelector("#info").innerText);
       let found = false;
@@ -1166,6 +1509,7 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
       // schedule and never live: here on a Wednesday morning, with the times read from the MBTA's own timetable.
       const back = await page.evaluate(() => (belmontWalk.modules.trains.setClock("2027-01-06T08:00:00"), {...belmontWalk.ctx.state}));
       const seek = async (text, row, card) => {
+        await page.locator("#whereButton").click();
         await page.locator("#search").fill(text);
         await page.waitForFunction(r => new RegExp(r).test(document.querySelector("#results").innerText), row, {timeout: 8000 * SLOW}).catch(() => problems.push(`the search for "${text}" does not find ${row}`));
         await page.locator("#search").press("Enter");
@@ -1198,26 +1542,27 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
       await page.keyboard.press("Escape");
       await page.evaluate(b => (document.querySelector("#info .close")?.click(), belmontWalk.modules.trains.setClock(null), belmontWalk.modules.movement.goTo(b.x, b.y, b.heading)), back);
       await page.waitForTimeout(800);
-      // The panel: opens from the keyboard, keeps the keys from the walker, fits the screen, and switches the drawing.
-      const panel = () => page.evaluate(() => (d => ({open: d.open, fits: d.getBoundingClientRect().right <= innerWidth && d.scrollWidth <= d.clientWidth, text: d.innerText}))(document.querySelector("#whatIsReal")));
-      const open = async () => {
-        await page.locator("#realLink").focus();
-        await page.keyboard.press("Enter");
-        return panel();
-      };
-      const shown = await open(), stood = await where();
-      if (!shown.open || !shown.fits || !["Recorded", "Estimated", "Drawn", "Missing"].every(w => shown.text.includes(w))) problems.push('the "What is real?" panel does not open, or does not fit');
+      // "What is real?": it fits, keeps the keys from the walker, and its switch shows only what is on record. The way back is at the top.
+      await menu(page, "real");
+      const shown = await page.evaluate(() => (d => ({fits: d.getBoundingClientRect().right <= innerWidth && d.scrollWidth <= d.clientWidth, text: d.innerText}))(document.querySelector("#real"))), stood = await where();
+      if (!shown.fits || !["Recorded", "Estimated", "Drawn", "Missing"].every(w => shown.text.includes(w))) problems.push("What is real? does not open, or does not fit");
       await page.screenshot({path: join(options.out, `real-${options.size}-${options.mode}.jpg`), type: "jpeg", quality: 80});
-      await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("ArrowDown");
       await page.waitForTimeout(300);
+      if (String(await where()) !== String(stood)) problems.push("a key in What is real? moved the walker");
+      const drawing = () => page.evaluate(() => belmontWalk.ctx.state.mode), back2 = page.locator(".banner:not([hidden])", {hasText: "Only what is on record"});
+      if (options.mode === "illustrated") await page.locator("#records").click();
+      if (await drawing() !== "geometry" || await page.locator("#records").getAttribute("aria-checked") !== "true") problems.push("the switch in What is real? does not show only records");
+      if (!await page.locator("#geoKey").isVisible() || await page.locator("#illustration").isVisible()) problems.push("What is real? has no key of the colors, or still says what is drawn");
+      await page.waitForTimeout(3000);
       await page.keyboard.press("Escape");
-      if ((await panel()).open) problems.push("Escape does not close the panel");
-      if (String(await where()) !== String(stood)) problems.push("a key in the panel moved the walker");
-      const drawing = () => page.evaluate(() => belmontWalk.ctx.state.mode);
-      for (const want of options.mode === "geometry" ? ["illustrated", "geometry"] : ["geometry", "illustrated"]) {
-        if (!(await open()).open) break;
-        await page.locator("#realMode").click();
-        if (await drawing() !== want || (await panel()).open) problems.push("the panel's button does not switch to " + want);
+      await back2.click({timeout: 10000 * SLOW}).catch(() => problems.push("nothing at the top leads back from records only"));
+      if (await drawing() !== "illustrated") problems.push("Show the rest does not show the rest");
+      await page.waitForTimeout(3000);
+      if (options.mode === "geometry") {
+        await menu(page, "real");
+        await page.locator("#records").click();
+        await shut(page);
         await page.waitForTimeout(3000);
       }
       // The city map: a tap off the streets goes nowhere, and a tap across town, then Go here, moves the walker.
@@ -1296,7 +1641,7 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
       const details = () => page.waitForFunction(() => belmontWalk.modules.buildings.stats().relief?.boxes, null, {timeout: 15000 * SLOW}).then(h => h.jsonValue());
       const drawn = options.mode === "geometry" ? 0 : await details();
       const before = await state();
-      await page.locator("#yearsButton").click();
+      await menu(page, "past");
       await page.locator("#yearRange").fill("1920");
       await page.waitForFunction(() => /buildings standing today were here/.test(document.querySelector("#yearCount").textContent), null, {timeout: 15000 * SLOW});
       await page.waitForTimeout(1500);
@@ -1321,6 +1666,7 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
         return seen.filter(r => modules.time.gone(r)).length;
       });
       if (tapped) problems.push(tapped + " taps opened a building that is not there in 1920");
+      await page.evaluate(() => document.querySelector("#info:not([hidden]) .close")?.click()); // on a phone the years wait under an open card
       await page.locator("#yearRange").focus();
       await page.keyboard.press("ArrowRight");
       if (!/^1921 /.test((await state()).said)) problems.push("the arrow keys do not move the year");
@@ -1339,10 +1685,9 @@ for (const place of places.filter(p => !/^(screens|bridges)$/.test(p) && !/^walk
       }
     }
     await named(page, problems, "the walk");
-    if (place === "belmont-center") await keyboardChecks(page, problems);
     await narrow(page, problems, "the walk");
   } catch (e) {
-    problems.push(e.message.split("\n")[0]);
+    problems.push(said(e));
   }
   await report(place, page, problems);
   await linkChecks();

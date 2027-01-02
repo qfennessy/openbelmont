@@ -43,7 +43,7 @@ export function buildLanding(root, dist) {
     PATHS: n(json("walk/front-paths.json").rows.length), DRIVEWAYS: n(json("walk/driveways.json").rows.length),
     SIGNS: n(json("walk/signs.json").signs.length), EYE: n(json("walk/islands.json").features.filter(f => f.by !== "Town").length),
   };
-  Object.assign(values, {REAL: listHTML(values), REAL_CREDIT: CREDIT, NOTE: `${drawnNote()} ${estimatedNote()}`});
+  Object.assign(values, {SCREEN: readFileSync(resolve(root, "screen/screen.html"), "utf8").trim(), REAL: listHTML(values), REAL_CREDIT: CREDIT, NOTE: `${drawnNote()} ${estimatedNote()}`});
   // The home page, and the few lines of the walk's page that search engines and link previews read.
   for (const [from, to] of [[resolve(here, "index.html"), "index.html"], [resolve(here, "../walk/index.html"), "walk/index.html"]])
     writeFileSync(resolve(dist, to), readFileSync(from, "utf8").replace(/\{\{(\w+)\}\}/g, (_, key) => {

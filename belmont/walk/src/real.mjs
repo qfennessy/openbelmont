@@ -1,5 +1,5 @@
 // What is recorded, estimated, drawn or missing: one list, in one set of words, for the landing page, the walk's
-// "What is real?" panel, its Display note, its legend and the building card. To add a line, add it to ITEMS.
+// "What is real?" panel with the note under its switch, its legend and the building card. To add a line, add it to ITEMS.
 // Pure functions, no three.js: the build (landing/build.mjs) fills in the counts from the data.
 import {STYLES} from "./style.mjs";
 
@@ -10,7 +10,7 @@ export const WORDS = {
   missing: ["Missing", "No record, so it is left out or marked."],
 };
 
-// [word, line, a few words for the Display note and the legend]. {NAMES} are counts from the data.
+// [word, line, a few words for the note under the switch and the legend]. {NAMES} are counts from the data.
 export const ITEMS = [
   ["recorded", "Where {BUILDINGS} buildings stand, and their outlines"],
   ["recorded", "{MEASURED} building heights, measured by laser from the air in 2021"],
@@ -29,12 +29,12 @@ export const ITEMS = [
   ["recorded", "Seven plates of the atlas of 1898 on the town map, with the houses and landowners of that time. They were bent to fit today’s streets"],
   ["recorded", "The fire insurance maps of 1905, 1910 and 1915 on the town map. Each covers only parts of town"],
   ["recorded", "The fire insurance map of 1922 on the town map, with all 24 sheets. Where it was wrong, it still is"],
-  ["recorded", "The outline, material, use and floors of {GONE} buildings that are gone today, from the fire insurance map of 1922. They stand here in the years 1917 to 1927, in Illustrated"],
+  ["recorded", "The outline, material, use and floors of {GONE} buildings that are gone today, from the fire insurance map of 1922. They stand here in the years 1917 to 1927, unless only what is on record is shown"],
   ["recorded", "The Town’s 67 plans of April 1931 on the town map, with every lot and house then drawn"],
   ["recorded", "Who owned {OWNERS_1931} of today’s lots in April 1931, from the Town’s typed lists. Read by computer"],
   ["recorded", "Where the station platforms, stairs and ramps are, from OpenStreetMap"],
   ["estimated", "{OVERTURE} building heights from Overture Maps, many of them a computer’s reading of pictures", "some heights"],
-  ["estimated", "In Illustrated, a height from the assessor’s number of stories, where none is on record"],
+  ["estimated", "A height from the assessor’s number of stories, where none is on record. It is left out when only what is on record is shown"],
   ["estimated", "The heights of the lost buildings of 1922, from their floors"],
   ["estimated", "Where the trunk of a tree stands under its crown, and how wide the crown is, from the laser survey", "tree trunks and widths"],
   ["estimated", "{ROOF_COLORS} roof colors, read from the State’s aerial pictures of spring 2025", "roof colors"],
@@ -47,7 +47,7 @@ export const ITEMS = [
   ["estimated", "The height of a station platform: level with the rails", "platform heights"],
   ["drawn", "Windows, doors, porches, shutters and paint. House styles follow records, but the details are ours", "windows, doors, porches and paint"],
   ["drawn", "A roof where the laser survey shows no clear shape", "some roofs"],
-  ["drawn", "A thin strip at the edge of some roofs, where the survey and the mapped outline are a few feet apart. The slope behind it is drawn on to the edge. That added slope is illustration, and Geometry shows the roof as it was measured", "the edge of some roofs"],
+  ["drawn", "A thin strip at the edge of some roofs, where the survey and the mapped outline are a few feet apart. The slope behind it is drawn on to the edge. That added slope is illustration. When only what is on record is shown, the roof is as it was measured", "the edge of some roofs"],
   ["drawn", "The shape of every tree, and every bush", "the shape of trees"],
   ["drawn", "Curb height, lane paint, crosswalk bars and the grass beside a street", "curbs and lane paint"],
   ["drawn", "{PATHS} paths from a front door to the sidewalk. We drew one where nothing was in the way", "front paths"],
