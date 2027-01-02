@@ -8,9 +8,9 @@ import {inRings, terrain, treeRecords} from "../belmont/walk/src/geo.mjs";
 import {boxOf, roofParts} from "../belmont/walk/src/meshes.mjs";
 import {roofTable} from "../belmont/walk/src/roofs.mjs";
 import {streetSection} from "../belmont/walk/src/streets.mjs";
-import {centerFront, frontsTable, frontWall, plan, shopWallsOf, streetIndex} from "../belmont/walk/src/fronts.mjs";
-import {canopyRows, lidarDbh} from "../belmont/walk/src/green-plan.mjs";
-import {setSteps} from "../belmont/walk/src/steps.mjs";
+import {centerFront, frontsTable, frontWall, listedStyles, plan, shopWallsOf, streetIndex} from "../belmont/walk/src/fronts.mjs";
+import {canopyRows, lidarDbh, pavingTest} from "../belmont/walk/src/green-plan.mjs";
+import {footOf, setSteps, stepsTest} from "../belmont/walk/src/steps.mjs";
 
 const FAR = 70, STEEP = 0.45, CLEAR = 1.5, TRUNK = 1.2; // feet, ft in 1, and feet to keep off a wall and a trunk
 const read = path => JSON.parse(readFileSync(new URL("../data/" + path, import.meta.url)));
@@ -18,7 +18,7 @@ const manifest = read("walk/manifest.json"), ground = terrain(read("layers/terra
 for (const s of ["osm", "city"]) for (const r of manifest[s].layers) if (r.key !== "boundary") raw[s + ":" + r.key] = JSON.parse(readFileSync(new URL("../" + r.path, import.meta.url))).features;
 const heights = new Map(read("walk/heights.json").rows.map(([row, ft]) => [row, {ft}])), levels = new Map(read("walk/levels.json").rows.map(([row, , parts]) => [row, {parts}]));
 const roofs = new Map(readdirSync(new URL("../data/walk/roofs", import.meta.url)).flatMap(f => [...roofTable(read("walk/roofs/" + f))]));
-const index = streetIndex(streetSection(raw, []).paths), fronts = frontsTable(read("walk/fronts.json"), read("walk/card-facts.json"));
+const streets = streetSection(raw, []), index = streetIndex(streets.paths), paving = pavingTest(streets), fronts = frontsTable(read("walk/fronts.json"), listedStyles(read("walk/card-facts.json")));
 const tiles = readdirSync(new URL("../data/walk/tiles", import.meta.url)).flatMap(f => Object.values(read("walk/tiles/" + f)));
 
 /** Polygons (rings in tenths of a foot) by the 100 ft squares they touch. at(x, y): the first that holds the point, in feet. */
@@ -59,7 +59,9 @@ const trunk = (x, y, half) => {
 const why = {}, out = [], seen = new Set(), no = k => (why[k] = (why[k] || 0) + 1, null);
 function path(row, f) {
   // Steps along the wall end at one side: the path starts on the ground past the lowest one.
-  const [nx, ny] = f.way, wide = f.turn ? 3 : 3.8, half = wide / 2, x = f.at[0] - ny * f.turn * half, y = f.at[1] + nx * f.turn * half, lot = lots(x, y)?.id;
+  // Where the lowest steps are under the grass of a bank, it starts at the last one that shows.
+  const foot = footOf(f, ground).at, [nx, ny] = f.way, wide = f.turn ? 3 : 3.8, half = wide / 2, x = foot[0] - ny * f.turn * half, y = foot[1] + nx * f.turn * half, lot = lots(x, y)?.id;
+  if (f.hit || house(x, y) || house(...foot)) return no("steps end at another wall");
   let last = ground(x, y);
   for (let s = 0; s <= FAR; s += 0.5) {
     const at = (o, side = 0) => [x + nx * o - ny * side, y + ny * o + nx * side], [px, py] = at(s);
@@ -71,6 +73,7 @@ function path(row, f) {
       return {row, to: walk ? "sidewalk" : paved ? "driveway" : "street", ft: s, line: [...ends, wide].map(v => Math.round(v * 10))};
     }
     for (const side of [-half - CLEAR, 0, half + CLEAR]) if (s > 0.5 && house(...at(s, side))) return no("a building in the way");
+    if (porches(px, py, f, s ? half : 0.5)) return no("the porch or steps of another house");
     const tree = trunk(px, py, half);
     if (tree) return no(tree.seen ? "a tree seen by the laser survey" : "a tree on the Town's list");
     if (other(px, py)) return no("a parking lot or water");
@@ -81,17 +84,28 @@ function path(row, f) {
   }
   return no("too far from a street");
 }
+const all = [], spots = new Map();
+/** Whether (x, y) is within r ft of the steps, the landing or the porch of another house than that of flight f. */
+const porches = (x, y, f, r) => {
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of spots.get((Math.floor(x / 60) + i) * 1e5 + Math.floor(y / 60) + j) || []) if (o.row !== f.row && o.on(x, y, r)) return true;
+  return false;
+};
 for (const t of tiles) for (const b of t.b) for (const part of roofParts(b, levels)) {
   const p = plan(part, boxOf(part, heights, ground), fronts.get(part[0]), ground, index, roofs.get(part[0]));
   if (!p || p.shed || p.library !== undefined || p.townHall) continue;
   p.front = frontWall(p, index);
   centerFront(p);
   p.shopWalls = shopWallsOf(p, index);
-  const flights = setSteps(p, ground, (x, y) => !!(sidewalk(x, y) || street(x, y)));
-  for (const f of flights.filter(f => f.front)) {
-    const made = path(b[0], f);
-    if (made) out.push(made), seen.add(b[0]);
+  const flights = setSteps(p, ground, paving);
+  for (const f of flights) {
+    const k = Math.floor(f.door[0] / 60) * 1e5 + Math.floor(f.door[1] / 60), spot = {row: f.row = b[0], on: stepsTest([f])};
+    spots.has(k) ? spots.get(k).push(spot) : spots.set(k, [spot]);
+    if (f.front) all.push(f);
   }
+}
+for (const f of all) {
+  const made = path(f.row, f);
+  if (made) out.push(made), seen.add(f.row);
 }
 out.sort((a, b) => a.row - b.row);
 writeFileSync(new URL("../data/walk/front-paths.json", import.meta.url), JSON.stringify({

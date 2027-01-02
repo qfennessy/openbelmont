@@ -319,6 +319,12 @@ export function polygonTest(polys, cell = 100) {
   };
 }
 
+/** Whether a point is on a sidewalk or a street of a street section, for the steps in front of a house. */
+export function pavingTest(s) {
+  const road = polygonTest(s.roads);
+  return (x, y) => s.onWalk(x, y) || road(x, y);
+}
+
 /**
  * [round 4] Why a tree is left undrawn, or null. A lidar crown (no City record) whose top falls on the
  * carriageway the Walk draws is "carriageway": the lidar gives the crown top, not the trunk, and moving the
