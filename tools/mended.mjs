@@ -6,6 +6,7 @@ import {atticSpot, bays, centerFront, coveredBays, doorBay, frontSegments, front
 
 const TOWER = 3;        // feet that the roof line may rise over its highest point as measured
 const FLAP = [1.5, 3];  // feet: a new step this high in the roof line is too low for a wall, and looks like a loose flap
+const BAY = 12;         // feet from a small window that is gone to the new one that takes its place
 const LOST = 3;         // full windows gone from a wall
 
 /** The windows of a house: the middle of each, which way it looks, its foot and head, and half its width. */
@@ -78,9 +79,12 @@ export function faults(was, now, measured, drawn, index) {
   }
   if (flap) out.push("a flap of roof in the air");
   const old = windows(was), fresh = windows(now), near = (o, list, ft) => list.some(q => q.kind === o.kind && Math.hypot(q.x - o.x, q.y - o.y) < ft && Math.abs(q.z0 - o.z0) < 5);
-  // A dormer that still stands must keep its windows. Small windows in the wall behind a low strip go with that wall.
+  // A dormer that still stands must keep its windows.
   const blind = old.filter(o => o.kind === "dormer" && !near(o, fresh, 4)).some(o => over(drawn, o.x - o.nx * 0.4, o.y - o.ny * 0.4) - over(drawn, o.x + o.nx * 0.4, o.y + o.ny * 0.4) > 1.5);
   if (blind || old.filter(o => o.kind === "wall" && !near(o, fresh, 8)).length >= LOST) out.push("windows gone");
+  // A small window over the low strip may go with it, when a new window takes its place: upstairs, or at most 10 ft lower on a house of one storey.
+  const upstairs = o => now.levels < 2 || o.z0 > was.floor + 8, added = fresh.filter(o => upstairs(o) && !near(o, old, 4));
+  if (old.some(o => o.kind === "dormer" && !fresh.some(q => q.nx * o.nx + q.ny * o.ny > 0.9 && Math.hypot(q.x - o.x, q.y - o.y) < 5 && q.z1 > o.z0 - 3) && !added.some(q => Math.hypot(q.x - o.x, q.y - o.y) < BAY && o.z0 - q.z0 < 10))) out.push("a small window upstairs gone, and blank wall left");
   // The new roof may not stop halfway along a wall with windows: its end covers the window beside it.
   const ends = w => [[w.x0, w.y0], [w.x1, w.y1]], same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.3, kept = w => now.steps.some(o => ends(o).every((e, k) => same(e, ends(w)[k])));
   const half = was.steps.some(w => w.dormer && !kept(w) && was.steps.some(o => o !== w && o.dormer && kept(o) && o.nx * w.nx + o.ny * w.ny > 0.94 && ends(o).some(e => ends(w).some(q => same(e, q)))));
