@@ -146,11 +146,13 @@ async function pump() {
   const {wanted, drop} = data.plan(x, y, ctx.state.mode, W.tiles.keys());
   for (const key of drop) dropTile(key);
   planned = [x, y];
-  const next = wanted.find(w => !W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500));
-  // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
-  for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
-  W.loading = wanted.filter(w => !W.tiles.has(w.key)).length;
-  W.loadingNear = wanted.filter(w => w.d < NEAR_FT && !W.tiles.has(w.key)).length;
+  // Ask for the next few squares at once, so their fetches overlap the builds. Build the nearest whose file has come: one that is stuck on
+  // the way must not hold up the others.
+  const missing = wanted.filter(w => !W.tiles.has(w.key));
+  for (const w of missing.slice(0, 8)) data.walkTile(w.key);
+  const next = wanted.find(w => data.here.has(w.key) && (!W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500)));
+  W.loading = missing.length;
+  W.loadingNear = missing.filter(w => w.d < NEAR_FT).length;
   if (!next) return;
   building = true;
   try {

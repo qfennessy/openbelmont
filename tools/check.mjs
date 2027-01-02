@@ -386,6 +386,20 @@ async function report(name, page, problems) {
   await report("cars after a lost network", page, problems);
 }
 
+{
+  // The file of the squares round Belmont Center hangs: no answer and no error. The other squares come all the same, and then those too, when it is asked for again.
+  const {page, problems} = await open();
+  let hung = 0;
+  await page.goto(origin + "/walk/#cushing-square");
+  await settled(page);
+  await page.route("**/tiles/0_0.json", r => hung++ ? r.continue() : null);
+  await page.evaluate(() => belmontWalk.goTo(640, 980, 30));
+  await page.waitForFunction(() => belmontWalk.loading > 0 && belmontWalk.loading < 12, null, {timeout: 15000 * SLOW}).catch(() => problems.push("one square that hangs holds up all the others"));
+  if (await page.evaluate(() => belmontWalk.tiles.has("0_0")) || !hung) problems.push("the square was not held back, so this check shows nothing");
+  await page.waitForFunction(() => belmontWalk.tiles.has("0_0"), null, {timeout: 40000 * SLOW}).catch(() => problems.push("a square that hangs is never asked for again"));
+  await report("a square that hangs", page, problems);
+}
+
 // Where the walker stands and faces, and the same spot as latitude and longitude. The figures are not the walk's own
 // formula: they are a straight-line fit to three points that pyproj converted from EPSG:2249, good to a few feet here.
 const lonLat = ([x, y]) => [-71.17854376 + 3.701959e-6 * x + 1.3949e-8 * y, 42.39463863 - 1.00437e-8 * x + 2.744017e-6 * y];
