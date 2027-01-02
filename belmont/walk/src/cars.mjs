@@ -7,36 +7,37 @@
 import {GLTFLoader} from "../../../viewer/node_modules/three/examples/jsm/loaders/GLTFLoader.js";
 import {mergeGeometries} from "../../../viewer/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js";
 import {again} from "./again.mjs";
+import {CABS, TRUCK, truckParts} from "./truck.mjs";
 import {driver, probe, tireUV, tread} from "../../../tour/traffic/details.mjs";
 import {plate as plateFaces, roadLight} from "../../../tour/traffic.mjs";
 
 export const FT_PER_M = 3937 / 1200;
 /**
  * The kinds of car. m: length. share: how many of each 40 cars (a guess). seat: how far the driver sits up and back from
- * the pose of details.mjs, in metres, so as to rest on this car's own seat.
+ * the pose of details.mjs, in metres, so as to rest on this car's own seat. plain: its shape among the simple cars (plain-cars.mjs).
  */
 export const CARS = [
-  {name: "city14", label: "tiny city car", m: 3.62, share: 1, seat: [-0.02, 0.15]},
-  {name: "hatch16", label: "compact hatchback", m: 4.24, share: 3, seat: [-0.07, 0.1]},
-  {name: "evhatch22", label: "tall electric hatchback", m: 4.41, share: 3, seat: [-0.01, 0]},
-  {name: "sedan98", label: "older four-door sedan", m: 4.76, share: 3, seat: [-0.1, 0]},
-  {name: "sedan18", label: "midsize sedan", m: 4.89, share: 6, seat: [-0.08, 0]},
-  {name: "wagon15", label: "station wagon", m: 4.82, share: 3, seat: [-0.04, 0]},
-  {name: "coupe19", label: "two-door sports coupe", m: 4.79, share: 1, seat: [-0.12, 0.12]},
-  {name: "roadster95", label: "small open two-seater", m: 3.97, share: 1, seat: [-0.22, 0]},
-  {name: "crossover21", label: "compact crossover", m: 4.65, share: 8, seat: [0.04, 0]},
-  {name: "suv20", label: "large SUV", m: 5.22, share: 4, seat: [0.18, -0.15]},
-  {name: "minivan22", label: "minivan", m: 5.12, share: 3, seat: [0.03, -0.2]},
-  {name: "pickup94", label: "older two-door pickup", m: 5.15, share: 1, seat: [0.12, -0.2]},
-  {name: "pickup22", label: "crew cab pickup", m: 5.52, share: 2, seat: [0.32, -0.2]},
-  {name: "van19", label: "tall delivery van", m: 5.57, share: 1, seat: [0.13, -0.4]},
+  {name: "city14", label: "tiny city car", m: 3.62, share: 1, seat: [-0.02, 0.15], plain: "wagon"},
+  {name: "hatch16", label: "compact hatchback", m: 4.24, share: 3, seat: [-0.07, 0.1], plain: "wagon"},
+  {name: "evhatch22", label: "tall electric hatchback", m: 4.41, share: 3, seat: [-0.01, 0], plain: "suv"},
+  {name: "sedan98", label: "older four-door sedan", m: 4.76, share: 3, seat: [-0.1, 0], plain: "sedan"},
+  {name: "sedan18", label: "midsize sedan", m: 4.89, share: 6, seat: [-0.08, 0], plain: "sedan"},
+  {name: "wagon15", label: "station wagon", m: 4.82, share: 3, seat: [-0.04, 0], plain: "wagon"},
+  {name: "coupe19", label: "two-door sports coupe", m: 4.79, share: 1, seat: [-0.12, 0.12], plain: "sedan"},
+  {name: "roadster95", label: "small open two-seater", m: 3.97, share: 1, seat: [-0.22, 0], plain: "sedan"},
+  {name: "crossover21", label: "compact crossover", m: 4.65, share: 8, seat: [0.04, 0], plain: "suv"},
+  {name: "suv20", label: "large SUV", m: 5.22, share: 4, seat: [0.18, -0.15], plain: "suv"},
+  {name: "minivan22", label: "minivan", m: 5.12, share: 3, seat: [0.03, -0.2], plain: "van"},
+  {name: "pickup94", label: "older two-door pickup", m: 5.15, share: 1, seat: [0.12, -0.2], plain: "pickup"},
+  {name: "pickup22", label: "crew cab pickup", m: 5.52, share: 2, seat: [0.32, -0.2], plain: "pickup"},
+  {name: "van19", label: "tall delivery van", m: 5.57, share: 1, seat: [0.13, -0.4], plain: "van"},
 ];
 // Each kind as often as its share, spread out: a step of 11 through the 40 keeps neighbors in a row apart.
 const ROW = CARS.flatMap((c, type) => Array(c.share).fill(type));
 const MIX = ROW.map((_, k) => ROW[k * 11 % ROW.length]);
 /** Paint chosen to read as ordinary street traffic; repeated by seed. */
-export const PAINT = [0x697f90, 0x113843, 0x354e41, 0x2a3644, 0xa52221, 0x656a72, 0xd8dbd7, 0x1b1d21,
-  0x832e31, 0xeeeae1, 0x305877, 0x8a999d, 0xb6a486];
+export const PAINT = [0x6f97b8, 0x0f5a78, 0x2f6b4c, 0x27466f, 0xc22420, 0x7a828c, 0xe4e7e4, 0x24272c,
+  0x9c2b30, 0xf4f0e6, 0x2468a4, 0xa9b8bd, 0xd0b27a];
 /** Paint reflection strength: at the 1.84 of tour/traffic.mjs a dark roof mirrors the sky and reads as an open top. */
 export const PAINT_REFLECTION = 0.65;
 /** Tread sits this far above the road surface, as on the Memorial Drive ride. */
@@ -47,6 +48,8 @@ export function pick(seed) {
   const n = Math.abs(Math.floor(seed)), type = MIX[n % MIX.length];
   return {type, paint: CARS[type].name === "van19" ? 0xe4e6e3 : PAINT[Math.floor(n / MIX.length) % PAINT.length], plate: 100 + (n * 37) % 900};
 }
+/** The cab of the delivery truck that a seed draws (truck.mjs). */
+export const cab = seed => CABS[Math.abs(Math.floor(seed)) % CABS.length];
 /** The length of the car that a seed draws, in feet. */
 export const lengthFt = seed => CARS[pick(seed).type].m * FT_PER_M;
 
@@ -96,7 +99,7 @@ export async function loadCars(THREE) {
   const loader = new GLTFLoader(), env = probe(THREE), shade = roadLight(THREE, false);
   const std = o => new THREE.MeshStandardMaterial(o);
   const M = {
-    paint: new THREE.MeshPhysicalMaterial({roughness: 0.18, metalness: 0.54, clearcoat: 0.9, clearcoatRoughness: 0.077, envMap: env, envMapIntensity: PAINT_REFLECTION}),
+    paint: new THREE.MeshPhysicalMaterial({roughness: 0.2, metalness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.077, envMap: env, envMapIntensity: PAINT_REFLECTION}),
     glass: std({color: 0x15232c, envMap: env, envMapIntensity: 1.55, metalness: 0.26, roughness: 0.085, opacity: 0.59, transparent: true, depthWrite: false}),
     headlamp: new THREE.MeshBasicMaterial({color: new THREE.Color(2.3, 2.66, 3.3)}),
     tail: std({color: 0x810504, emissive: 0xff1605, emissiveIntensity: 0.91, roughness: 0.18}),
@@ -207,15 +210,16 @@ export async function loadCars(THREE) {
       object: body,
       far: light,
       tilt: new THREE.Quaternion(),
-      // `turn`, when given, is the whole orientation (heading and lean on a slope); else heading alone.
-      pose(x, y, heading, elevation, travelled, turn = null) {
-        body.position.set(x, elevation + LIFT_FT, -y);
-        if (turn) body.quaternion.copy(turn);
-        else body.rotation.set(0, -heading, 0);
-        for (const w of wheels) w.rotation.x = -travelled / t.radiusFt;
-      },
+      pose: poser(body, wheels, t?.radiusFt),
     };
   }
+  // `turn`, when given, is the whole orientation (heading and lean on a slope); else heading alone.
+  const poser = (body, wheels, radiusFt) => (x, y, heading, elevation, travelled, turn = null) => {
+    body.position.set(x, elevation + LIFT_FT, -y);
+    if (turn) body.quaternion.copy(turn);
+    else body.rotation.set(0, -heading, 0);
+    for (const w of wheels) w.rotation.x = -travelled / radiusFt;
+  };
 
   /**
    * Parked cars of one kind as instanced meshes, one for each material, so a street of parked cars costs a few draw
@@ -228,7 +232,7 @@ export async function loadCars(THREE) {
     const meshes = [["shade", contacts[type]], ...Object.entries(t.parts)].map(([part, geometry]) => {
       const mat = part === "shade" ? shade : part === "whitewall" ? plateFor(200 + type) : M[part];
       const mesh = new THREE.InstancedMesh(geometry, mat, capacity);
-      mesh.name = `parked ${CARS[type].label}${light ? " (far)" : ""}`;
+      mesh.name = `parked ${CARS[type]?.label || "delivery truck"}${light ? " (far)" : ""}`;
       // Only the painted body casts a sun shadow: the rest would multiply the shadow pass for little gain.
       mesh.castShadow = part === "paint";
       mesh.receiveShadow = true;
@@ -258,6 +262,32 @@ export async function loadCars(THREE) {
     };
   }
 
-  const api = {moving, parked, load, liftFt: LIFT_FT, shine, shone: false};
+  // The delivery truck is drawn by truck.mjs and not fetched. It goes in the same lists as the cars, after them.
+  const truckType = CARS.length, truck = [truckParts(THREE), truckParts(THREE, true)];
+  near[truckType] = {parts: truck[0].whole};
+  far[truckType] = {parts: truck[1].whole};
+  contacts.push(new THREE.PlaneGeometry(TRUCK.widthFt + 2.6, TRUCK.lengthFt + 3).rotateX(-Math.PI / 2).translate(0, 0.02 - LIFT_FT, 0));
+  /** One moving truck, as moving() gives a car. */
+  function movingTruck(seed, light = false) {
+    const body = new THREE.Group(), wheels = [], t = truck[light ? 1 : 0], put = (to, parts) => {
+      for (const [k, g] of Object.entries(parts)) to.add(new THREE.Mesh(g, k === "paint" ? paintFor(cab(seed)) : M[k]));
+    };
+    put(body, t.body);
+    for (const w of t.wheels) {
+      const hub = new THREE.Group();
+      hub.position.set(w.x, w.y, w.z);
+      put(hub, w.parts);
+      body.add(hub);
+      wheels.push(hub);
+    }
+    const dark = new THREE.Mesh(contacts[truckType], shade);
+    dark.renderOrder = 2;
+    body.add(dark);
+    body.traverse(o => (o.userData.keep = true));
+    body.name = "delivery truck";
+    return {object: body, far: light, tilt: new THREE.Quaternion(), pose: poser(body, wheels, TRUCK.wheelFt)};
+  }
+
+  const api = {moving, movingTruck, parked, truckType, load, liftFt: LIFT_FT, shine, shone: false};
   return api;
 }

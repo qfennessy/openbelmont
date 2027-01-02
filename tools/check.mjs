@@ -400,6 +400,16 @@ async function report(name, page, problems) {
   await report("a square that hangs", page, problems);
 }
 
+{
+  // The tree crowns and the shop fronts hang the first time they are asked for, while the walk opens. They come all the same.
+  const {page, problems} = await open(), hung = {canopy: 0, fronts: 0};
+  for (const name in hung) await page.route(`**/${name}.json`, r => hung[name]++ ? r.continue() : null);
+  await page.goto(origin + "/walk/", {waitUntil: "commit"});
+  await page.waitForFunction(() => window.belmontWalk?.modules?.green?.stats().canopyLoaded && belmontWalk.stats().settled, null, {timeout: 60000 * SLOW}).catch(() => problems.push("tree crowns or shop fronts that hang never come"));
+  for (const name in hung) if (hung[name] < 2) problems.push(`${name}.json was asked for ${hung[name]} times, so this check shows nothing`);
+  await report("tree crowns and shop fronts that hang", page, problems);
+}
+
 // Where the walker stands and faces, and the same spot as latitude and longitude. The figures are not the walk's own
 // formula: they are a straight-line fit to three points that pyproj converted from EPSG:2249, good to a few feet here.
 const lonLat = ([x, y]) => [-71.17854376 + 3.701959e-6 * x + 1.3949e-8 * y, 42.39463863 - 1.00437e-8 * x + 2.744017e-6 * y];
@@ -2075,7 +2085,7 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
     const wanted = (bar.near ? "Near " : "") + (width < 791 ? bar.street.split(" ").map(w => short[w] || w).join(" ") : bar.street);
     if (bar.street && bar.text !== wanted) problems.push(`the name under the round map says "${bar.text}", not "${wanted}"`);
     if (bar.cut || bar.out) problems.push("the name under the round map is cut off: " + bar.text);
-    // No part of a car or a truck parked anywhere in town stands on a crosswalk. Looked at every foot of its length, with an inch or two to spare.
+    // No part of a car parked anywhere in town stands on a crosswalk. Looked at every foot of its length, with an inch or two to spare.
     const over = await page.evaluate(() => {
       const {ctx, modules} = belmontWalk, parked = modules.life?.planned(), all = ctx.data.streets?.crossings;
       if (ctx.style().name !== "illustrated") return [];
@@ -2089,9 +2099,26 @@ for (const place of places.filter(p => !/^(bridges|keyboard|walk)$/.test(p) && !
         }
         return false;
       });
-      return parked.filter(c => on(c, c.seed % 7 === 6 && c.truck !== false ? 12.5 : 8)).map(c => [Math.round(c.x), Math.round(c.y)]);
+      return parked.filter(c => on(c, 8)).map(c => [Math.round(c.x), Math.round(c.y)]);
     });
     if (over.length) problems.push(`${over.length} parked cars stand on a crosswalk: ${over.slice(0, 5).join(" ")}`);
+    // The good cars stand near the walker, and none of the simple ones, which are for far off. No delivery truck is parked.
+    const carsHere = await page.evaluate(async () => {
+      const {ctx, modules} = belmontWalk, out = [];
+      if (ctx.style().name !== "illustrated") return out;
+      for (let n = 0; n < 200 && !modules.life.carState().loaded; n++) await new Promise(r => setTimeout(r, 100));
+      await new Promise(r => setTimeout(r, 2500)); // the parked cars are set out again every 2 s
+      const V = ctx.camera.position, m = new ctx.THREE.Matrix4(), near = (x, z) => Math.hypot(x - V.x, z - V.z) < 190;
+      let simple = 0;
+      ctx.scene.traverseVisible(o => {
+        if (/^simple /.test(o.name) && near(o.position.x, o.position.z)) simple++;
+        if (o.isInstancedMesh && o.name === "parked cars" && o.userData.paint) for (let i = 0; i < o.count; i++) if (o.getMatrixAt(i, m), near(m.elements[12], m.elements[14])) simple++;
+      });
+      if (simple) out.push(`${simple} simple cars stand near the walker (${JSON.stringify(modules.life.carState())})`);
+      ctx.scene.traverseVisible(o => { if (o.isInstancedMesh && o.count && /^parked delivery truck/.test(o.name)) out.push("a delivery truck is parked"); });
+      return out;
+    });
+    problems.push(...carsHere);
     const where = () => page.evaluate(() => (({x, y}) => [x, y])(belmontWalk.modules.movement.position()));
     await share(page, problems);
     await page.keyboard.press("Escape");

@@ -11,6 +11,7 @@
 //
 // Interface: createGround(ctx) -> {tile(t), frame(dt), mode(), streets(), stats()}
 import {Batch, curb} from "../../../viewer/ground.js";
+import {json} from "./again.mjs";
 import {drapeGroundSteps} from "../../../viewer/terrain.js";
 import {createSurfaces, KIND} from "./surfaces.mjs";
 import {drapeTile} from "./drape.mjs";
@@ -129,13 +130,13 @@ export function createGround(ctx) {
   // Beyond the street section block the painted ground takes the block's own average tones (turf,
   // asphalt, concrete), and leaves out the parcel lines the block does not draw, so the ground does not
   // change colour where the block ends.
-  const FAR = {"osm:parks": "#668748", "city:parks-rec": "#668748", "city:open-space": "#62834a", "city:cemeteries": "#6b8a4e",
-    "city:recreation": "#6f8d50", "osm:streets": "#5b5d61", "city:driveways": "#5b5d61", "city:parking": "#5b5d61", "city:walkways": "#b7b1a4", "city:sidewalks": "#b7b1a4",
+  const FAR = {"osm:parks": "#6f914f", "city:parks-rec": "#6f914f", "city:open-space": "#6b8c51", "city:cemeteries": "#749455",
+    "city:recreation": "#789757", "osm:streets": "#77797c", "city:driveways": "#77797c", "city:parking": "#77797c", "city:walkways": "#b7b1a4", "city:sidewalks": "#b7b1a4",
     "osm:sidewalks": "#b7b1a4", "osm:paths": "#8f8a80", "osm:crossings-line": "#dcd8cc"};
   let far = null;
   const farStyle = st => {
     if (far && far.from === st) return far.style;
-    const style = {...st, ground: "#6a8a4c", passes: st.passes.filter(p => p.kind !== "lot").map(p => (FAR[p.layer] && !p.own ? {...p, color: FAR[p.layer]} : p))};
+    const style = {...st, ground: "#739453", passes: st.passes.filter(p => p.kind !== "lot").map(p => (FAR[p.layer] && !p.own ? {...p, color: FAR[p.layer]} : p))};
     far = {from: st, style};
     return style;
   };
@@ -207,7 +208,7 @@ export function createGround(ctx) {
   // assessed use is commercial or industrial (data/medford/walk/ground/parcel-ground.json), paved as lots.
   const footprints = new Map(), parcels = new Map();
   let pavedLots = new Set();
-  fetch("data/walk/parcel-ground.json").then(r => (r.ok ? r.json() : {paved: []}))
+  json("data/walk/parcel-ground.json")
     .then(d => (pavedLots = new Set(d.paved))).catch(() => {}).finally(() => (lotsLoaded = true));
   function walls(x, y, r) {
     const out = [];
