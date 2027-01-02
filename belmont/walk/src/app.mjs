@@ -349,8 +349,8 @@ async function start() {
   // Car detail: Auto, Detailed or Simple (life.mjs setCarDetail). The choice is kept in this browser only.
   const carSelect = $("#carDetail"), carNote = $("#cars-note");
   const showCars = st => {
-    carNote.hidden = !(st.mode === "auto" && st.autoOff);
-    carNote.textContent = "Simple cars: frames were running slow with detailed ones. Choose Detailed to keep them anyway.";
+    carNote.hidden = !(st.mode === "auto" && st.drawing === "lighter");
+    carNote.textContent = "Lighter cars: the pictures came slowly with the detailed ones. Choose Detailed to keep them anyway.";
   };
   let carPref = "auto";
   try {
