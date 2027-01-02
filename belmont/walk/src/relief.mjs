@@ -619,19 +619,23 @@ export function* reliefSteps(THREE, plans, opts) {
       // A landing `deep` ft out from the wall, with steps and railings.
       function stoop(wide, deep, near) {
         // Stoop: risers from the first floor down to the ground at the foot of the steps.
-        const gx = w.x0 + ex * cu + w.nx * 4, gy = w.y0 + ey * cu + w.ny * 4;
-        const drop = Math.max(0, bz - ground(gx, gy));
-        const steps = Math.min(w.layout ? 16 : 8, Math.max(1, Math.round(drop / 0.62)));
-        const riser = drop / steps;
+        const fall = (out, side) => bz - ground(w.x0 + ex * (cu + side) + w.nx * out, w.y0 + ey * (cu + side) + w.ny * out);
+        let drop = Math.max(0, fall(4, 0)), steps = Math.min(w.layout ? 16 : 8, Math.max(1, Math.round(drop / 0.62)));
+        // On a bank the ground is lower at the foot of the steps: go on down it to where the two meet.
+        if (fall(deep + steps - 1, 0) > drop + 0.5)
+          for (let k = steps + 1; k <= 16; k++) if (fall(deep + k - 1, 0) <= k * 0.7) { [drop, steps] = [fall(deep + k - 1, 0), k]; break; }
+        const riser = drop / steps, half = Math.min(wide, 5.3) / 2;
+        // The stone goes down to the ground at the foot, so that no step hangs in the air.
+        const foot = Math.max(drop, ...[-half, half].map(side => fall(deep + steps - 1, side) + 0.2));
         const stone = wood ? "#b8b0a2" : "#a9a196";
-        box(0, -drop / 2, deep / 2, wide, drop, deep, stone);
+        box(0, -foot / 2, deep / 2, wide, foot, deep, stone);
         for (let j = 1; j < steps; j++)
-          box(0, -drop + (steps - j) * riser / 2, deep + j * 1.0 - 0.5, Math.min(wide, 5.3) + j * 0.02, (steps - j) * riser, 1.0, stone);
+          box(0, -(foot + j * riser) / 2, deep + j * 1.0 - 0.5, 2 * half + j * 0.02, foot - j * riser, 1.0, stone);
         if (near && steps >= 3)
           for (const s of [-1, 1]) {
             // Iron railing: a newel at the landing edge and at the foot, a level rail over the landing and
             // one sloped rail down the flight, with pickets under both.
-            const x = s * (Math.min(wide, 5.3) / 2), run = steps - 1, edge = deep - 0.15, foot = deep + run - 0.25;
+            const x = s * half, run = steps - 1, edge = deep - 0.15, foot = deep + run - 0.25;
             const H = 2.9, k = riser; // the flight drops one riser a foot
             if (deep > 1) box(x, H / 2, 0.25, 0.14, H, 0.14, RAIL);
             box(x, H / 2, edge, 0.14, H, 0.14, RAIL);

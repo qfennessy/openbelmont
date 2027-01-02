@@ -9,7 +9,7 @@ import json
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, map_coordinates
 from scipy.spatial import cKDTree
 from shapely import make_valid
 from shapely.geometry import Polygon
@@ -17,6 +17,8 @@ from shapely.geometry import Polygon
 REACH = 45                # feet from the middle of a street to look for its sidewalk
 LIFT, VERGE = 0.1, 0.06  # feet
 RIM = 7.1                 # feet: posts this close to a sidewalk are set level with it
+BANK = 1.2                # feet the ground may climb or fall for each foot behind that, so the bank is a slope and not a cliff
+PATH = 12                 # feet: sidewalk farther than this from the middle of any is a path up to a door, and climbs with the ground
 WIDEST = 16               # feet: a wider run of sidewalk is one seen along its length, at a corner
 ALONG = 12                # feet: how far along a street one reading counts
 
@@ -40,7 +42,6 @@ class Walks:
         road = rasterize(polygons(folder / "pavement.json", "road"), **at)
         walk = rasterize(polygons(folder / "sidewalks.json"), **at)
         self.road, self.walk = road.astype(bool), walk.astype(bool) & ~road.astype(bool)
-        self.far = np.minimum(distance_transform_edt(~self.walk).astype("float32"), 60)
         offs = np.arange(0, REACH + 1)
         found = []
         for sign in (1, -1):
@@ -62,6 +63,11 @@ class Walks:
         mid = (a + b) / 2
         self.center = middle[k] + side[k] * (sign * mid)[:, None]
         self.along = np.c_[side[k][:, 1], -side[k][:, 0]]
+        r, c = np.floor(north - self.center[:, 1]).astype(int), np.floor(self.center[:, 0] - west).astype(int)
+        by_street = np.ones(self.walk.shape, bool)
+        by_street[r, c] = False
+        by_street = distance_transform_edt(by_street) <= PATH
+        self.far = np.minimum(distance_transform_edt(~(self.walk & by_street)).astype("float32"), 60)
         edge = own(k, sign * np.minimum(e, half[k] + 2))
         room = LIFT + VERGE * (a - e)
         rise = np.clip(survey(self.center) - edge, -room, room)
@@ -86,9 +92,20 @@ class Walks:
 
     def height(self, p):
         """The height of the sidewalk at or beside each point, and whether there is one within RIM feet. Not on pavement."""
-        z, on = np.full(len(p), np.nan), (self.look(self.far, p) <= RIM) & ~self.look(self.road, p).astype(bool)
-        q = np.flatnonzero(on)
-        far, k = self.tree.query(p[q], 8, distance_upper_bound=25)
+        z = self.nearest(p, np.flatnonzero((self.look(self.far, p) <= RIM) & ~self.look(self.road, p).astype(bool)))
+        return z, ~np.isnan(z)
+
+    def bank(self, p, z):
+        """Heights z at points behind a sidewalk, no higher or lower than a slope of BANK that starts RIM feet from it."""
+        far = map_coordinates(self.far, [self.north - p[:, 1] - 0.5, p[:, 0] - self.west - 0.5], order=1, mode="nearest")
+        level = self.nearest(p, np.flatnonzero(far < 25))
+        room = BANK * np.maximum(far - RIM, 0)
+        return np.where(np.isnan(level), z, np.clip(z, level - room, level + room))
+
+    def nearest(self, p, q):
+        """The height of the sidewalk nearest to the points p[q], carried on along the street. NaN for the rest."""
+        z = np.full(len(p), np.nan)
+        far, k = self.tree.query(p[q], 8, distance_upper_bound=40)
         seen = np.isfinite(far)
         k = np.where(seen, k, 0)
         d = p[q][:, None] - self.center[k]
@@ -96,4 +113,4 @@ class Walks:
         w = np.where(seen, 1 / (far ** 2 + 4), 0)
         some = w.sum(1) > 0
         z[q[some]] = ((self.level[k] + self.grade[k] * ahead) * w).sum(1)[some] / w.sum(1)[some]
-        return z, ~np.isnan(z)
+        return z

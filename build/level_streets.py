@@ -13,6 +13,7 @@ middle, and carried out to the edge of the pavement. Steeper than STEEPEST, it i
 
 Route 2 has walls and steep banks close to its edge, and 25 ft is too coarse for them: its outer lanes climbed the bank. In the
 squares beside it that cannot follow the survey, this writes a post every FINE feet ("fine" in terrain.json, read by geo.mjs).
+The same is done where a sidewalk leans from side to side: level_walks.py gives its height, and the grass behind it takes the climb.
 
 The survey is of bare earth, without bridges. A street on a bridge over the railway runs straight between the ground at its two
 ends, and bridges.py then opens the railway's bridges and cuttings. Under a bridge over Route 2 the ground stays as surveyed,
@@ -44,6 +45,7 @@ FINE, BESIDE, MISS, NEARLY = 5, 110, (1, 5), 0.7  # feet: between fine posts, fr
 CLOSE = 0.08  # feet: as NEARLY, away from Route 2
 RIM = 3  # feet past the edge of the Town's pavement and sidewalks
 JOINT = 65  # feet: every square this close to a bridge over Route 2 is a fine one, so that the two ends of its deck meet the ground
+EDGE = 2.5  # feet
 FEW = 10  # squares: stop when a turn adds no more than this
 LEAN = 1 / 12  # a sidewalk that leans more than this from side to side gets fine posts
 SMALL = {"service", "track"}  # driveways and tracks count once, as lawns do
@@ -216,6 +218,8 @@ def target(p):
             best[here], level_at[here] = past[on], own(m, edge_of)
         ok = ~np.isnan(level_at)
         z[left_over[ok]], paved[left_over[ok]] = np.clip(z[left_over[ok]], level_at[ok] - nearly[left_over[ok]], level_at[ok] + nearly[left_over[ok]]), True
+    off = np.flatnonzero(~paved)
+    z[off] = walks.bank(p[off], z[off])
     return z, paved
 
 
@@ -254,6 +258,18 @@ def leaning(V, fine):
     return np.abs(ground(walks.points + walks.across * 0.05) - ground(walks.points - walks.across * 0.05)) / 0.1 > LEAN
 
 
+def cramped(V, finer):
+    """The squares next to the finer ground, and close to a sidewalk, that need finer posts too. The edge between the two is a straight line, and where that lies
+    more than EDGE feet off, the bank behind a sidewalk stood as a wall along it, 25 ft to one side and then 25 ft to the other."""
+    z, mine, near = posts(finer)[1].reshape(-1, n + 1, n + 1), np.isin(np.arange(R * C), finer), []
+    t = np.arange(n + 1) / n
+    for line, a, b, next_to in ((z[:, 0], 0, 1, -C), (z[:, n], C, C + 1, C), (z[:, :, 0], 0, C, -1), (z[:, :, n], 1, C + 1, 1)):
+        a, b, q = V[finer + a, None] / 10, V[finer + b, None] / 10, finer + next_to
+        near.append(q[(np.abs(line - a - (b - a) * t).max(1) > EDGE) & ~mine[q]])
+    near = np.unique(np.concatenate(near))
+    return near[walks.look(walks.far, centers[near]) < STEP * 1.4]
+
+
 inner, want, paved = posts(beside)
 joint = distance(points(centers[beside]), over) < JOINT
 finer, fine = np.zeros(0, int), []
@@ -268,6 +284,7 @@ for turn in range(8):  # a square that is fitted again without its neighbors may
     d = (lean - centers[square(lean)]) / STEP
     beyond = square(lean) + np.where(np.abs(d[:, 0]) > np.abs(d[:, 1]), np.sign(d[:, 0]), -C * np.sign(d[:, 1])).astype(int)
     more = np.unique(np.r_[finer, beside[(np.where(paved, off_by / MISS[0], off_by / MISS[1]) > 1).any(1) | joint], np.where(np.isin(square(lean), finer), np.where(np.abs(d).max(1) > 0.3, beyond, square(lean)), square(lean))])
+    more = np.union1d(more, cramped(V, finer)) if turn else more
     print(f"   {len(finer)} finer squares, {len(lean)} of {len(walks.points)} points on sidewalks lean")
     few = len(more) - len(finer) <= FEW
     finer = more
