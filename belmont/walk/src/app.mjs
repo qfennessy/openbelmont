@@ -208,6 +208,13 @@ function compileSafe() {
     check();
   });
 }
+// three.js throws a compiled shader away with the last material that used it, and after a jump every square of the old place
+// goes at once. Each kind of wall and window was then compiled again, which holds the picture still: for a moment on a good
+// computer, for over a minute on one without a graphics card. So each stays until the page is closed; there are about 130.
+const kept = new WeakSet();
+function keepPrograms() {
+  for (const p of renderer.info.programs || []) if (!kept.has(p)) kept.add(p), p.usedTimes++;
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (W.ready) W.frameTimes.push(now - last);
@@ -231,6 +238,7 @@ function frame(now) {
       }, () => (compiling = false));
     }
   } else modules.light.render();
+  keepPrograms();
   if (W.ready) W.workTimes.push(performance.now() - now);
   if (W.workTimes.length > 2000) W.workTimes.splice(0, 1000);
   requestAnimationFrame(frame);
