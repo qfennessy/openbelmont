@@ -277,6 +277,7 @@ export function createBuildings(ctx) {
         p.shopWalls = p.library === undefined && !p.oldStation ? shopWallsOf(p, index) : [];
         if (p.shopWalls.length) shopRows.add(p.row);
         garageDoors(p, drives());
+        p.stepsTurn = data.stepTurns.get(p.row);
         setSteps(p, ground, paved());
         let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
         for (const poly of b[5])

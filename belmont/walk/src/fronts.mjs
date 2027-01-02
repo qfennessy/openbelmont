@@ -899,15 +899,56 @@ export function garageDoors(p, onDrive) {
   }
   const best = found.sort((a, b) => b.ends - a.ends)[0];
   let doors = 0;
+  if (!best) return doors;
   // The outline of some garages has a corner in the middle of the front, so the wall beside the best one gets a door too, like a pair that swings open.
-  for (const {w, on} of found) if (w === best.w || w.nx * best.w.nx + w.ny * best.w.ny > 0.98 && Math.abs((w.x0 - best.w.x0) * w.nx + (w.y0 - best.w.y0) * w.ny) < 1) {
-    const n = w.len >= 18 && on.length >= 12 ? 2 : 1, wide = Math.min(8.8, (w.len - 1) / n - 1), pitch = wide + 1.2, half = wide / 2 + 0.5;
-    const mid = n === 2 ? w.len / 2 : Math.max(half, Math.min(w.len - half, (on[0] + on.at(-1)) / 2));
+  const flush = w => w.nx * best.w.nx + w.ny * best.w.ny > 0.98 && Math.abs((w.x0 - best.w.x0) * w.nx + (w.y0 - best.w.y0) * w.ny) < 1;
+  const meets = (w, x, y) => w !== best.w && flush(w) && Math.min(Math.hypot(w.x0 - x, w.y0 - y), Math.hypot(w.x1 - x, w.y1 - y)) < 0.1;
+  const beside = [[best.w.x0, best.w.y0], [best.w.x1, best.w.y1]].map(([x, y]) => p.walls.find(w => meets(w, x, y)));
+  // One half of such a pair, where the driveway reaches only the other half.
+  for (const w of beside) if (w && !found.some(f => f.w === w) && Math.abs(w.len - best.w.len) < 1 && w.len < 10) found.push({w, on: [w.len / 2]});
+  for (const {w, on} of found) if (w === best.w || flush(w)) {
+    // A wall too short for a door of its own lends its width to the door beside it.
+    const [less, more] = w === best.w ? beside.map(v => v && v.len < 5.5 ? v.len : 0) : [0, 0], narrow = w.len < 9.8 && less + more > 0;
+    const n = w.len >= 18 && on.length >= 12 ? 2 : 1, wide = narrow ? Math.min(8.8, w.len + less + more - 1) : Math.min(8.8, (w.len - 1) / n - 1), pitch = wide + 1.2, half = wide / 2 + 0.5;
+    const mid = narrow ? (w.len + more - less) / 2 : n === 2 ? w.len / 2 : Math.max(half, Math.min(w.len - half, (on[0] + on.at(-1)) / 2));
     w.layout = [Array.from({length: n}, (_, i) => ({kind: "G", count: 0, u: mid + (i - (n - 1) / 2) * pitch, wide})), []];
     [w.body, w.facet, w.levels] = [true, false, Math.max(1, w.levels ?? p.levels)];
+    // The door stands over the wall that lends its width, so that wall is plain: its window was drawn by rule, not recorded.
+    if (narrow) for (const v of beside) if (v && v.len < 5.5) [v.layout, v.body, v.facet, v.levels] = [[[], []], true, false, Math.max(1, v.levels ?? p.levels)];
     doors += n;
   }
   return doors;
+}
+
+/** How high a wall is between two places along it: up to its own edge of the roof, which is over the lowest edge of the building on some sides. */
+function wallRoom(w, u0, u1, z) {
+  if (!w.tops) return z;
+  const at = u => {
+    const i = Math.max(1, w.tops.findIndex(t => t[0] >= u)), [a, za] = w.tops[i - 1], [b, zb] = w.tops[i];
+    return b > a ? za + (zb - za) * (u - a) / (b - a) : Math.min(za, zb);
+  };
+  return Math.max(z, Math.min(...Array.from({length: 9}, (_, k) => at(Math.max(0, Math.min(w.len, u0 + (u1 - u0) * k / 8))))));
+}
+/**
+ * Where a garage door (kind "G" in w.layout) stands on its wall: {u0, u1, foot, top, trim}, or null where the wall is too low for one. `zBody` is
+ * the top of the storeys there. The foot goes down to the lowest ground in front of it, and a slope covers the rest. The top is measured from the
+ * highest ground, so that a car gets in, unless the ground falls so far that the door would look too tall.
+ */
+export function garageDoorAt(p, w, t, zBody) {
+  const half = (t.wide || 8.8) / 2, u0 = t.u - half, u1 = t.u + half, ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len, high = groundAlong(p.surface, w, u0, u1) + 0.1;
+  let low = Infinity;
+  for (let k = 0, n = Math.ceil(u1 - u0); k <= n; k++) for (const out of [0.3, 1]) {
+    const u = u0 + (u1 - u0) * k / n;
+    low = Math.min(low, p.surface(w.x0 + ex * u + w.nx * out, w.y0 + ey * u + w.ny * out));
+  }
+  let trim = 0.6, tall = zBody - high - 0.9;
+  if (tall < 5) { // too low under the lowest edge of the roof: measure this wall alone
+    const over = wallRoom(w, u0, u1, zBody) - high;
+    trim = over < 6.5 ? 0.3 : 0.6;
+    tall = over - trim - 0.3;
+    if (tall < 4) return null;
+  }
+  return {u0, u1, foot: low - 0.05, top: Math.min(high + Math.min(7.3, tall), Math.max(low + 8, high + 6.5)), trim};
 }
 
 /** Porch depth: up to 6.5 ft, less where the house stands close to its street. */

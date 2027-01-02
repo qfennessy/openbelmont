@@ -148,8 +148,11 @@ if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json")
   const ponds = waterTest(streets.water);
   let out = 0;
   for (const [x, y, , , listed, , tx, ty] of docs.get("walk/canopy.json").rows) if (!listed && (tx !== undefined ? ponds(tx / 10, ty / 10) : ponds(x / 10, y / 10) && ++out > 20)) fail("data/walk/canopy.json", `a trunk stands in the water at ${Math.round((tx ?? x) / 10)},${Math.round((ty ?? y) / 10)}: run trunks.mjs`);
+  // A trunk drawn far past the edge of its crown bends the whole tree. At a pond the crown is wide, or the bank is the only place.
+  for (const [x, y, , w, , , tx, ty] of docs.get("walk/canopy.json").rows) if (tx !== undefined && !ponds(x / 10, y / 10) && Math.hypot(tx - x, ty - y) > w / 2 + 55) fail("data/walk/canopy.json", `a trunk stands too far from its crown at ${Math.round(tx / 10)},${Math.round(ty / 10)}: run trunks.mjs`);
   for (const t of treeRecords(docs.get("city/trees.json"))) if (ponds(t.x, t.y)) fail("data/city/trees.json", `a tree on the Town's list stands in the water at ${Math.round(t.x)},${Math.round(t.y)}: run shores.py`);
   console.log(`     no trunk stands in the water; ${out} trees far out over a pond are left out`);
+  const turns = new Map(docs.get("walk/front-paths.json").turns);
   for (const r of docs.get("walk/front-paths.json").rows) lines.set(r[0], [...(lines.get(r[0]) || []), r]);
   for (const [f, d] of docs) if (f.startsWith("walk/tiles/")) for (const t of Object.values(d)) for (const b of t.b) if (lines.has(b[0])) for (const part of roofParts(b, levels)) {
     const p = plan(part, boxOf(part, heights, ground), fronts.get(part[0]), ground, index, roofs.get(part[0]));
@@ -157,6 +160,7 @@ if (docs.get("walk/manifest.json").counts.trees !== docs.get("walk/canopy.json")
     p.front = frontWall(p, index);
     centerFront(p);
     p.shopWalls = shopWallsOf(p, index);
+    p.stepsTurn = turns.get(p.row);
     for (const s of setSteps(p, ground, paving)) {
       const [nx, ny] = s.way, tread = s.porch ? 0.95 : 1, [[a, b2], [c, e]] = s.rect, seen = [[-s.half, s.half, 0, s.deep]];
       for (let j = 1; j < s.steps; j++) {

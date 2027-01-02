@@ -59,7 +59,7 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], decks: null, cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(), driveways: new Set(), whole: false,
+    streets: null, nav: null, tiles: new Map(), frontPaths: new Set(), stepTurns: new Map(), driveways: new Set(), whole: false,
   };
   let tell = null;
   data.wholeReady = new Promise(r => (tell = r)); // what flies waits for the streets and the water (flight.mjs)
@@ -123,7 +123,7 @@ export function createData(ctx) {
       bucket((raw["state:driveways"] = [...d.rows.map(r => ({g: r[1]})), ...mouths]), items, "state:driveways");
     }));
     // The paths to front doors, drawn by rule (build/front_paths.mjs).
-    tasks.push(getPacked("paths", "data/walk/front-paths.json").then(d => (raw["drawn:front-paths"] = d.rows.map(([row, ax, ay, bx, by, w]) => {
+    tasks.push(getPacked("paths", "data/walk/front-paths.json").then(d => (data.stepTurns = new Map(d.turns), raw["drawn:front-paths"] = d.rows.map(([row, ax, ay, bx, by, w]) => {
       data.frontPaths.add(row);
       const n = Math.hypot(bx - ax, by - ay), x = (by - ay) / n * w / 2, y = (ax - bx) / n * w / 2;
       return {g: [ax + x, ay + y, bx + x, by + y, bx - x, by - y, ax - x, ay - y]};
