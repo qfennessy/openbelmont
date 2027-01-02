@@ -19,6 +19,7 @@ import pyproj
 from shapely.geometry import LineString, box
 
 import roof_levels as L
+from ground import Ground
 
 warnings.filterwarnings("ignore", "All-NaN")  # a station under a bridge has no ground
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
@@ -93,21 +94,6 @@ def cut_points(name, ss):
     P = np.array([along(s) + frame(s)[2] * o for s in ss for o in range(-100, 101, 20)])
     p, c = L.survey(P, np.unique(L.Points.key(P[:, 0], P[:, 1])))
     return p, c[:, 0]
-
-
-class Ground:
-    """The drawn ground: posts every 25 ft, each cell split from its south-west to its north-east corner (geo.mjs)."""
-
-    def __init__(self, T):
-        self.T, self.g = T, T["grid"]
-
-    def __call__(self, x, y):
-        g, v = self.g, self.T["values"]
-        fc, fs = (x - g["west"]) / g["step"], (y - g["north"]) / g["step"]
-        c, s = int(np.floor(fc)), int(np.floor(fs))
-        u, w, r = fc - c, fs - s, -s
-        a, b, d, e = v[r][c], v[r][c + 1], v[r - 1][c], v[r - 1][c + 1]
-        return (a + u * (b - a) + w * (e - b) if u >= w else a + w * (d - a) + u * (e - d)) / 10
 
 
 def fill(row):

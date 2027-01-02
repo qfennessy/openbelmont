@@ -13,7 +13,7 @@ const KINDS = {
   // A file of walk tiles: building outlines and parcel parts.
   tiles: (d, sign) => Object.values(d).forEach(t => (t.b.forEach(b => points(b[5], sign)), t.p.forEach(p => points(p[3], sign)))),
   // The ground: each height is the step from the one west of it.
-  terrain: (d, sign) => d.values.forEach(row => {
+  terrain: (d, sign) => [...d.values, ...(d.fine?.squares || []).map(s => s[2])].forEach(row => {
     if (sign < 0) for (let i = row.length - 1; i >= 1; i--) row[i] -= row[i - 1];
     else for (let i = 1; i < row.length; i++) row[i] += row[i - 1];
   }),

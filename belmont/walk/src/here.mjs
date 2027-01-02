@@ -19,7 +19,7 @@ export function createHere(ctx, {opened, address}) {
 
   // The nearest point on the street, so Google does not pick a photo from inside a shop.
   function photoURL() {
-    const s = mv().position(), nav = ctx.data.nav, road = nav && nav.nearest(s.x, s.y);
+    const s = mv().position(), nav = ctx.data.nav, road = nav && mv().road();
     const p = road ? nav.sample(road) : s;
     const [lon, lat] = unproject(p.x, p.y);
     return `${PHOTO}&viewpoint=${lat.toFixed(6)},${lon.toFixed(6)}&heading=${degrees(s.yaw)}`;
@@ -27,7 +27,7 @@ export function createHere(ctx, {opened, address}) {
   // A link that opens here, facing this way, in the same drawing and view.
   function spotURL() {
     const s = mv().position();
-    return location.origin + location.pathname + writeState(ctx.state).split("#")[0] + writeAt(s.x, s.y, degrees(s.yaw));
+    return location.origin + location.pathname + writeState(ctx.state).split("#")[0] + writeAt(s.x, s.y, degrees(s.yaw), ctx.state.level);
   }
   // The issue form (.github/ISSUE_TEMPLATE/mistake.yml), filled in. Of a building, only its address
   // and record number: never anything about a person.

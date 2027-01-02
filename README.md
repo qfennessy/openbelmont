@@ -27,7 +27,8 @@ npm ci --prefix tools
 node tools/check.mjs                  # landing page, place pages, Belmont Center and Cushing Square
 node tools/check.mjs --size 390x844   # the same on a phone
 node tools/snap.mjs                   # the photo app
-node tools/floors.mjs                 # every shopfront and window against the ground
+node tools/floors.mjs                 # every shopfront and window against the ground, and the bridges over Route 2
+node tools/check.mjs bridges          # walks over and under both bridges over Route 2
 node tools/data.mjs                   # no private details in the data, and terms for every layer
 ```
 
@@ -53,7 +54,7 @@ The landing page, the walk and every building's card use four words: **Recorded*
 
 ## Street photos and mistakes
 
-In the walk, press the street name for a link to the spot, a street photo and a mistake report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here.
+In the walk, press the street name for a link to the spot, a street photo and a mistake report. The foot of a building's card has the last two. A link such as `walk/#at=42.3958,-71.1765,90` opens at that latitude, longitude and heading, so other city maps can send visitors here. At a bridge over Route 2, `&level=over` or `&level=under` says which level.
 
 A street photo opens Google Street View in a new tab. Looking is fine. Copying is not. Nobody may copy from Street View, trace it or measure from it for this map, whether a picture, a name or a size. [Google's guidelines](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) forbid it. The same goes for anyone helping to build the map, person or program.
 
@@ -78,14 +79,15 @@ venv/bin/python build/build_data.py raw data  # about 2.5 minutes
 venv/bin/python build/road_widths.py raw data # width of the pavement, from the State
 venv/bin/python build/islands.py data        # islands down the middle of a street
 venv/bin/python build/town_streets.py raw data # the Town's pavement, sidewalks and crosswalks. Run islands.py again before a second run
-venv/bin/python build/level_streets.py raw data # a finer ground that keeps streets level from side to side: seconds. Run before roof_levels.py and bridges.py
+venv/bin/python build/level_streets.py raw data # a finer ground that keeps streets level from side to side, finer still beside Route 2: 10 seconds. Run the next three after it, and all four before roof_levels.py
+venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
+venv/bin/python build/rail_bed.py raw data    # the railway's own bed and banks between those places. Run after bridges.py
+venv/bin/python build/road_bridges.py raw data # the two bridges over Route 2, from the laser survey: seconds, and a download the first time
 venv/bin/python build/laser_trees.py raw data # tree crowns from the laser survey: seconds, and 1 minute more the first time, with a large download
 venv/bin/python build/town_trees.py raw data  # the Town's public trees
 venv/bin/python build/roof_levels.py raw data # measures the roofs: about 1 minute the first time, with a large download
 venv/bin/python build/roof_shapes.py raw data # the faces of each roof: about 1 minute, and 2 more the first time, with a large download
 venv/bin/python build/roof_colors.py raw data # the color of each roof, from aerial pictures: about 1 minute, and 5 more the first time, with a large download
-venv/bin/python build/bridges.py raw data     # where the railway meets a street: bridges, cuttings and the level crossing
-venv/bin/python build/rail_bed.py raw data    # the railway's own bed and banks between those places. Run after bridges.py
 venv/bin/python build/stations.py raw data    # platforms, stairs, ramps and benches of the two stations. Run after bridges.py
 venv/bin/python build/stop_times.py raw data  # when each bus stop has a bus, by the schedule: 3 seconds. Run again with each new schedule
 venv/bin/python build/trains.py raw data      # the two tracks and the commuter train times. Run again when the MBTA puts out a new schedule

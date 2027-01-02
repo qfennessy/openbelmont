@@ -204,7 +204,7 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
 }
 
 /** The ground of a tile: the terrain posts inside it, with the tile's painted texture. */
-export function groundMesh(THREE, i, j, ground, step, texture, style) {
+export function groundMesh(THREE, i, j, ground, {step, west, north, fine}, texture, style) {
   const n = Math.round(TILE_FT / step);
   const pos = [], uv = [], idx = [];
   for (let r = 0; r <= n; r++)
@@ -216,7 +216,23 @@ export function groundMesh(THREE, i, j, ground, step, texture, style) {
   for (let r = 0; r < n; r++)
     for (let q = 0; q < n; q++) {
       const a = r * (n + 1) + q, b = a + 1, c = a + n + 1, d = c + 1;
-      idx.push(a, b, d, a, d, c);
+      // A square with finer posts of its own (geo.mjs): as many smaller squares. Row r counts north, and fine() counts south.
+      const x0 = i * TILE_FT + q * step, y0 = j * TILE_FT + r * step;
+      const m = fine(Math.round((x0 - west) / step), Math.round((north - y0) / step) - 1);
+      if (m > 1) {
+        const first = pos.length / 3;
+        for (let s = 0; s <= m; s++)
+          for (let e = 0; e <= m; e++) {
+            const x = x0 + (e * step) / m, y = y0 + (s * step) / m;
+            pos.push(x, ground(x, y), -y);
+            uv.push((q + e / m) / n, (r + s / m) / n);
+          }
+        for (let s = 0; s < m; s++)
+          for (let e = 0; e < m; e++) {
+            const sw = first + s * (m + 1) + e, nw = sw + m + 1;
+            idx.push(sw, sw + 1, nw + 1, sw, nw + 1, nw);
+          }
+      } else idx.push(a, b, d, a, d, c);
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

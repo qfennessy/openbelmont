@@ -50,7 +50,7 @@ export function createGreen(ctx) {
   const budget = () => (ctx.phone() ? BUDGET.phone : BUDGET.desktop);
 
   function index() {
-    const open = t => !cutAt(data.cuts, t.x, t.y); // no tree stands over a railway cutting
+    const open = t => !cutAt(data.cuts, t.x, t.y) && ctx.get("decks").clear(t.x, t.y, 4); // no tree stands over a railway cutting, or up through a bridge
     table = treeTable((data.trees || []).filter(open));
     lidar = canopy ? joinCanopy(table, canopy.filter(open), (canopyDoc && canopyDoc.city_clear) || []) : 0;
     grid = gridOf(table);

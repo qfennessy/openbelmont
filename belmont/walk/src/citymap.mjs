@@ -44,10 +44,10 @@ function trace(p, line, close) {
 }
 
 /**
- * The point on a street nearest (x, y) feet: {name, x, y, d}, or null. A named street within `lean` feet
- * wins over a nearer driveway or parking aisle with no name.
+ * The point on a street nearest (x, y) feet: {name, x, y, d, dx, dy}, or null, with the way the street runs there. A named
+ * street within `lean` feet wins over a nearer driveway or parking aisle with no name. allow(x, y, dx, dy) may turn a point down.
  */
-export function nearestStreet(paths, x, y, lean = 0) {
+export function nearestStreet(paths, x, y, lean = 0, allow = null) {
   const X = x * 10, Y = y * 10;
   let any = null, named = null;
   for (const [name, line] of paths)
@@ -55,8 +55,11 @@ export function nearestStreet(paths, x, y, lean = 0) {
       const ax = line[k - 2], ay = line[k - 1], ux = line[k] - ax, uy = line[k + 1] - ay, l2 = ux * ux + uy * uy;
       const t = l2 ? Math.max(0, Math.min(1, ((X - ax) * ux + (Y - ay) * uy) / l2)) : 0;
       const px = ax + ux * t, py = ay + uy * t, d = Math.hypot(px - X, py - Y) / 10;
-      if (!any || d < any.d) any = {name, x: px / 10, y: py / 10, d};
-      if (name && (!named || d < named.d)) named = {name, x: px / 10, y: py / 10, d};
+      const first = !any || d < any.d, best = name && (!named || d < named.d);
+      if (!first && !best || allow && !allow(px / 10, py / 10, ux, uy)) continue;
+      const point = {name, x: px / 10, y: py / 10, d, dx: ux, dy: uy};
+      if (first) any = point;
+      if (best) named = point;
     }
   return named && named.d <= Math.max(any.d, lean) ? named : any;
 }
@@ -433,10 +436,12 @@ export function createCityMap(ctx, {find, go}) {
       if (d < bd) [best, bd] = [p, d];
     }
     if (best) return choose({kind: "Place", name: best.name, x: best.point[0] / 10, y: best.point[1] / 10});
-    const lean = FINGER / k, s = nearestStreet(paths(), ...toFeet(px, py), lean);
+    // On a bridge over Route 2, the street on top, as the map draws it there: the two cross, so the nearer one would be chance.
+    const [x, y] = toFeet(px, py), decks = ctx.get("decks"), deck = decks.at(x, y);
+    const lean = FINGER / k, s = nearestStreet(paths(), x, y, lean, deck && decks.reach(x, y, deck.base));
     if (!s) return choose(null, "The streets are still loading. Try again in a moment.");
     if (s.d > Math.max(REACH_FT, lean)) return choose(null, "There is no street near there. Tap closer to one.");
-    choose({kind: "Street", name: s.name, x: s.x, y: s.y});
+    choose({kind: "Street", name: s.name, x: s.x, y: s.y, on: decks.way(s.x, s.y, s.dx, s.dy)});
   }
   function leave() {
     const item = chosen;

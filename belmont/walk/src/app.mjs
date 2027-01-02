@@ -13,6 +13,7 @@ import {STYLES} from "./style.mjs";
 import {illustrationsIn} from "./meshes.mjs";
 import {createData} from "./data.mjs";
 import {createGround} from "./ground.mjs";
+import {createDecks} from "./deck.mjs";
 import {createBuildings} from "./buildings.mjs";
 import {createLight} from "./light.mjs";
 // --- light builder: pacing for sliced building (pace.mjs) ---
@@ -247,7 +248,7 @@ W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.siz
   illustrations: illustrationsIn(scene), frame: frameStats(W.frameTimes.slice(-300)), work: frameStats(W.workTimes.slice(-300)),
   calls: renderer.info.render.calls, triangles: renderer.info.render.triangles});
 Object.assign(W, {setMode, setCity, camera, scene, ctx, modules,
-  goTo: (x, y, h) => modules.movement.goTo(x, y, h),
+  goTo: (x, y, h, on) => modules.movement.goTo(x, y, h, on),
   pick: (x, y) => modules.ui.pick(x, y),
   inside: (x, y) => modules.movement.inside(x, y),
   nearbyStructures: (x, y) => modules.buildings.near(x, y, 60)});
@@ -267,6 +268,7 @@ async function start() {
   // --- end light builder ---
   modules.ground = createGround(ctx);
   modules.buildings = createBuildings(ctx);
+  modules.decks = createDecks(ctx); // the two bridges over Route 2 (deck.mjs)
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);
   modules.trains = createTrains(ctx); // after life: they are hidden with it
@@ -299,12 +301,12 @@ async function start() {
   addEventListener("hashchange", () => {
     if ((target = readTarget(location.hash))) return faceTarget();
     const s = readState(location.search, location.hash, m.places, m.start, data.terrain.bounds);
-    if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1) modules.movement.goTo(s.x, s.y, s.heading);
+    if (Math.hypot(s.x - ctx.state.x, s.y - ctx.state.y) > 1 || Math.abs(s.heading - ctx.state.heading) > 1 || s.level && s.level !== ctx.state.level) modules.movement.goTo(s.x, s.y, s.heading, s.level);
   });
   // A link to a guided walk (?walk=name) opens at its first stop.
   const walkLink = new URLSearchParams(location.search).get("walk"), stop = modules.walks.first(walkLink);
-  if (stop) Object.assign(ctx.state, {x: stop.x, y: stop.y, heading: stop.h, place: null});
-  modules.movement.goTo(ctx.state.x, ctx.state.y, ctx.state.heading);
+  if (stop) Object.assign(ctx.state, {x: stop.x, y: stop.y, heading: stop.h, place: null, level: null});
+  modules.movement.goTo(ctx.state.x, ctx.state.y, ctx.state.heading, ctx.state.level);
   for (const mod of Object.values(modules)) mod.mode && mod.mode();
   modules.ui.credits();
   requestAnimationFrame(frame);

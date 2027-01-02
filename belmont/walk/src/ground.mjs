@@ -172,7 +172,7 @@ export function createGround(ctx) {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     const group = new THREE.Group();
     const height = illustrated ? (x, y) => data.terrain.height(x, y) - SINK : data.terrain.height;
-    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain.step, tex, st);
+    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain, tex, st);
     if (open) ground.material.alphaTest = 0.5;
     ground.userData.painted = drawn;
     ground.userData.parcels = t.data.p;
@@ -387,6 +387,7 @@ export function createGround(ctx) {
     yield;
     yield* lay(roads, road, 0);
     yield* lay(s.paintPads || [], road, 0);
+    yield* lay(data.banks || [], grass, 0.45); // the steep ground beside Route 2, over a sidewalk or a curb that runs down one too
     // The islands of a divided street, on top of its pavement: planted or paved in brick, in a granite kerb.
     const isles = s.islands.map((p, i) => i), slabs = isles.filter(i => s.islandKinds[i] === "paved"), planted = isles.filter(i => s.islandKinds[i] === "planted"), bricks = isles.filter(i => s.islandKinds[i] === "brick");
     yield* lay(bricks.map(i => s.islands[i]), walk, 0.39, white, null, KIND.brick);
@@ -601,6 +602,7 @@ export function createGround(ctx) {
 
   return {
     tile,
+    surfaces, // the paving of the street section, for the decks over Route 2 (deck.mjs)
     frame,
     mode: drop,
     streets: drop,

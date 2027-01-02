@@ -20,6 +20,8 @@ import pyproj, shapely
 from scipy import ndimage
 from shapely.geometry import MultiPolygon, Polygon, box
 
+from ground import Ground
+
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 OX, OY = 743000, 2969000
 EPT, DEPTH, YEAR = "https://usgs-lidar-public.s3.amazonaws.com/MA_CentralEastern_1_2021/", 10, 2021
@@ -256,10 +258,7 @@ def main():
     drawn = {b[0]: int(b[4][-4:]) for b in tiles}  # the year of the picture that the outline was traced from
     middle = {b[0]: np.mean([c for r in b[5] for c in np.reshape(r[0], (-1, 2))], 0) / 10 for b in tiles}  # as boxOf in meshes.mjs
     T = json.load(open(DATA / "layers/terrain.json"))
-    grid, V = T["grid"], np.array(T["values"], float).reshape(T["grid"]["rows"], T["grid"]["cols"]) / 10
-
-    def ground(x, y):
-        return float(ndimage.map_coordinates(V, [[(grid["north"] - y) / grid["step"]], [(x - grid["west"]) / grid["step"]]], order=1, mode="nearest")[0])
+    ground = Ground(T).height
     F = json.load(open(DATA / "walk/fronts.json"))
     year = {s[0]: F["parcels"][s[1]][4] or 0 for s in F["structures"] if s[2]}
     homes = {F["fronts"].index("house"), F["fronts"].index("threedecker")}

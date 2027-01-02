@@ -15,6 +15,7 @@ import {packed, unpack} from "./pack.mjs";
 import {createNavigator} from "../../../viewer/navigation.mjs";
 import {TILE_FT, bucket, terrain, tileKey, tilesNear, treeRecords} from "./geo.mjs";
 import {standClear, streetSection} from "./streets.mjs";
+import {cutLayer, deckIndex} from "./deck.mjs";
 
 const ROOT = "";
 
@@ -42,6 +43,7 @@ export function viewerTerrain(t, normal) {
   return {
     enabled: true,
     data: {grid: {west: t.west, north: t.north, split: "ne"}},
+    fine: t.fine,
     elevationAt: (x, y) => t.surface(x, y),
     slopeAt,
     normalAt(x, y, target) {
@@ -55,7 +57,7 @@ export function createData(ctx) {
   const packs = new Map(); // tile files hold a 4 by 4 square of tiles, so the walk stays under a few hundred files
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
+    layers: {}, items: new Map(), heights: null, levels: null, roofs: new Map(), bridges: [], decks: null, cuts: [], trains: null, levelCrossings: [], section: [], trees: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(),
   };
 
@@ -71,13 +73,22 @@ export function createData(ctx) {
     const m = data.manifest;
     const items = new Map(), raw = {};
     let boundary = null, stations = [], heights = null, levels = null, trees = [];
+    // The two bridges over Route 2 come first (build/road_bridges.py): what lies on one is left out of the ground, and deck.mjs draws it.
+    const decks = deckIndex(await getJSON("data/walk/road-bridges.json"), data.terrain.surface), drawn = {};
+    const split = (ring, holes = []) => {
+      const flat = r => Array.from({length: r.length / 2}, (_, k) => new ctx.THREE.Vector2(r[2 * k], r[2 * k + 1])), all = [ring, ...holes].map(flat), pts = all.flat();
+      return ctx.THREE.ShapeUtils.triangulateShape(all[0], all.slice(1)).map(t => t.flatMap(k => [pts[k].x, pts[k].y]));
+    };
+    // Beside Route 2 the wall or bank next to the pavement is narrower than the posts of the ground, so it starts on the asphalt. Ground this steep is drawn as a bank.
+    data.banks = cutLayer(data.terrain.steep(0.5).map(g => ({g})), decks, split).map(f => f.g);
+    const streets = getPacked("features", m.osm.layers.find(r => r.key === "streets").path).then(d => (decks.streets(d.features), d));
     const tasks = m.osm.layers.map(async ref => {
-      const d = await getPacked("features", ref.path);
+      const d = await (ref.key === "streets" ? streets : getPacked("features", ref.path));
       if (ref.key === "boundary") return void (boundary = d.features.flatMap(f => f.g));
       raw["osm:" + ref.key] = d.features;
       const lines = d.features.filter(f => f.kind === "line" && (ref.key === "water" || ref.key === "crossings"));
-      const rest = d.features.filter(f => !lines.includes(f));
-      bucket(rest, items, "osm:" + ref.key);
+      const rest = d.features.filter(f => !lines.includes(f) && !f.deck);
+      bucket(ref.key === "sidewalks" ? cutLayer(rest, decks, split, "osm:sidewalks") : rest, items, "osm:" + ref.key);
       bucket(lines, items, "osm:" + ref.key + "-line");
     });
     const layers = Object.fromEntries(m.layers.map(r => [r.key, r]));
@@ -91,7 +102,8 @@ export function createData(ctx) {
       const lines = [];
       for (const r of d.routes) for (const p of r.patterns) if (p.typicality === "typical") lines.push({g: p.line.flat().map(v => Math.round(v * 10)), route: r.name, toward: p.toward});
       data.transit.bus = d;
-      bucket(lines, items, "mbta:bus");
+      bucket(lines, items, "mbta:bus-whole"); // what the buses follow
+      bucket(cutLayer(lines, decks, split, "mbta:bus"), items, "mbta:bus");
       bucket(d.stops.map(s => ({g: s.point.map(v => Math.round(v * 10)), stop: s})), items, "mbta:stops");
     }));
     // The railway's bridges and cuttings, then its bed and banks everywhere else (build/bridges.py, build/rail_bed.py).
@@ -104,8 +116,10 @@ export function createData(ctx) {
     tasks.push(getJSON("data/walk/islands.json").then(d => bucket((raw["state:islands"] = d.features), items, "state:islands")));
     if (city && m.city) {
       tasks.push(...m.city.layers.map(async ref => {
-        const features = (await getPacked("features", ref.path)).features;
-        raw["city:" + ref.key] = features;
+        let features = (await getPacked("features", ref.path)).features;
+        raw["city:" + ref.key] = features; // street life walks by the whole records
+        await streets;
+        if (/^(pavement|sidewalks|crosswalks)$/.test(ref.key)) features = drawn["city:" + ref.key] = cutLayer(features, decks, split);
         // The Town's pavement is drawn by part, each its own layer (style.mjs).
         if (ref.key === "pavement") for (const part of ["road", "edge", "rest", "verge"]) bucket(features.filter(f => f.p.part === part), items, "city:pavement-" + part);
         else bucket(features, items, "city:" + ref.key);
@@ -120,9 +134,9 @@ export function createData(ctx) {
     }
     await Promise.all(tasks);
     for (const f of [...raw["osm:streets"], ...raw["osm:sidewalks"]]) f.paved = !!raw["city:pavement"]; // drawn from the Town's outline instead
-    Object.assign(data, {layers: raw, items, boundary, stations, heights, levels, trees});
+    Object.assign(data, {decks, layers: raw, items, boundary, stations, heights, levels, trees});
     data.treesMoved = standClear(raw, trees); // after bucket(), so Geometry mode marks the recorded places
-    data.streets = streetSection(raw, trees);
+    data.streets = streetSection({...raw, ...drawn}, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
     return data;
   };

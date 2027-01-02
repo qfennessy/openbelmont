@@ -66,7 +66,7 @@ export const ILLUSTRATION = {
 
 const MAJOR = /^(motorway|trunk|primary|secondary)(_link)?$/;
 const DRIVEN = f => f.kind === "line" && roadWidth(f.tags || {}) > 0 && !/^(proposed|construction|raceway)$/.test(f.tags.highway);
-const lines = g => (typeof g[0] === "number" ? [g] : g);
+export const lines = g => (typeof g[0] === "number" ? [g] : g);
 
 /** A closed copy of a flat ring without the repeated last point. */
 function open(r) {
@@ -963,7 +963,8 @@ export function streetSection(layers, trees = []) {
   // so each piece is worked out the first time a block asks for it.
   let grid;
   const walkGrid = () => (city ? (grid ??= edgeGrid(walks)) : null);
-  const roadLines = streets.flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
+  // A street on a bridge over Route 2 (`deck`, set by data.mjs) is drawn by deck.mjs.
+  const roadLines = streets.filter(f => !f.deck).flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
   const restLines = town ? part("rest").flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)}))) : roadLines;
   const outlines = town ? part("road").map(f => f.g) : [];
   const roads = [...outlines, ...restLines.flatMap(r => widen(r.line, r.w))];
@@ -1126,7 +1127,7 @@ export function streetSection(layers, trees = []) {
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);
   lazy(out, "paintPads", () => painted().pads);
-  lazy(out, "lanes", () => lanePaint(get("osm:streets"), get("city:asphalt-paint"), [...get("osm:crossings"),
+  lazy(out, "lanes", () => lanePaint(get("osm:streets").filter(f => !f.deck), get("city:asphalt-paint"), [...get("osm:crossings"),
     ...townCrossings(get("city:crosswalks"), index).rects.map(r => ({kind: "line", tags: {crossing: "marked"}, g: [[-1, 1].flatMap(s => [r.x + r.ux * r.half * s, r.y + r.uy * r.half * s])]}))]));
   lazy(out, "stopBars", () => painted().stopBars); // [ground r4] count of illustrated stop bars
   // [integration r4] The painted full-width crossings ({x, y, ux, uy, half, wide} in tenths of a foot, `ux, uy`

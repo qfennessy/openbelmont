@@ -11,8 +11,12 @@ USGS ground survey (dem.tif, 10 ft). The survey's points on a street count WEIGH
 The survey blurs a wall at the edge of a street over 10 ft. So the slope across a street is read 6 ft to each side of its
 middle, and carried out to the edge of the pavement. Steeper than STEEPEST, it is the wall itself and not the street.
 
-The survey is of bare earth, without bridges. A street on a bridge runs straight between the ground at its two ends, and the
-road below it is filled in there: the viewer has one ground. bridges.py then opens the railway's own bridges and cuttings.
+Route 2 has walls and steep banks close to its edge, and 25 ft is too coarse for them: its outer lanes climbed the bank. In the
+squares beside it that cannot follow the survey, this writes a post every FINE feet ("fine" in terrain.json, read by geo.mjs).
+
+The survey is of bare earth, without bridges. A street on a bridge over the railway runs straight between the ground at its two
+ends, and bridges.py then opens the railway's bridges and cuttings. Under a bridge over Route 2 the ground stays as surveyed,
+and road_bridges.py measures the deck.
 """
 import json
 import sys
@@ -23,15 +27,21 @@ import rasterio
 from scipy.ndimage import map_coordinates
 from scipy.sparse import csr_matrix, diags
 from scipy.sparse.linalg import cg
-from shapely import line_merge, points
-from shapely.geometry import LineString, MultiLineString
+from scipy.spatial import cKDTree
+from shapely import distance, line_merge, make_valid, points, prepare, union_all
+from shapely.geometry import LineString, MultiLineString, Polygon
+
+from ground import Ground
 
 RAW, DATA = Path(sys.argv[1]), Path(sys.argv[2])
 STEP, WEIGHT = 25, 100
 INNER, ALONG, STEEPEST = 6, 6, 0.15  # feet: to each side of the middle, and from one line across the street to the next
 OX, OY, M = 743000, 2969000, 3937 / 1200  # the grid's origin, and US survey feet in a meter
 NO_STREET = {"footway", "path", "steps", "cycleway", "pedestrian", "corridor", "proposed", "construction"}
-HIGHWAY, LANES = {"motorway", "motorway_link", "trunk", "trunk_link"}, 15  # feet: only the middle lanes of Route 2, which has walls close by
+HIGHWAY = {"motorway", "motorway_link", "trunk", "trunk_link"}
+FINE, BESIDE, MISS, NEARLY = 5, 110, (1, 5), 0.7  # feet: between fine posts, from the middle of Route 2, and off the survey on a street and elsewhere
+RIM = 3  # feet past the edge of the Town's pavement and sidewalks
+JOINT = 65  # feet: every square this close to a bridge over Route 2 is a fine one, so that the two ends of its deck meet the ground
 SMALL = {"service", "track"}  # driveways and tracks count once, as lawns do
 
 with rasterio.open(RAW / "dem.tif") as ds:
@@ -65,7 +75,7 @@ def lines(f):
 
 
 middle, side, off, weight = [], [], [], []
-spans, widest = [], 0
+spans, widest, route = [], 0, []
 for f in json.loads((DATA / "osm/streets.json").read_text())["features"]:
     tags = f["tags"]
     if tags.get("highway") in NO_STREET or tags.get("tunnel", "no") != "no":
@@ -77,7 +87,7 @@ for f in json.loads((DATA / "osm/streets.json").read_text())["features"]:
             widest = max(widest, half)
         continue
     if tags["highway"] in HIGHWAY:
-        half = min(half, LANES)
+        route.extend(LineString(p) for p in lines(f) if len(p) > 1)
     for p in lines(f):
         for a, b in zip(p, p[1:]):
             n = np.hypot(*(b - a))
@@ -99,7 +109,9 @@ level[wall], weight[wall] = survey((middle + side * off[:, None])[wall]), 1
 grid = np.stack(np.meshgrid(np.arange(W + 5, W + wide, 10), np.arange(N - 5, N - high, -10)), -1).reshape(-1, 2).astype(float)
 edge = middle + side * off[:, None]
 count, here, deck, at_deck = np.ones(len(grid)), points(edge), [], []
-merged = line_merge(MultiLineString(spans))
+highway = union_all(route)
+over = union_all([s for s in spans if s.distance(highway) <= 1])  # road_bridges.py measures these, over Route 2
+merged = line_merge(MultiLineString([s for s in spans if s.distance(highway) > 1]))
 for line in merged.geoms if hasattr(merged, "geoms") else [merged]:  # a bridge is often several pieces in a row
     c = np.array(line.coords)
     ends = [a + (a - b) / np.hypot(*(a - b)) * 20 for a, b in ((c[0], c[1]), (c[-1], c[-2]))]
@@ -117,40 +129,134 @@ for line in merged.geoms if hasattr(merged, "geoms") else [merged]:  # a bridge 
 edge, level, weight = np.vstack([edge, deck]), np.r_[level, at_deck], np.r_[weight, np.full(len(deck), WEIGHT)]
 A, ok = drawn(grid)
 B, on = drawn(edge)
-town, street, heavy, count = survey(grid[ok]), level[on], diags(weight[on]), diags(count[ok])
+town, street = survey(grid[ok]), level[on]
 at = survey(np.stack(np.meshgrid(W + np.arange(C) * STEP, N - np.arange(R) * STEP), -1).reshape(-1, 2).astype(float))
-# A little pull to the survey at the post itself settles the posts at the edge of the grid.
-z, failed = cg(A.T @ count @ A + B.T @ heavy @ B + 0.02 * diags(np.ones(R * C)), A.T @ (count @ town) + B.T @ (heavy @ street) + 0.02 * at, x0=at, rtol=1e-7, maxiter=1000)
-assert not failed
-V = np.rint(z * 10).astype(int)
 
-kept = weight[on] > 1
+
+def square(p):
+    """The number of the square that each point is in, by the row and column of its north-west post."""
+    c, r = np.floor((p[:, 0] - W) / STEP).astype(int), np.floor((N - p[:, 1]) / STEP).astype(int)
+    return r * C + c
+
+
+def fit(finer):
+    """All posts, set together. Points in the squares that get finer posts of their own do not count."""
+    few, heavy = diags(count[ok] * ~np.isin(square(grid[ok]), finer)), diags(weight[on] * ~np.isin(square(edge[on]), finer))
+    # A little pull to the survey at the post itself settles the posts at the edge of the grid.
+    z, failed = cg(A.T @ few @ A + B.T @ heavy @ B + 0.02 * diags(np.ones(R * C)), A.T @ (few @ town) + B.T @ (heavy @ street) + 0.02 * at, x0=at, rtol=1e-7, maxiter=1000)
+    assert not failed
+    return np.rint(z * 10).astype(int)
+
+
+# ---------- finer posts beside Route 2 ----------
+n = STEP // FINE
+main = np.flatnonzero((weight[:len(off)] > 1) & (np.arange(len(off)) % 7 == 3))  # the middle one of each seven across a street
+tree, reach = cKDTree(middle[main]), np.abs(off[main - 3])
+
+
+class Outlines:
+    """The Town's pavement and sidewalks near Route 2."""
+
+    def __init__(self, folder, near):
+        pavement, walks = (json.loads((folder / f"{k}.json").read_text())["features"] for k in ("pavement", "sidewalks"))
+        rings = [[np.reshape(r, (-1, 2)) / 10 for r in f["g"]] for f in [f for f in pavement if f["p"]["part"] == "road"] + walks]
+        shapes = [make_valid(Polygon(r[0], [h for h in r[1:] if len(h) > 2])) for r in rings if len(r[0]) > 2]
+        self.shape = union_all([s for s in shapes if s.distance(near) < 300]).intersection(near.buffer(250))
+        prepare(self.shape)
+
+    def distance_to(self, p):
+        return distance(points(p), self.shape)
+
+
+town_road = Outlines(DATA / "city", highway)
+
+
+def target(p):
+    """The height that a fine post should have: the survey, held within NEARLY feet of a street's own level on a street. And whether it is on one."""
+    z, paved = survey(p), np.zeros(len(p), bool)
+    for far, k in zip(*(v.T for v in tree.query(p, 12, distance_upper_bound=45))):  # the nearest street that is wide enough to hold the post
+        here = np.flatnonzero((far < 45) & ~paved)
+        m = main[k[here]]
+        d = p[here] - middle[m]
+        out, along = (d * side[m]).sum(1), np.abs(d[:, 0] * side[m][:, 1] - d[:, 1] * side[m][:, 0])
+        on = (np.abs(out) <= reach[k[here]]) & (along < ALONG)
+        here, m, out = here[on], m[on], out[on]
+        own = (left[m] + right[m]) / 2 + (left[m] - right[m]) / (2 * INNER) * out
+        z[here], paved[here] = np.clip(z[here], own - NEARLY, own + NEARLY), True
+    # The Town's pavement can be wider than that, and sidewalks lie beside it. Their edge, and RIM feet past it, is as high as the street it belongs to: the one whose
+    # side is nearest. So a wall beside the pavement rises outside it.
+    left_over = np.flatnonzero(~paved & (town_road.distance_to(p) < RIM))
+    if len(left_over):
+        q, best, level_at = p[left_over], np.full(len(left_over), 15.0), np.full(len(left_over), np.nan)
+        for far, k in zip(*(v.T for v in tree.query(q, 24, distance_upper_bound=50))):
+            here = np.flatnonzero(far < 50)
+            m = main[k[here]]
+            d = q[here] - middle[m]
+            out, along = (d * side[m]).sum(1), np.abs(d[:, 0] * side[m][:, 1] - d[:, 1] * side[m][:, 0])
+            past = np.abs(out) - reach[k[here]]
+            on = (along < ALONG) & (past < best[here])
+            here, m, out = here[on], m[on], out[on]
+            edge_of = np.sign(out) * np.minimum(np.abs(out), reach[k[here]])
+            best[here], level_at[here] = past[on], (left[m] + right[m]) / 2 + (left[m] - right[m]) / (2 * INNER) * edge_of
+        ok = ~np.isnan(level_at)
+        z[left_over[ok]], paved[left_over[ok]] = np.clip(z[left_over[ok]], level_at[ok] - NEARLY, level_at[ok] + NEARLY), True
+    return z, paved
+
+
+rows, cols = np.divmod(np.arange(R * C), C)
+centers = np.c_[W + (cols + 0.5) * STEP, N - (rows + 0.5) * STEP]
+beside = np.flatnonzero((cols < C - 1) & (rows < R - 1) & ((distance(points(centers), highway) < BESIDE) | (distance(points(centers), over) < JOINT)))
+i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1))  # from the north-west post: east, and south
+inner = np.stack([centers[beside][:, :1] - STEP / 2 + i.ravel() * FINE, centers[beside][:, 1:] + STEP / 2 - j.ravel() * FINE], -1)
+want, paved = (v.reshape(len(beside), -1) for v in target(inner.reshape(-1, 2)))
+joint = distance(points(centers[beside]), over) < JOINT
+finer = np.zeros(0, int)
+for _ in range(6):  # a square that is fitted again without its neighbors may need finer posts too
+    V = fit(finer)
+    off_by = np.abs((drawn(inner.reshape(-1, 2) + [0.01, -0.01])[0] @ V).reshape(want.shape) / 10 - want)
+    more = np.union1d(finer, beside[(np.where(paved, off_by / MISS[0], off_by / MISS[1]) > 1).any(1) | joint])
+    if len(more) == len(finer):
+        break
+    finer = more
+# A post inside the finer ground lies on the survey. One on its edge stays as fitted, and the fine posts between two of those lie on
+# a straight line, so there is no gap to the larger squares around it.
+mine = set(finer.tolist())
+for q in range(R * C):
+    r, c = divmod(q, C)
+    if r and c and {q, q - 1, q - C, q - C - 1} <= mine:
+        V[q] = round(float(target(np.array([[W + c * STEP, N - r * STEP]], float))[0][0]) * 10)
+fine = []
+for q in finer.tolist():
+    z = np.rint(want[np.searchsorted(beside, q)] * 10).astype(int).reshape(n + 1, n + 1)
+    nw, ne, sw, se = V[q], V[q + 1], V[q + C], V[q + C + 1]
+    for line, a, b, next_to in ((z[0], nw, ne, q - C), (z[n], sw, se, q + C), (z[:, 0], nw, sw, q - 1), (z[:, n], ne, se, q + 1)):
+        line[0], line[n] = a, b
+        if next_to not in mine:
+            line[:] = np.rint(np.linspace(a, b, n + 1))
+    fine.append([*divmod(q, C), z.ravel().tolist()])
+print(f"finer posts in {len(fine)} of {len(beside)} squares beside Route 2")
+
+kept = (weight[on] > 1) & ~np.isin(square(edge[on]), finer)
 for name, e in (("streets", B @ V / 10 - street), ("whole area", A @ V / 10 - town)):
     e = np.abs(e[kept] if name == "streets" else e)
     print(f"{name}: drawn within {np.median(e):.2f} ft of the survey at half the points, {np.percentile(e, 95):.1f} ft at 95 in 100, {np.percentile(e, 99):.1f} ft at 99 in 100")
 
 
-def tilting(posts, step):
+def tilting(T):
     """Places on streets, 20 ft apart or less, where the drawn ground rises or falls over 1 ft in 5 from the middle to 10 ft out."""
-    pick = np.flatnonzero((weight[:len(off)] > 1) & (np.arange(len(off)) % 7 == 3))[::3]
-
-    def ground(p):
-        fc, fs = (p[:, 0] - W) / step, (p[:, 1] - N) / step
-        c, s = np.floor(fc).astype(int), np.floor(fs).astype(int)
-        u, w, at = fc - c, fs - s, lambda r, c: posts[np.clip(r, 0, len(posts) - 1), np.clip(c, 0, posts.shape[1] - 1)] / 10
-        a, b, d, e = at(-s, c), at(-s, c + 1), at(-s - 1, c), at(-s - 1, c + 1)
-        return np.where(u >= w, a + u * (b - a) + w * (e - b), a + w * (d - a) + u * (e - d))
+    pick, ground = np.flatnonzero((weight[:len(off)] > 1) & (np.arange(len(off)) % 7 == 3))[::3], np.vectorize(Ground(T))
     m, q = middle[pick], side[pick] * 10
-    z = ground(m)
-    return int((np.maximum(np.abs(ground(m + q) - z), np.abs(ground(m - q) - z)) > 2).sum()), len(pick)
+    a, z, b = (ground(*p.T) for p in (m + q, m, m - q))
+    return int((np.maximum(np.abs(a - z), np.abs(b - z)) > 2).sum()), len(pick)
 
 
-old = np.array(T["values"])
-print("places that tilt over 1 in 5: before", tilting(old, g["step"]), "after", tilting(V.reshape(R, C), STEP))
+before = tilting(T)
 for k in ("was", "bridges"):  # bridges.py writes these again
     T.pop(k, None)
 T["grid"] = dict(west=W, north=N, step=STEP, cols=C, rows=R)
 T["min_ft"], T["max_ft"] = round(float(V.min()) / 10, 1), round(float(V.max()) / 10, 1)
 T["values"] = V.reshape(R, C).tolist()
+T["fine"] = dict(step=FINE, squares=fine)  # row and column of the north-west post, then the posts from there: east, then south
 T["fit"] = "Posts are set together so that the drawn ground lies closest to the survey. Points on streets count 100 times (build/level_streets.py)"
+print("places that tilt over 1 in 5: before", before, "after", tilting(T))
 path.write_text(json.dumps(T, separators=(",", ":"), ensure_ascii=False))
