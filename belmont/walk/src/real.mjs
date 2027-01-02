@@ -43,6 +43,7 @@ export const ITEMS = [
   ["estimated", "Driveways: {DRIVEWAYS}, read by computer from the State’s aerial pictures of spring 2025. About 1 in 30 may be wrong, and an edge may be a foot or two off", "driveways"],
   ["estimated", "The time of a train that does not stop in town, worked out from the stations on each side"],
   ["estimated", "The height of a sidewalk: close to level with the edge of the street. The survey blurs a bank over it", "sidewalk heights"],
+  ["estimated", "The shore of Clay Pit Pond in Illustrated, brought in a few feet to the trees that stand on its bank", "the shore of Clay Pit Pond"],
   ["estimated", "The height of a station platform: level with the rails", "platform heights"],
   ["drawn", "Windows, doors, porches, shutters and paint. House styles follow records, but the details are ours", "windows, doors, porches and paint"],
   ["drawn", "A roof where the laser survey shows no clear shape", "some roofs"],

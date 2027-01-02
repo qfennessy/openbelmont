@@ -319,6 +319,12 @@ export function polygonTest(polys, cell = 100) {
   };
 }
 
+/** The same for water, where an island is dry: on(x, y) is false inside a hole. */
+export function waterTest(polys) {
+  const on = polygonTest(polys), dry = polygonTest((polys || []).flatMap(p => Array.isArray(p[0]) ? p.slice(1) : []));
+  return (x, y) => on(x, y) && !dry(x, y);
+}
+
 /** Whether a point is on a sidewalk or a street of a street section, for the steps in front of a house. */
 export function pavingTest(s) {
   const road = polygonTest(s.roads);

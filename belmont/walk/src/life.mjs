@@ -270,7 +270,15 @@ export function createLife(ctx) {
     let busLaneCleared = 0;
     const parked = [];
     const cells = new Map();
+    // No part of a parked car stands on a crosswalk, and no box truck does.
+    const onCrossing = (p, half) => {
+      const u = Math.sin(p.h), v = Math.cos(p.h);
+      for (let d = -half; d <= half; d += half / 6) for (const w of [-3.3, 0, 3.3]) if (inCrossing(p.x + u * d + v * w, p.y + v * d - u * w)) return true;
+      return false;
+    };
     for (const p of [...stalls, ...f.parked.filter(p => !stallAt(p.x, p.y))]) {
+      if (onCrossing(p, 8.5)) continue;
+      if (onCrossing(p, 13)) p.truck = false;
       if (inLane(p.x, p.y, BUS_LANE_CAR_FT)) {
         busLaneCleared++;
         continue;
@@ -2247,6 +2255,7 @@ export function createLife(ctx) {
         ids: [...liveNow.keys()]},
       plan: plan && plan.counts, cars: cars.length, people: people.length, buses: buses.length, busRoutes: buses.map(b => b.line.route), trains: trains.length,
       parked: parkedMeshes ? parkedMeshes.reduce((a, set) => a + set.meshes[0].count, 0) : 0, carDetail: carState(), detailedCars: fleet ? {moving: detailed, parked: parkedMeshes ? parkedMeshes.filter(s => s.fine).reduce((a, s) => a + s.meshes[0].count, 0) : 0} : false, worstBuild: +worstBuild.toFixed(1), worstFrame: +worstFrame.toFixed(1), lastFrame: +lastFrame.toFixed(1)}),
+    planned: () => plan?.parked || [], // every car parked in town, for tools/check.mjs
     // For probes and tests: the planned furniture within r feet of (x, y).
     near: (x, y, r) => plan ? {
       lamps: plan.lamper.box(x - r, y - r, x + r, y + r),

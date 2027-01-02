@@ -19,7 +19,7 @@ import {setSteps} from "../belmont/walk/src/steps.mjs";
 import {reliefSteps} from "../belmont/walk/src/relief.mjs";
 import * as THREE from "../viewer/node_modules/three/build/three.module.js";
 import {GIVEN} from "../belmont/walk/src/given.mjs";
-import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, listedStyles, plan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
+import {bays, centerFront, coveredBays, frontSegments, frontsTable, frontWall, facing, groundAlong, listedStyles, plan, porchLevels, porchRoof, porchSpan, shopWallsOf, streetIndex, wallRows} from "../belmont/walk/src/fronts.mjs";
 
 const read = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url)));
 const manifest = read("data/walk/manifest.json"), land = terrain(read("data/layers/terrain.json")), ground = land.surface;
@@ -36,6 +36,7 @@ const SHOP = 1, WINDOW = 3.5; // feet of ground allowed over the foot of a shopf
 const BLANK = 6; // feet of plain wall allowed between the pavement and the lowest storey of a masonry street wall
 const AIR = 1; // feet that the foot of a wall may stand over the ground
 const OVER = 1; // feet that the lowest outside step may stand over the ground
+let porches = 0, high = 0; // porches, and those whose roof stands over the edge of the roof of the house
 let flights = 0, turned = 0, hanging = 0;
 const over = [];
 let buildings = 0, shops = 0, plain = 0, blank = 0;
@@ -67,6 +68,18 @@ for (const file of readdirSync(new URL("../data/walk/tiles", import.meta.url)))
         if (f.turn) turned++;
         if (f.cover > 2) over.push(`${p.info?.address}: ${f.steps} steps cover ${f.cover.toFixed(0)} square feet of a sidewalk or street`);
         if (f.up > Math.max(OVER, f.riser + 0.35)) hanging++, sunk(b, "lowest step", f.up);
+      }
+      const porch = porchLevels(p), front = p.walls[p.front];
+      if (porch && !front.layout) {
+        // The edge of the roof is looked up again here, every half foot along the porch.
+        const {cu, wide} = porchSpan(p, front), tops = front.tops || [[0, front.z0], [front.len, front.z1]], top = p.floor + porchRoof(p, porch).top;
+        let edge = Infinity;
+        for (let u = Math.max(0, cu - wide / 2); u <= Math.min(front.len, cu + wide / 2); u += 0.5) {
+          const i = Math.max(1, tops.findIndex(t => t[0] >= u)), [a, za] = tops[i - 1], [b2, zb] = tops[i];
+          edge = Math.min(edge, za + (zb - za) * (u - a) / (b2 - a || 1));
+        }
+        porches++;
+        if (top > edge + 0.2) high++, sunk(b, "roof of the porch over the edge of the roof of the house, not", top - edge);
       }
       p.walls.forEach((w, k) => {
         for (let u = 0; !w.inner && u < w.len; u += 2) {
@@ -106,6 +119,7 @@ console.log(`${buildings} buildings, ${shops} shopfronts, ${plain} stretches of 
 for (const [id, {what, ft, at}] of [...bad].sort((a, b) => b[1].ft - a[1].ft).slice(0, 20)) console.log("FAIL", id, what, ft.toFixed(1) + " ft from the ground at", at.join(","));
 console.log(bad.size ? `FAIL ${bad.size} buildings` : "ok   no shopfront or drawn window is under the ground, no wall ends over it, and none stands high over blank wall on a street");
 console.log(`${hanging ? "FAIL" : "ok  "} ${flights} flights of outside steps reach the ground; ${turned} turn along the wall${hanging ? `; ${hanging} stop over it` : ""}`);
+console.log(`${high ? "FAIL" : "ok  "} ${high || "none"} of ${porches} porches has a roof above the edge of the roof of its house`);
 console.log(`     ${over.length} flights cover more than 2 square feet of a sidewalk or street`);
 if (process.argv.includes("--steps")) for (const o of over) console.log("     " + o);
 const lost = Object.entries(GIVEN).filter(([at, g]) => ["walls", "shops"].some(k => (g[k]?.length || 0) > (found[at + " " + k] || 0))).map(([at]) => at);
